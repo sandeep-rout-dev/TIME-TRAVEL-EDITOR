@@ -45,7 +45,7 @@ export interface RopeOptions {
   stamp?: number
 }
 
-export const DEFAULT_MAX_LEAF = 512
+export const DEFAULT_MAX_LEAF = 256
 
 // ---------------------------------------------------------------- node constructors
 
