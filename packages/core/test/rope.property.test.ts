@@ -4,8 +4,11 @@ import { Rope } from '../src/index.ts'
 import { checkInvariants, nodeSet } from './invariants.ts'
 
 /** Positions are fractions, so every generated edit is valid for any document length. */
-const frac = fc.double({ min: 0, max: 1, noNaN: true })
-const text = fc.string({ unit: fc.constantFrom('a', 'b', ' ', '\n', 'é', '😀'), maxLength: 40 })
+// Not fc.double: it samples bit patterns, so nearly every value would be almost 0.
+const frac = fc.integer({ min: 0, max: 10_000 }).map((n) => n / 10_000)
+const letter = fc.constantFrom('a', 'b', ' ', '\n', 'é', '😀')
+const text = fc.string({ unit: letter, maxLength: 12 })
+const longText = fc.string({ unit: letter, maxLength: 120, size: 'max' })
 const edit = fc.oneof(
   fc.record({ op: fc.constant('insert' as const), a: frac, b: frac, text }),
   fc.record({ op: fc.constant('delete' as const), a: frac, b: frac, text }),
@@ -13,9 +16,9 @@ const edit = fc.oneof(
   fc.record({ op: fc.constant('splitJoin' as const), a: frac, b: frac, text }),
 )
 const scenario = fc.record({
-  start: text,
+  start: longText,
   maxLeaf: fc.constantFrom(2, 3, 4, 8, 16, 512),
-  edits: fc.array(edit, { maxLength: 60 }),
+  edits: fc.array(edit, { maxLength: 60, size: 'max' }),
 })
 const runs = { numRuns: 500 }
 

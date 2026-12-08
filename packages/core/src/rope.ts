@@ -162,35 +162,20 @@ function popLast(n: Node, birth: number): [Node | null, Leaf] {
   return [join(n.left, rest, birth), leaf]
 }
 
-/** Appends a leaf, merging it into its neighbours while they fit together in one leaf. */
-function appendLeaf(tree: Node | null, leaf: Leaf, max: number, birth: number): Node {
-  while (tree && lastLeaf(tree).length + leaf.length <= max) {
-    const [rest, last] = popLast(tree, birth)
-    tree = rest
-    leaf = mergeLeaves(last, leaf, birth)
-  }
-  return tree ? joinNodes(tree, leaf, birth) : leaf
-}
-
-function prependLeaf(leaf: Leaf, tree: Node | null, max: number, birth: number): Node {
-  while (tree && leaf.length + firstLeaf(tree).length <= max) {
-    const [first, rest] = popFirst(tree, birth)
-    tree = rest
-    leaf = mergeLeaves(leaf, first, birth)
-  }
-  return tree ? joinNodes(leaf, tree, birth) : leaf
-}
-
-/** Concatenates, merging small leaves at the seam so the tree cannot fragment. O(log n). */
+/**
+ * Concatenates, merging the two leaves at the seam if they fit in one. O(log n).
+ *
+ * Invariant (P): two neighbouring leaves never fit together in one leaf, so a rope has at
+ * most about 2n / maxLeaf leaves and cannot fragment. If both inputs satisfy P, one merge is
+ * enough: the merged leaf is larger than either piece, and neither piece fitted with its
+ * other neighbour before.
+ */
 function concatNodes(l: Node | null, r: Node | null, max: number, birth: number): Node | null {
   if (!l || !r) return l ?? r
   if (lastLeaf(l).length + firstLeaf(r).length > max) return joinNodes(l, r, birth)
   const [lRest, a] = popLast(l, birth)
   const [b, rRest] = popFirst(r, birth)
-  const withLeft = appendLeaf(lRest, mergeLeaves(a, b, birth), max, birth)
-  if (!rRest) return withLeft
-  const [rest, seam] = popLast(withLeft, birth)
-  return join(rest, prependLeaf(seam, rRest, max, birth), birth)
+  return join(join(lRest, mergeLeaves(a, b, birth), birth), rRest, birth)
 }
 
 // ---------------------------------------------------------------- split
@@ -207,16 +192,16 @@ function rawSplit(n: Node, at: number, birth: number): [Node | null, Node | null
   return [join(n.left, a, birth), b]
 }
 
-/** Splits in O(log n). Cutting a leaf can leave a small piece, so each edge is re-merged. */
+/** Splits in O(log n). Cutting a leaf can leave a small piece, so each cut edge restores P. */
 function splitNode(n: Node, at: number, max: number, birth: number): [Node | null, Node | null] {
   let [l, r] = rawSplit(n, at, birth)
   if (l?.kind === 'branch') {
     const [rest, leaf] = popLast(l, birth)
-    if (rest && lastLeaf(rest).length + leaf.length <= max) l = appendLeaf(rest, leaf, max, birth)
+    if (rest && lastLeaf(rest).length + leaf.length <= max) l = concatNodes(rest, leaf, max, birth)
   }
   if (r?.kind === 'branch') {
     const [leaf, rest] = popFirst(r, birth)
-    if (rest && leaf.length + firstLeaf(rest).length <= max) r = prependLeaf(leaf, rest, max, birth)
+    if (rest && leaf.length + firstLeaf(rest).length <= max) r = concatNodes(leaf, rest, max, birth)
   }
   return [l, r]
 }
