@@ -1,0 +1,87 @@
+# Benchmarks
+
+## Phase 1: the rope alone
+
+**Setup:** AMD Ryzen 7 8840HS, Windows 11, Node 26.14.0. 5,000 one-character edits, one in ten a backspace. Each cell is the median of 5 fresh processes. Timings vary noticeably between runs on this laptop, so read trends, not decimals; memory is stable. Run it with `npm run bench -w @rootline/core`.
+
+- **words**: typing in the middle of the document, one saved version per 6 keystrokes. Closest to the real app.
+- **typing**: the same, but every keystroke is saved. Worst case for origin data.
+- **random**: every keystroke at a random position, all saved.
+
+### What we learned
+
+1. **Leaf size 256 chosen.** In *words* mode on 1 MB, 128 saves about 12% memory but doubles the time to read the whole document; 512 costs about 29% more memory per version.
+2. **At 256, a word-level version of a 1 MB document costs about 2.2 KB**, and one keystroke takes about 3 µs. A full copy of that document would be about 1 MB (calculated, not yet benchmarked).
+3. **Our Phase 0 estimate (1–2 KB) was too low** when every keystroke is saved: about 4.4 KB at leaf 256. Cause, found by switching origin data off: per-character origins. With leaf 512, memory fell from 7,312 to 1,650 bytes per version without them. Saving per word makes most of that cost disappear.
+
+Not measured yet: snapshots, delta logs and CodeMirror `Text` (Phase 6).
+
+
+### words
+
+| Document | Leaf max | µs/edit | Bytes/version | µs/charAt | ms/toString | Height |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 KB | 64 | 1.88 | 1101 | 0.185 | 0.04 | 7 |
+| 1 KB | 128 | 1.74 | 1171 | 0.173 | 0.03 | 6 |
+| 1 KB | 256 | 2.75 | 1434 | 0.156 | 0.03 | 5 |
+| 1 KB | 512 | 4.65 | 2068 | 0.135 | 0.01 | 4 |
+| 1 KB | 1024 | 6.42 | 3453 | 0.153 | 0.02 | 3 |
+| 1 KB | 2048 | 10.84 | 6005 | 0.143 | 0.01 | 2 |
+| 100 KB | 64 | 1.97 | 1653 | 0.401 | 0.31 | 12 |
+| 100 KB | 128 | 2.35 | 1699 | 0.298 | 0.17 | 11 |
+| 100 KB | 256 | 3.12 | 1989 | 0.245 | 0.10 | 10 |
+| 100 KB | 512 | 4.91 | 2604 | 0.251 | 0.07 | 9 |
+| 100 KB | 1024 | 6.53 | 3938 | 0.205 | 0.08 | 8 |
+| 100 KB | 2048 | 11.61 | 6140 | 0.196 | 0.06 | 7 |
+| 1 MB | 64 | 1.67 | 1956 | 1.444 | 3.86 | 15 |
+| 1 MB | 128 | 2.46 | 1941 | 0.888 | 2.09 | 14 |
+| 1 MB | 256 | 3.17 | 2201 | 0.657 | 1.08 | 13 |
+| 1 MB | 512 | 7.01 | 2844 | 0.651 | 1.07 | 12 |
+| 1 MB | 1024 | 8.80 | 4171 | 0.464 | 0.59 | 11 |
+| 1 MB | 2048 | 10.64 | 6804 | 0.378 | 0.41 | 10 |
+
+### typing
+
+| Document | Leaf max | µs/edit | Bytes/version | µs/charAt | ms/toString | Height |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 KB | 64 | 3.07 | 1627 | 0.195 | 0.07 | 7 |
+| 1 KB | 128 | 5.97 | 2339 | 0.199 | 0.04 | 6 |
+| 1 KB | 256 | 9.85 | 3786 | 0.177 | 0.01 | 5 |
+| 1 KB | 512 | 11.50 | 6698 | 0.157 | 0.02 | 4 |
+| 1 KB | 1024 | 19.57 | 11799 | 0.120 | 0.02 | 3 |
+| 1 KB | 2048 | 38.26 | 21905 | 0.134 | 0.02 | 2 |
+| 100 KB | 64 | 3.60 | 2076 | 0.360 | 0.40 | 12 |
+| 100 KB | 128 | 5.24 | 2782 | 0.351 | 0.22 | 11 |
+| 100 KB | 256 | 11.68 | 4235 | 0.225 | 0.16 | 10 |
+| 100 KB | 512 | 14.03 | 7078 | 0.258 | 0.08 | 9 |
+| 100 KB | 1024 | 23.60 | 12721 | 0.219 | 0.05 | 8 |
+| 100 KB | 2048 | 32.59 | 20597 | 0.230 | 0.05 | 7 |
+| 1 MB | 64 | 3.24 | 2342 | 1.182 | 4.97 | 15 |
+| 1 MB | 128 | 4.57 | 2987 | 1.471 | 2.39 | 14 |
+| 1 MB | 256 | 7.59 | 4434 | 0.593 | 1.20 | 13 |
+| 1 MB | 512 | 13.27 | 7312 | 0.529 | 0.93 | 12 |
+| 1 MB | 1024 | 17.55 | 12802 | 0.342 | 0.75 | 11 |
+| 1 MB | 2048 | 31.95 | 23851 | 0.280 | 0.61 | 10 |
+
+### random
+
+| Document | Leaf max | µs/edit | Bytes/version | µs/charAt | ms/toString | Height |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 KB | 64 | 3.56 | 1727 | 0.166 | 0.05 | 8 |
+| 1 KB | 128 | 5.95 | 2534 | 0.137 | 0.04 | 7 |
+| 1 KB | 256 | 9.20 | 4152 | 0.123 | 0.02 | 6 |
+| 1 KB | 512 | 17.38 | 7764 | 0.134 | 0.01 | 4 |
+| 1 KB | 1024 | 28.39 | 14304 | 0.125 | 0.03 | 3 |
+| 1 KB | 2048 | 56.77 | 28595 | 0.102 | 0.01 | 2 |
+| 100 KB | 64 | 4.23 | 1709 | 0.402 | 0.73 | 14 |
+| 100 KB | 128 | 2.99 | 1536 | 0.282 | 0.47 | 12 |
+| 100 KB | 256 | 2.76 | 1532 | 0.250 | 0.24 | 11 |
+| 100 KB | 512 | 3.60 | 1773 | 0.227 | 0.14 | 10 |
+| 100 KB | 1024 | 3.26 | 2378 | 0.239 | 0.19 | 9 |
+| 100 KB | 2048 | 5.84 | 3575 | 0.200 | 0.05 | 7 |
+| 1 MB | 64 | 9.34 | 2540 | 1.178 | 8.40 | 17 |
+| 1 MB | 128 | 6.83 | 2355 | 0.947 | 5.39 | 16 |
+| 1 MB | 256 | 6.83 | 2178 | 0.751 | 3.26 | 15 |
+| 1 MB | 512 | 5.21 | 2094 | 0.440 | 1.56 | 14 |
+| 1 MB | 1024 | 4.35 | 2257 | 0.433 | 1.02 | 13 |
+| 1 MB | 2048 | 4.06 | 2870 | 0.306 | 0.74 | 11 |
