@@ -11,3 +11,10 @@
 | 7 | Offsets are UTF-16 units; lines end at `\n` | Code points; `\r\n` too | Matches JavaScript strings and CodeMirror, so no conversion. `\r\n` should be normalised when text is imported |
 | 8 | npm workspaces (changes the Phase 0 plan of pnpm) | pnpm | Ships with Node; one less tool |
 | 9 | Benchmarks and code run as TypeScript directly in Node | Build step, tsx | Modern Node strips types itself |
+| 10 | Version ids are consecutive integers, also used as the rope birth stamp | UUIDs, hashes | Array lookup in O(1). Ids increase from parent to child, which the birth-stamp rule for diff needs |
+| 11 | Coalesce into an open version that seals on a 1 s pause, a word starting after a space, a caret jump, a paste, typing↔deleting or navigation; at most 100 keystrokes | One version per keystroke; time windows only | Keystroke versions double memory (BENCHMARKS.md). Word-sized versions read like sentences in the history tree, similar to what text editors do for undo. All configurable |
+| 12 | A sealed version never changes, and the open version is always the head | Allow later edits to a version | "Nothing is ever lost" holds by construction, and it keeps the birth-stamp rule true |
+| 13 | Binary lifting for ancestor and common-ancestor queries | Walk parents, O(depth); Euler tour + sparse table | O(log depth) and simple to explain. Works online as versions are added, which an Euler tour does not. Measured about 20× faster at depth 3,224 |
+| 14 | Redo goes to the child you used most recently | Newest child | The same idea as Vim's undo tree; feels natural after you undo |
+| 15 | `parents` is a list, but binary lifting uses the first parent only | Separate merge model | Merge versions (Phase 3) will have two parents. Ancestor queries follow the first parent, like `git log --first-parent`. Revisit in Phase 3 |
+| 16 | Skip hash-consing | Content-addressed nodes | Approved in Phase 0: it breaks the birth-stamp rule |

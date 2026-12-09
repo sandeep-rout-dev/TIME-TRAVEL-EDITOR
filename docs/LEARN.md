@@ -86,3 +86,95 @@ I planted bugs on purpose (mutation testing). At first three survived. One reaso
 - **Gap buffer** (one array with a hole at the cursor): excellent for typing, but mutable, so each version needs a full copy.
 - **Piece table** (VS Code's approach): very memory-efficient, and can be made persistent with a tree. A rope has text directly in its nodes, which makes the diff and the visualiser simpler.
 - **Leaving out origin data:** would save a lot of memory, but it is what makes time blame possible.
+
+## Phase 2: the version graph
+
+### The idea in simple words
+
+Phase 1 gave us a rope where every edit returns a new root. Phase 2 decides **which roots to keep and how they relate**.
+
+Each **version** is a small record: id, rope root, parent, times, an optional label, and a summary of what changed. Versions form a **tree**. Editing an old version adds a second child, which is a new **branch**, and nothing is deleted.
+
+```mermaid
+graph TD
+  v0["v0 ''"] --> v1["v1 'one '"]
+  v1 --> v2["v2 'one two'"]
+  v1 --> v3["v3 'one three'  (edited after going back to v1)"]
+```
+
+### Coalescing: why not one version per keystroke?
+
+Keystroke versions doubled memory in Phase 1, and a tree of single letters is unreadable. So the newest version stays **open** while you keep typing in one place. It is **sealed** when any of these happen:
+
+| Trigger | Example |
+|---|---|
+| Pause over 1 second | You stop to think |
+| A word starts after a space | `hi ` and `there` become two versions |
+| The caret jumps | You click elsewhere |
+| Typing ↔ deleting | You type `abcd`, then backspace twice |
+| A paste | Several characters arrive at once |
+| Navigation or a bookmark | Undo, checkout |
+| 100 keystrokes | A very long burst |
+
+Once sealed, a version never changes. Every rule is configurable.
+
+### Binary lifting
+
+Diff and merge (Phase 3) need the **lowest common ancestor** (LCA): the newest version two versions both come from. Walking parent pointers costs O(depth), and depth reaches thousands.
+
+Binary lifting stores, for each version, its ancestor 1, 2, 4, 8 and so on levels up:
+
+```
+jumps[v][0] = parent
+jumps[v][k] = jumps[ jumps[v][k-1] ][k-1]     the 2^k ancestor is the 2^(k-1) ancestor, twice
+```
+
+**Going up d levels** means writing d in binary and jumping for each 1 bit. 13 = 8 + 4 + 1 is three jumps instead of 13 steps.
+
+**Finding the LCA:**
+
+1. Lift the deeper version until both are at the same depth.
+2. If they are now equal, that is the answer.
+3. Otherwise, for k from large to small, jump both by 2^k if that keeps them *different*.
+4. They end just below the answer, so return the parent.
+
+New versions only need their ancestors' tables, so the table grows as you write.
+
+### Complexity
+
+V = number of versions, d = depth of a version.
+
+| Operation | Time | Memory | Why |
+|---|---|---|---|
+| Keystroke (`insert`, `delete`) | O(log n + M), as in Phase 1 | O(log n + M) if joining the open version; plus O(log d) for a new version | Join: replace the open version's root. New version: add one record and its jump table |
+| `checkout(id)`, `version(id)` | O(1) | O(1) | Array index |
+| `undo`, `redo` | O(1) | O(1) | Parent pointer; a stored preferred child |
+| `ancestorAt`, `lca`, `isAncestor` | O(log d) | O(1) | Binary lifting |
+| `path(id)` | O(d) | O(d) | Lists every version on the way |
+| `tips`, `bookmarks` | O(V) | O(result) | Scan; fine for an occasional panel refresh |
+| Jump table per version | – | O(log d) | One entry per power of two up to the depth |
+
+### 5 interview questions
+
+**1. How does branching work, and why is nothing lost?**
+Each version stores a rope root and its parent. Editing a version that already has children makes another child, which is a new branch. Nothing is removed, and sealed versions are frozen, so every version stays reachable by its id. A property test checks that sealed versions never change during random editing and navigation.
+
+**2. How do you group keystrokes into versions?**
+The newest version stays open while typing continues in the same place. A pause, a word boundary, a caret jump, a paste or a change between typing and deleting seals it. In simulated writing that gave about 4 keystrokes per version.
+
+**3. What is binary lifting, and why use it here?**
+For each version, store its ancestors at distances 1, 2, 4, 8 and so on. Climbing d levels takes one jump per 1 bit of d. LCA is: equalise depths, then jump both by decreasing powers of two while they stay different. It is O(log d) per query with O(log d) memory per version. At depth 3,224 it was about 20× faster than walking parents.
+
+**4. Why not an Euler tour with a sparse table for O(1) LCA?**
+That needs the whole tree in advance and must be rebuilt as versions are added. Our tree grows on every new version, and binary lifting adds each version in O(log d). At this size a few microseconds is plenty.
+
+**5. How did you check the tests were strong enough?**
+Mutation testing again: I planted 22 bugs. Three survived. Two were code that could never matter, so I deleted it. One needed a missing test, for the preview of deleted text.
+
+### Trade-offs we rejected
+
+- **One version per keystroke:** simplest, but about double the memory and a cluttered tree.
+- **Time-only grouping** (save every N seconds): cheaper to code, but splits words in half and merges unrelated edits.
+- **Storing full text per version:** O(1) reads but O(n) memory per version; the rope already gives O(1) access.
+- **Euler tour + sparse table:** O(1) LCA but static; see question 4.
+- **Hash-consing:** see DECISIONS.md, number 16.

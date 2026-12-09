@@ -2,7 +2,7 @@
 
 A text editor where you can revisit, branch and search every moment of your writing, built on a persistent rope written from scratch.
 
-**Status:** Phase 1 of 7 (core engine). There is no website yet.
+**Status:** Phase 2 of 7 (core engine and version history). There is no website yet.
 
 ```
 npm install

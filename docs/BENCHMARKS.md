@@ -85,3 +85,30 @@ Not measured yet: snapshots, delta logs and CodeMirror `Text` (Phase 6).
 | 1 MB | 512 | 5.21 | 2094 | 0.440 | 1.56 | 14 |
 | 1 MB | 1024 | 4.35 | 2257 | 0.433 | 1.02 | 13 |
 | 1 MB | 2048 | 4.06 | 2870 | 0.306 | 0.74 | 11 |
+
+## Phase 2: version history
+
+**Setup:** same machine. `node --expose-gc packages/core/bench/history.ts <bytes> 60000` simulates 60,000 keystrokes of writing:
+
+- 80–200 ms between keys, with occasional 3 s pauses
+- a backspace on 1 key in 25
+- a click elsewhere on 1 key in 300
+- a jump to a random old version, then writing a new branch, on 1 key in 2,000
+
+The result: 15,377 versions (3.9 keystrokes each), 27 branches and a deepest branch of 3,224 versions. Ranges are from 3 runs.
+
+| | 100 KB document | 1 MB document |
+|---|---:|---:|
+| Time per keystroke, coalescing included | 5.1–5.8 µs | 3.7–5.7 µs |
+| Memory per version | 2.5 KB | 2.7 KB |
+| Open any version (`checkout`) | 0.4–0.7 µs | 0.5–0.6 µs |
+| Common ancestor, binary lifting | 2.6–4.1 µs | 2.2–3.3 µs |
+| Common ancestor, walking parents | – | 47–99 µs |
+| Read a whole version as a string | 0.07–0.1 ms | 1.1–1.2 ms |
+
+**Takeaways:**
+
+- **Opening a version stays under 1 µs** whatever the document size. That is the root-pointer design paying off.
+- **Rendering the text is the real cost of a jump** (about 1 ms for 1 MB), as Phase 0 predicted. Phase 3's diff should let the editor apply only the changes.
+- **Memory:** 15,377 versions of a 1 MB document take about 41 MB, against about 15 GB for full copies (calculated).
+- **Binary lifting** finds a common ancestor about 20× faster than walking parent pointers at this depth.
