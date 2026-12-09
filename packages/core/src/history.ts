@@ -195,16 +195,17 @@ export class History {
     return this.head
   }
 
+  /**
+   * Moves to the parent. Redo finds the way back because arriving at any version (by
+   * creating it or checking it out) already made it its parent's preferred child.
+   */
   undo(): Version {
-    const from = this.headId
-    const parent = this.parent(from)
+    const parent = this.parent(this.headId)
     if (parent === null) {
       this.seal()
       return this.head
     }
-    this.checkout(parent)
-    this.preferred[parent] = from
-    return this.head
+    return this.checkout(parent)
   }
 
   redo(): Version {
