@@ -1,0 +1,316 @@
+/**
+ * Branching version history over the persistent rope.
+ *
+ * Every version is a rope root, so opening any version is an array lookup. Editing an old
+ * version adds a child, which makes a new branch; nothing is ever overwritten.
+ *
+ * Keystrokes are grouped ("coalesced") into versions. The newest version stays open while
+ * typing continues, and closes (is sealed) on a pause, a word boundary, a caret jump, a
+ * paste, a switch between typing and deleting, or navigation. A sealed version never
+ * changes again.
+ */
+import { DEFAULT_MAX_LEAF, Rope } from './rope.ts'
+
+export interface CoalesceOptions {
+  /** A pause longer than this starts a new version. Default 1000 ms. */
+  pauseMs?: number
+  /** Start a new version when a word begins after whitespace. Default true. */
+  breakOnWord?: boolean
+  /** Most keystrokes in one version. Default 100. */
+  maxEdits?: number
+}
+
+export interface HistoryOptions {
+  coalesce?: CoalesceOptions
+  maxLeaf?: number
+  /** Clock in milliseconds; injectable for tests. Default Date.now. */
+  now?: () => number
+}
+
+export interface EditSummary {
+  inserted: number
+  deleted: number
+  /** Keystrokes grouped into this version. */
+  edits: number
+  /** Offset of the first edit. */
+  from: number
+  /** Up to 40 characters of what was typed, or else of what was deleted. */
+  preview: string
+}
+
+export interface Version {
+  /** Also the birth stamp of every rope node and character this version created. */
+  readonly id: number
+  readonly rope: Rope
+  /** One parent today; a merge (Phase 3) will have two. Empty for version 0. */
+  readonly parents: readonly number[]
+  readonly createdAt: number
+  readonly updatedAt: number
+  readonly label?: string
+  readonly summary: EditSummary
+  readonly sealed: boolean
+  /** Distance from version 0. */
+  readonly depth: number
+}
+
+type Kind = 'insert' | 'delete' | 'replace'
+
+/** What the open version needs to know to decide whether the next keystroke joins it. */
+interface Open {
+  id: number
+  kind: Kind
+  caret: number
+  lastChar: string
+}
+
+const PREVIEW = 40
+const isSpace = (ch: string) => /\s/.test(ch)
+
+export class History {
+  private readonly versions: Version[] = []
+  private readonly childLists: number[][] = []
+  /** The child that redo goes to: the one used most recently. */
+  private readonly preferred: number[] = []
+  /** Binary lifting: jumps[id][k] is the ancestor 2^k levels above id. */
+  private readonly jumps: Int32Array[] = []
+  private headId = 0
+  private open: Open | null = null
+  private readonly pauseMs: number
+  private readonly breakOnWord: boolean
+  private readonly maxEdits: number
+  private readonly now: () => number
+
+  constructor(text = '', { coalesce = {}, maxLeaf = DEFAULT_MAX_LEAF, now = Date.now }: HistoryOptions = {}) {
+    this.pauseMs = coalesce.pauseMs ?? 1000
+    this.breakOnWord = coalesce.breakOnWord ?? true
+    this.maxEdits = coalesce.maxEdits ?? 100
+    this.now = now
+    const t = now()
+    this.add({
+      id: 0, rope: Rope.from(text, { maxLeaf, stamp: 0 }), parents: [], createdAt: t, updatedAt: t,
+      summary: { inserted: 0, deleted: 0, edits: 0, from: 0, preview: '' }, sealed: true, depth: 0,
+    })
+  }
+
+  // ------------------------------------------------------------ reading
+
+  get head(): Version {
+    return this.versions[this.headId]!
+  }
+
+  get size(): number {
+    return this.versions.length
+  }
+
+  /** O(1). */
+  version(id: number): Version {
+    const v = this.versions[id]
+    if (!Number.isInteger(id) || !v) throw new RangeError(`no version ${id}`)
+    return v
+  }
+
+  text(id = this.headId): string {
+    return this.version(id).rope.toString()
+  }
+
+  // ------------------------------------------------------------ editing
+
+  insert(at: number, text: string): Version {
+    return text === '' ? this.head : this.edit('insert', at, at, text)
+  }
+
+  delete(from: number, to: number): Version {
+    return from === to ? this.head : this.edit('delete', from, to, '')
+  }
+
+  replace(from: number, to: number, text: string): Version {
+    if (from === to) return this.insert(from, text)
+    if (text === '') return this.delete(from, to)
+    return this.edit('replace', from, to, text)
+  }
+
+  /** Closes the open version, for example when the caret moves or the editor loses focus. */
+  seal(): void {
+    if (!this.open) return
+    this.update(this.open.id, { sealed: true })
+    this.open = null
+  }
+
+  private edit(kind: Kind, from: number, to: number, text: string): Version {
+    const time = this.now()
+    const head = this.head
+    const removed = head.rope.slice(from, to) // also validates the range before anything changes
+    const joining = this.canJoin(kind, from, to, text, time)
+    const id = joining ? head.id : this.versions.length
+    const rope = head.rope.replace(from, to, text, id)
+    const backspace = kind === 'delete' && joining && to === this.open!.caret
+
+    if (joining) {
+      const s = head.summary
+      const preview = text
+        ? (s.inserted ? s.preview : '') + text
+        : backspace ? removed + s.preview : s.preview + removed
+      this.update(id, {
+        rope, updatedAt: time,
+        summary: { ...s, inserted: s.inserted + text.length, deleted: s.deleted + removed.length, edits: s.edits + 1, preview: preview.slice(0, PREVIEW) },
+      })
+    } else {
+      this.seal()
+      this.add({
+        id, rope, parents: [head.id], createdAt: time, updatedAt: time,
+        summary: { inserted: text.length, deleted: removed.length, edits: 1, from, preview: (text || removed).slice(0, PREVIEW) },
+        sealed: false, depth: head.depth + 1,
+      })
+      this.headId = id
+    }
+    this.open = { id, kind: joining ? this.open!.kind : kind, caret: from + text.length, lastChar: text.at(-1) ?? '' }
+    // A paste (several characters at once) is a version of its own.
+    if (kind === 'insert' && text.length > 1) this.seal()
+    return this.head
+  }
+
+  private canJoin(kind: Kind, from: number, to: number, text: string, time: number): boolean {
+    const o = this.open
+    // Navigation always seals, so an open version is always the head.
+    if (!o) return false
+    const v = this.head
+    if (time - v.updatedAt > this.pauseMs || v.summary.edits >= this.maxEdits) return false
+    if (kind === 'insert') {
+      if (text.length !== 1 || o.kind === 'delete' || from !== o.caret) return false
+      return !(this.breakOnWord && isSpace(o.lastChar) && !isSpace(text))
+    }
+    if (kind === 'delete') return o.kind === 'delete' && (to === o.caret || from === o.caret)
+    return false
+  }
+
+  // ------------------------------------------------------------ navigation
+
+  /** Makes a version current in O(1). The next edit there starts a branch if it has children. */
+  checkout(id: number): Version {
+    this.version(id)
+    this.seal()
+    const parent = this.parent(id)
+    if (parent !== null) this.preferred[parent] = id
+    this.headId = id
+    return this.head
+  }
+
+  undo(): Version {
+    const from = this.headId
+    const parent = this.parent(from)
+    if (parent === null) {
+      this.seal()
+      return this.head
+    }
+    this.checkout(parent)
+    this.preferred[parent] = from
+    return this.head
+  }
+
+  redo(): Version {
+    this.seal()
+    const kids = this.childLists[this.headId]!
+    if (kids.length === 0) return this.head
+    return this.checkout(this.preferred[this.headId] ?? kids.at(-1)!)
+  }
+
+  parent(id: number): number | null {
+    return this.version(id).parents[0] ?? null
+  }
+
+  children(id: number): readonly number[] {
+    this.version(id)
+    return this.childLists[id]!
+  }
+
+  /** Versions with no children: the ends of all branches. */
+  tips(): number[] {
+    return this.childLists.flatMap((kids, id) => (kids.length ? [] : [id]))
+  }
+
+  /** Versions from 0 down to `id`. O(depth). */
+  path(id: number): number[] {
+    const out: number[] = []
+    for (let v: number | null = id; v !== null; v = this.parent(v)) out.push(v)
+    return out.reverse()
+  }
+
+  /** The ancestor of `id` at `depth`, in O(log depth) using binary lifting. */
+  ancestorAt(id: number, depth: number): number {
+    const own = this.version(id).depth
+    if (!Number.isInteger(depth) || depth < 0 || depth > own) throw new RangeError(`depth ${depth} is outside 0..${own}`)
+    let v = id
+    for (let up = own - depth, k = 0; up > 0; up >>= 1, k++) {
+      if (up & 1) v = this.jumps[v]![k]!
+    }
+    return v
+  }
+
+  /** Lowest common ancestor in O(log depth). */
+  lca(a: number, b: number): number {
+    const da = this.version(a).depth
+    const db = this.version(b).depth
+    if (da > db) a = this.ancestorAt(a, db)
+    else b = this.ancestorAt(b, da)
+    if (a === b) return a
+    // Lift both by the largest jumps that keep them apart; they then sit just below the answer.
+    for (let k = this.jumps[a]!.length - 1; k >= 0; k--) {
+      const ja = this.jumps[a]![k]
+      const jb = this.jumps[b]![k]
+      if (ja !== undefined && ja !== jb) {
+        a = ja
+        b = jb!
+      }
+    }
+    return this.parent(a)!
+  }
+
+  isAncestor(a: number, b: number): boolean {
+    const d = this.version(a).depth
+    return d <= this.version(b).depth && this.ancestorAt(b, d) === a
+  }
+
+  // ------------------------------------------------------------ bookmarks
+
+  bookmark(id: number, label: string): Version {
+    const name = label.trim()
+    if (!name) throw new RangeError('a bookmark needs a label')
+    if (this.open?.id === id) this.seal()
+    this.version(id)
+    return this.update(id, { label: name })
+  }
+
+  unbookmark(id: number): Version {
+    const { label: _drop, ...rest } = this.version(id)
+    this.versions[id] = Object.freeze(rest)
+    return rest
+  }
+
+  bookmarks(): Version[] {
+    return this.versions.filter((v) => v.label !== undefined)
+  }
+
+  // ------------------------------------------------------------ internals
+
+  private add(v: Version): void {
+    this.versions.push(Object.freeze(v))
+    this.childLists.push([])
+    const parent = v.parents[0]
+    const jumps: number[] = []
+    if (parent !== undefined) {
+      this.childLists[parent]!.push(v.id)
+      this.preferred[parent] = v.id
+      for (let k = 0, a: number | undefined = parent; a !== undefined; k++) {
+        jumps.push(a)
+        a = this.jumps[a]![k]
+      }
+    }
+    this.jumps.push(Int32Array.from(jumps))
+  }
+
+  private update(id: number, change: Partial<Version>): Version {
+    const v = Object.freeze({ ...this.versions[id]!, ...change })
+    this.versions[id] = v
+    return v
+  }
+}
