@@ -112,3 +112,33 @@ The result: 15,377 versions (3.9 keystrokes each), 27 branches and a deepest bra
 - **Rendering the text is the real cost of a jump** (about 1 ms for 1 MB), as Phase 0 predicted. Phase 3's diff should let the editor apply only the changes.
 - **Memory:** 15,377 versions of a 1 MB document take about 41 MB, against about 15 GB for full copies (calculated).
 - **Binary lifting** finds a common ancestor about 20× faster than walking parent pointers at this depth.
+
+## Phase 3: diff, search, merge and blame
+
+**Setup:** same machine. `node --expose-gc packages/core/bench/phase3.ts 1000000 30000` uses the Phase 2 simulated writer on a 1 MB document: 7,652 versions and 15 branches. Ranges are from 3 runs; edit counts are exact and identical across runs.
+
+**Diff, compared with Myers on the full text** (both character level):
+
+| Pair of versions | Structural diff | Myers, full text | Speed-up | Total edits found |
+|---|---:|---:|---:|---|
+| Parent → child, 200 random versions | 0.10–0.14 ms | 1.9–3.1 ms | about 19–26× | 776 vs 776 (identical) |
+| Random pairs, often on different branches (40) | 2.3–3.5 ms | 317–558 ms | about 140–160× | 67,092 vs 66,546 on the 24 pairs Myers finished (0.8% more) |
+
+Notes:
+
+- Myers gave up on 16 of the 40 random pairs at its 5,000-edit cap. Structural diff answered all 40.
+- A parent → child diff visits **48 rope nodes on average**, out of about 8,000 in a 1 MB rope.
+
+**Search through time, over every version:**
+
+| Query | Incremental | Scanning each version in full | Speed-up |
+|---|---:|---:|---:|
+| `quick brown` | 39–57 ms | 11.8–13.5 s | about 220–300× |
+| `rope tree` | 30–60 ms | 11.9–13.3 s | about 220–430× |
+
+The benchmark checks that both methods give identical counts for every version.
+
+**Merge and blame:**
+
+- Planning a merge between two branch tips: about 9 ms.
+- Blaming a whole 1 MB version (2,432 spans): 0.5–0.8 ms. This was 38 ms before a fix: building the result copied the whole array once per leaf, which is quadratic.

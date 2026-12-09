@@ -343,18 +343,23 @@ export class Rope {
   /** Origins of [from, to) as runs: [version, count, version, count, ...]. O(log n + leaves read). */
   origins(from = 0, to = this.length): number[] {
     this.checkRange(from, to)
-    let out: readonly number[] = []
+    const out: number[] = []
     const visit = (n: Node, base: number): void => {
       if (base >= to || base + n.length <= from) return
       if (n.kind === 'leaf') {
-        out = concatRuns(out, sliceRuns(n.runs, Math.max(0, from - base), to - base))
+        // Append in place, joining a run that continues from the previous leaf. O(runs).
+        const runs = sliceRuns(n.runs, Math.max(0, from - base), to - base)
+        for (let i = 0; i < runs.length; i += 2) {
+          if (out.length && out[out.length - 2] === runs[i]) out[out.length - 1]! += runs[i + 1]!
+          else out.push(runs[i]!, runs[i + 1]!)
+        }
       } else {
         visit(n.left, base)
         visit(n.right, base + n.left.length)
       }
     }
     if (this.root) visit(this.root, 0)
-    return [...out]
+    return out
   }
 
   replace(from: number, to: number, text: string, stamp = 0): Rope {

@@ -178,3 +178,107 @@ Mutation testing again: I planted 22 bugs. Three survived. Two were code that co
 - **Storing full text per version:** O(1) reads but O(n) memory per version; the rope already gives O(1) access.
 - **Euler tour + sparse table:** O(1) LCA but static; see question 4.
 - **Hash-consing:** see DECISIONS.md, number 16.
+
+## Phase 3: diff, merge, time search and blame
+
+### The key idea: birth stamps
+
+Every rope node remembers the version that created it (its **birth stamp**). Version ids only grow, and a child's rope is built from its parent's by path copying. So:
+
+> If A is an ancestor of B, any node of B born no later than A **must be a node of A**.
+
+That turns "which parts did not change?" into a number comparison. To compare A with its descendant B:
+
+1. Walk B from the root. Stop at any node with birth ≤ A: that whole subtree is shared. Remember it.
+2. Walk A. Stop at those remembered nodes.
+3. What lies between consecutive shared subtrees is what changed.
+
+```
+B:  [shared X] [new leaf "dog "] [shared Y]        ← stopped at X and Y without opening them
+A:  [shared X] [old leaf "cat "] [shared Y]
+             ⇒ change: "cat " → "dog "
+```
+
+Only nodes on edited paths are visited. In the benchmark, a typical parent → child diff of a 1 MB document visited **48 nodes**.
+
+### Making it precise: Myers
+
+A changed region is leaf-sized (up to 256 characters). To find the exact words, we run **Myers' O(ND) algorithm** inside it. N is the length; D is the number of edits.
+
+Picture a grid with A along one axis and B along the other. Moving right deletes, moving down inserts, and moving diagonally is free when the characters match. Myers explores 0 edits, then 1, then 2, and for each diagonal keeps only the furthest point reached. The first time it reaches the corner, D is the minimum. Because each region is small, D and N are small too.
+
+### Different branches: go through the common ancestor
+
+For A and B on different branches, find their lowest common ancestor L (binary lifting, Phase 2). L→A and L→B are each ancestor diffs. Put both lists of changes on L's ruler and group those that overlap or touch into **regions**:
+
+```
+L:   the cat sat on the mat
+A:   the dog sat on the mat         (changed "cat")
+B:   the cat sat on the rug         (changed "mat")
+regions in L:   [cat] only A      [mat] only B
+```
+
+- **Diff A → B** reads each region's text in A and in B.
+- **Merge** decides per region:
+
+| Who changed it | Result |
+|---|---|
+| Only one side | Take that side |
+| Both, identically | Take it once (as Git does) |
+| Both, differently | Conflict: the user picks ours, theirs, both, or new text |
+
+### Search through time
+
+To find "when did *needle* appear?", the slow way scans every version in full.
+
+The fast way: a match that an edit could create or destroy must lie entirely within q−1 characters of that edit, where q is the query length. So:
+
+```
+count(child) = count(parent) + [matches in the windows around its edits, after]
+                             − [matches in the same windows, before]
+```
+
+Windows that overlap are joined first, so no match is counted twice. Every version needs only a few small searches.
+
+### Time blame
+
+Each leaf stores who wrote its characters as runs, for example `[v3 × 12, v7 × 5]`. Blame walks the requested range and joins neighbouring runs. Merges copy text **with** its runs (`replaceFrom`), so blame still names the real author.
+
+### Complexity
+
+n = characters, k = edited spots between two versions, M = leaf size (256), q = query length, V = versions, D = edits inside a region.
+
+| Operation | Time | Why |
+|---|---|---|
+| Ancestor diff, raw | O(k log n) | Only edited paths are walked; shared subtrees are skipped whole |
+| Refining one region | O((M + D) · D) in the worst case, typically tiny | Myers on a region of about one or two leaves |
+| Diff across branches | O(log d) for the LCA + both ancestor diffs | Two ancestor diffs, then a linear pass to line them up |
+| Myers alone on two full texts | O((N + M) · D) | The baseline we compare against |
+| Plan merge | Same as diff | Same regions, plus a decision per region |
+| Time search over all versions | O(n) for version 0, then per version O(k log n + k(M + q)) | Only windows around edits are searched |
+| Blame of a range | O(log n + leaves in range + runs) | Walk the range, join runs |
+
+### 5 interview questions
+
+**1. How is your diff faster than Myers?**
+Myers must at least scan both texts, which is O(n) for 1 MB. Mine knows which subtrees are shared, using birth stamps, and skips them, so it only runs Myers inside the regions that changed. A parent → child diff of a 1 MB document took about 0.1 ms against about 2 ms for Myers. Random pairs took about 3 ms against about 400 ms, and Myers gave up on 16 of 40 pairs.
+
+**2. Is your diff as good as Myers?**
+For parent → child it found exactly the same number of edits (776 against 776). Across distant versions it was 0.8% larger, because regions are aligned on shared subtrees first rather than globally. A property test checks that my diff is never *smaller* than Myers' minimum, which would mean one of them is wrong.
+
+**3. Why is the birth-stamp rule true, and when would it break?**
+A child's rope is made from its parent's by path copying, and new nodes get the child's id. Ids only grow. So a node with an old stamp in B was inherited along B's ancestry. If it was born before A, and A is on that ancestry, it was in A. It would break if we reused nodes from elsewhere, for example by hash-consing. That is why we skipped hash-consing.
+
+**4. How do you count matches in every version without scanning each one?**
+Each version's count is its parent's plus a delta. Only matches within q−1 characters of an edit can change, so I count inside those windows before and after. Overlapping windows are merged to avoid double counting; a planted bug that removed the merging was caught by a test. It was about 220–430× faster across 7,652 versions.
+
+**5. How does your three-way merge decide conflicts?**
+It finds the common ancestor and lines up both sides' changes on the ancestor's text. A region changed by one side is taken, and identical changes are taken once. Different changes to the same or touching region are conflicts, resolved explicitly: ours, theirs, both, or new text. Merged text keeps its original authors for blame.
+
+### Trade-offs we rejected
+
+- **Myers on whole texts:** simplest, but O(n) per diff even for one keystroke, and it gives up on distant versions.
+- **Line-based diff (like Git):** prose paragraphs are long lines, so changes are far too coarse.
+- **Patience or histogram diff:** good for code with unique lines. Prose has few unique anchors, and our shared subtrees already act as anchors.
+- **Conflict markers in the text:** they would pollute history and blame.
+- **A full DAG LCA for merges:** more correct after repeated merges back and forth, but more complex. The first-parent limitation is documented in decision 24.
