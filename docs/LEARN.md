@@ -282,3 +282,86 @@ It finds the common ancestor and lines up both sides' changes on the ancestor's 
 - **Patience or histogram diff:** good for code with unique lines. Prose has few unique anchors, and our shared subtrees already act as anchors.
 - **Conflict markers in the text:** they would pollute history and blame.
 - **A full DAG LCA for merges:** more correct after repeated merges back and forth, but more complex. The first-parent limitation is documented in decision 24.
+
+## Phase 4: saving locally
+
+### The idea in simple words
+
+In memory, versions share rope nodes. We want the **same sharing on disk**, so saving version 5,000 doesn't rewrite the whole document.
+
+Each node becomes one small record with a number:
+
+```
+node 17: leaf    { birth: 3, text: "the cat ", runs: [3, 8], hash: … }
+node 18: branch  { birth: 3, left: 12, right: 17, hash: … }
+version 3:       { root: 18, rootHash: …, parents: [2], … }
+```
+
+The writer remembers which nodes are already stored. To save, it walks each changed version's tree and **stops at stored nodes**, so only new nodes are written. That's the same trick as the diff, applied to storage. Measured: an autosave after 10 keystrokes writes about 41 nodes in about 0.35 ms.
+
+### Crash safety
+
+The new nodes, changed versions and document summary go into **one IndexedDB transaction**. It's all or nothing: a crash leaves either the old state or the new one.
+
+The writer is only told "these are saved" **after** the transaction commits. If it fails, nothing is marked, and the next save collects everything again. Tests force a failure in the middle of a write and at commit time, then check that nothing half-written remains.
+
+### Trust nothing when loading: Merkle hashes
+
+Data on disk can be damaged by bugs, disk errors or manual editing. The loader checks types, leaf sizes, origins, balance, cycles and stamps.
+
+But **fuzzing found a hole**. If a child pointer changes to *another valid node*, every check passes and the text is silently wrong. The fix is a **Merkle hash**:
+
+```
+leaf hash   = H(stamp, origins, text)
+branch hash = H(stamp, left child's hash, right child's hash)
+version stores its root's hash
+```
+
+On load, hashes are recomputed bottom-up and compared. A change anywhere below changes every hash above it, up to the version's root hash. It's the same idea Git uses for commits.
+
+### Recovering from damage
+
+Version ids are also birth stamps, so they can't be renumbered. The loader keeps versions 0, 1, 2 … up to the first bad one and reports the rest. The dropped records are moved to a **quarantine** store before deletion, so nothing is destroyed silently.
+
+### Complexity
+
+V = versions, n = document length, N = stored nodes.
+
+| Operation | Time | Why |
+|---|---|---|
+| Autosave | O(V) + O(new nodes) | Finds changed versions by object identity, then walks only new nodes |
+| First save / export | O(N) | Every node once |
+| Load | O(N) | Every node built and hash-checked once; shared nodes are built once and reused |
+| Compact (remove unused nodes) | O(N) | Mark the nodes reachable from versions, delete the rest |
+| Storage size | O(N), about 1.7 KB per version here | Instead of O(V · n) for full copies |
+
+### 5 interview questions
+
+**1. How do you store thousands of versions without storing thousands of documents?**
+Each rope node is a record with an id, and versions point at their root's id. Since versions share nodes in memory, they share records on disk. A save walks only nodes not yet stored. 7,619 versions of a 1 MB document took 12.6 MB instead of about 7.6 GB.
+
+**2. What happens if the browser crashes during a save?**
+A save is one IndexedDB transaction, so it either fully happens or not at all. The writer marks nodes as saved only after the transaction commits, so a failed save is retried in full. Tests force failures mid-write and at commit.
+
+**3. Why Merkle hashes?**
+Fuzz testing found that a pointer changed to another valid node passes every structural check and gives silently wrong text. Each node's hash covers its children's hashes, so any change below shows up at the version's root hash. It costs O(1) per new node when saving.
+
+**4. Why not just store edit operations (an operation log)?**
+A log is smaller, but opening an old version means replaying operations, and one damaged entry corrupts everything after it. Storing nodes lets the loader rebuild any version directly, and the integrity checks are local to each node.
+
+**5. What did testing find in this phase?**
+Four real problems:
+- the hash hole above
+- loading a second copy made `save` use the wrong writer
+- after recovery, dropped versions could reappear under wrong parents
+- some IndexedDB code relied on behaviour older Safari doesn't guarantee
+
+Planted bugs then found 9 more gaps, and 25 of 25 are now caught.
+
+### Trade-offs we rejected
+
+- **Saving full text per version:** simple, but about 600× bigger here.
+- **An operation log:** smaller, but slow to open old versions and fragile to damage.
+- **SHA-256:** stronger, but asynchronous in browsers and slower. We need to detect accidents, not attackers.
+- **Renumbering versions after damage:** impossible, because ids are birth stamps that diff and search rely on.
+- **A custom binary format:** gzip gets 13.3 MB down to 2.3 MB already.

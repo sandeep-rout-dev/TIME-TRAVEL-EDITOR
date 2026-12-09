@@ -142,3 +142,25 @@ The benchmark checks that both methods give identical counts for every version.
 
 - Planning a merge between two branch tips: about 9 ms.
 - Blaming a whole 1 MB version (2,432 spans): 0.5–0.8 ms. This was 38 ms before a fix: building the result copied the whole array once per leaf, which is quadratic.
+
+## Phase 4: saving and loading
+
+**Setup:** same machine. `node --expose-gc packages/core/bench/persist.ts 1000000 30000` uses the simulated writer on a 1 MB document: 7,619 versions. Ranges are from 2 runs. The codec is timed directly. IndexedDB is an in-memory fake in Node, so the "fake IndexedDB" row is not a browser number; Phase 6 measures in a real browser.
+
+| | Result |
+|---|---:|
+| Nodes stored, all versions | 102,608 |
+| Stored size, all versions | **12.6 MB** |
+| Full copies of every version (calculated) | 7,619 MB |
+| Export file / gzipped | 13.3 MB / **2.3 MB** |
+| Autosave after 10 keystrokes | **0.32–0.39 ms**, 41 nodes written |
+| Save through the store (fake IndexedDB) | 0.8–1.0 ms |
+| First full save (collect) | 270–290 ms |
+| Load with full validation (hashes, balance, stamps) | **620–630 ms** |
+| Export / import | 345–380 ms / 690–800 ms |
+
+**Takeaways:**
+
+- **Structural sharing carries through to disk.** All history is stored in about 12.6 MB: 1.7 KB per version, against 1 MB per version for full copies.
+- **Autosave is cheap,** because it writes only the new nodes.
+- **Loading is not instant for long histories:** about 0.6 s for 7,619 versions of a 1 MB document, because every node is hash-checked and rebuilt. Options for Phase 5: load in a Web Worker so the page stays responsive, or load the current version first and the rest in the background.
