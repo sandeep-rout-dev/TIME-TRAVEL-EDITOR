@@ -71,6 +71,13 @@ function makeBranch(left: Node, right: Node, birth: number): Branch {
   }
 }
 
+/**
+ * Node constructors for loaders (persistence). They do not check balance or leaf size;
+ * callers must validate first. Not for general use.
+ */
+export const leafNode = makeLeaf
+export const branchNode = makeBranch
+
 // ---------------------------------------------------------------- origin runs
 
 function concatRuns(a: readonly number[], b: readonly number[]): readonly number[] {
@@ -266,6 +273,11 @@ export class Rope {
   static from(text: string, { maxLeaf = DEFAULT_MAX_LEAF, stamp = 0 }: RopeOptions = {}): Rope {
     if (!Number.isInteger(maxLeaf) || maxLeaf < 2) throw new RangeError('maxLeaf must be an integer >= 2')
     return new Rope(build(text, maxLeaf, stamp), maxLeaf)
+  }
+
+  /** Wraps an already-validated tree (used when loading from storage). */
+  static fromRoot(root: Node | null, maxLeaf: number): Rope {
+    return new Rope(root, maxLeaf)
   }
 
   get length(): number {

@@ -88,7 +88,10 @@ export class History {
   private readonly maxEdits: number
   private readonly now: () => number
 
+  private readonly maxLeafOption: number
+
   constructor(text = '', { coalesce = {}, maxLeaf = DEFAULT_MAX_LEAF, now = Date.now }: HistoryOptions = {}) {
+    this.maxLeafOption = maxLeaf
     this.pauseMs = coalesce.pauseMs ?? 1000
     this.breakOnWord = coalesce.breakOnWord ?? true
     this.maxEdits = coalesce.maxEdits ?? 100
@@ -98,6 +101,29 @@ export class History {
       id: 0, rope: Rope.from(text, { maxLeaf, stamp: 0 }), parents: [], createdAt: t, updatedAt: t,
       summary: { inserted: 0, deleted: 0, edits: 0, from: 0, preview: '' }, sealed: true, depth: 0,
     })
+  }
+
+  /**
+   * Rebuilds a history from stored versions (all sealed), in id order. Used by the loader,
+   * which has already validated ropes and parents.
+   */
+  static restore(versions: readonly Omit<Version, 'depth' | 'sealed'>[], head: number, options: HistoryOptions = {}): History {
+    const h = new History('', options)
+    h.versions.length = 0
+    h.childLists.length = 0
+    h.preferred.length = 0
+    h.jumps.length = 0
+    for (const v of versions) {
+      const parent = v.parents[0]
+      h.add({ ...v, sealed: true, depth: parent === undefined ? 0 : h.versions[parent]!.depth + 1 })
+    }
+    h.headId = head
+    return h
+  }
+
+  /** Leaf size of every rope in this history. */
+  get maxLeaf(): number {
+    return this.maxLeafOption
   }
 
   // ------------------------------------------------------------ reading
