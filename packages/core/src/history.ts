@@ -10,6 +10,14 @@
  * changes again.
  */
 import { DEFAULT_MAX_LEAF, Rope } from './rope.ts'
+import { planMerge, type Resolution } from './merge.ts'
+
+export interface BlameSpan {
+  from: number
+  to: number
+  version: number
+  createdAt: number
+}
 
 export interface CoalesceOptions {
   /** A pause longer than this starts a new version. Default 1000 ms. */
@@ -298,8 +306,8 @@ export class History {
     this.childLists.push([])
     const parent = v.parents[0]
     const jumps: number[] = []
+    for (const p of v.parents) this.childLists[p]!.push(v.id)
     if (parent !== undefined) {
-      this.childLists[parent]!.push(v.id)
       this.preferred[parent] = v.id
       for (let k = 0, a: number | undefined = parent; a !== undefined; k++) {
         jumps.push(a)
@@ -313,5 +321,53 @@ export class History {
     const v = Object.freeze({ ...this.versions[id]!, ...change })
     this.versions[id] = v
     return v
+  }
+  /**
+   * Merges `theirs` into `ours`, creating a version with parents [ours, theirs] and making
+   * it current. Conflicts (see `planMerge`) need one resolution each, in order.
+   */
+  merge(ours: number, theirs: number, resolutions: readonly Resolution[] = []): Version {
+    if (this.isAncestor(theirs, ours)) throw new RangeError(`version ${ours} already contains ${theirs}`)
+    const plan = planMerge(this, ours, theirs)
+    if (resolutions.length !== plan.conflicts.length) {
+      throw new RangeError(`${plan.conflicts.length} conflict(s) need resolving, ${resolutions.length} resolution(s) given`)
+    }
+    this.seal()
+    const id = this.versions.length
+    const b = this.version(theirs).rope
+    type Step = { aFrom: number; aTo: number; bFrom: number; bTo: number; text?: string }
+    const steps: Step[] = [...plan.takeTheirs]
+    plan.conflicts.forEach((c, i) => {
+      const r = resolutions[i]!
+      if (r === 'theirs') steps.push(c)
+      else if (r === 'both') steps.push({ aFrom: c.aTo, aTo: c.aTo, bFrom: c.bFrom, bTo: c.bTo })
+      else if (r !== 'ours') steps.push({ aFrom: c.aFrom, aTo: c.aTo, bFrom: 0, bTo: 0, text: r.text })
+    })
+    // Apply right to left so earlier offsets in ours stay valid.
+    let rope = this.version(ours).rope
+    for (const s of steps.sort((x, y) => y.aFrom - x.aFrom)) {
+      rope = s.text === undefined ? rope.replaceFrom(s.aFrom, s.aTo, b, s.bFrom, s.bTo, id) : rope.replace(s.aFrom, s.aTo, s.text, id)
+    }
+    const time = this.now()
+    this.add({
+      id, rope, parents: [ours, theirs], createdAt: time, updatedAt: time,
+      summary: { inserted: 0, deleted: 0, edits: 0, from: 0, preview: `Merge of ${theirs} into ${ours}` },
+      sealed: true, depth: this.version(ours).depth + 1,
+    })
+    this.headId = id
+    return this.head
+  }
+
+  /** Who wrote each part of [from, to) in version `id`: one span per run of the same version. */
+  blame(id: number, from = 0, to?: number): BlameSpan[] {
+    const rope = this.version(id).rope
+    const runs = rope.origins(from, to ?? rope.length)
+    const out: BlameSpan[] = []
+    for (let i = 0, at = from; i < runs.length; i += 2) {
+      const version = runs[i]!
+      out.push({ from: at, to: at + runs[i + 1]!, version, createdAt: this.version(version).createdAt })
+      at += runs[i + 1]!
+    }
+    return out
   }
 }

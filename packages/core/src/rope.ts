@@ -208,14 +208,14 @@ function splitNode(n: Node, at: number, max: number, birth: number): [Node | nul
 
 // ---------------------------------------------------------------- building and lookup
 
-function build(text: string, max: number, birth: number): Node | null {
+function build(text: string, max: number, birth: number, runs: readonly number[] = [birth, text.length]): Node | null {
   const leaves: Leaf[] = []
   for (let i = 0; i < text.length; ) {
     let end = Math.min(i + max, text.length)
     const last = text.charCodeAt(end - 1)
     // Do not cut a surrogate pair (an emoji, for example) in half.
     if (end < text.length && end - i > 1 && last >= 0xd800 && last <= 0xdbff) end--
-    leaves.push(makeLeaf(text.slice(i, end), [birth, end - i], birth))
+    leaves.push(makeLeaf(text.slice(i, end), sliceRuns(runs, i, end), birth))
     i = end
   }
   const tree = (lo: number, hi: number): Node => {
@@ -324,6 +324,37 @@ export class Rope {
     const [l, rest] = splitNode(this.root, from, this.maxLeaf, stamp)
     const r = rest && splitNode(rest, to - from, this.maxLeaf, stamp)[1]
     return this.with(concatNodes(l, r, this.maxLeaf, stamp))
+  }
+
+  /**
+   * Replaces [from, to) with `source`'s text in [sFrom, sTo), keeping each copied character's
+   * origin. Used by merge, so blame still names the version that really wrote the text.
+   */
+  replaceFrom(from: number, to: number, source: Rope, sFrom: number, sTo: number, stamp = 0): Rope {
+    const text = source.slice(sFrom, sTo)
+    const removed = this.delete(from, to, stamp)
+    const middle = build(text, this.maxLeaf, stamp, source.origins(sFrom, sTo))
+    if (!middle) return removed
+    if (!removed.root) return this.with(middle)
+    const [l, r] = splitNode(removed.root, from, this.maxLeaf, stamp)
+    return this.with(concatNodes(concatNodes(l, middle, this.maxLeaf, stamp), r, this.maxLeaf, stamp))
+  }
+
+  /** Origins of [from, to) as runs: [version, count, version, count, ...]. O(log n + leaves read). */
+  origins(from = 0, to = this.length): number[] {
+    this.checkRange(from, to)
+    let out: readonly number[] = []
+    const visit = (n: Node, base: number): void => {
+      if (base >= to || base + n.length <= from) return
+      if (n.kind === 'leaf') {
+        out = concatRuns(out, sliceRuns(n.runs, Math.max(0, from - base), to - base))
+      } else {
+        visit(n.left, base)
+        visit(n.right, base + n.left.length)
+      }
+    }
+    if (this.root) visit(this.root, 0)
+    return [...out]
   }
 
   replace(from: number, to: number, text: string, stamp = 0): Rope {
