@@ -28,6 +28,27 @@ describe('diff', () => {
     expect(applyChanges(h.text(2), h.text(0), diff(h, 2, 0))).toBe('one two three')
     expect(diff(h, 2, 2)).toEqual([])
   })
+  test('an edit both branches made identically is not reported', () => {
+    const h = new History('the cat sat', opts)
+    h.replace(4, 7, 'dog'); h.seal() // v1
+    h.checkout(0)
+    h.replace(4, 7, 'dog'); h.seal() // v2
+    h.replace(8, 11, 'ran'); h.seal() // v3
+    expect(diff(h, 1, 3)).toEqual([{ aFrom: 8, aTo: 11, bFrom: 8, bTo: 11 }])
+  })
+  test('punctuation is kept as its own token', () => {
+    const h = new History('Hello, world. Bye!', opts)
+    h.replace(7, 12, 'there'); h.seal()
+    const changes = diff(h, 0, 1)
+    expect(changes).toEqual([{ aFrom: 7, aTo: 12, bFrom: 7, bTo: 12 }])
+    expect(applyChanges(h.text(0), h.text(1), changes)).toBe('Hello, there. Bye!')
+  })
+  test('a region too different for Myers is still reported whole', () => {
+    const h = new History('aaaa bbbb cccc', opts)
+    h.replace(0, 14, 'xxxx yyyy zzzz'); h.seal()
+    const changes = diff(h, 0, 1, { maxD: 1 })
+    expect(applyChanges(h.text(0), h.text(1), changes)).toBe('xxxx yyyy zzzz')
+  })
   test('skips shared subtrees: one edit in 1 MB visits only a few nodes', () => {
     const h = new History('lorem ipsum '.repeat(90_000), { now: () => 0 })
     h.insert(500_000, 'X')
@@ -103,8 +124,21 @@ describe('time search', () => {
   test('can ignore case; rejects an empty query', () => {
     const h = new History('Needle', opts)
     expect([...timeSearch(h, 'needle', { caseSensitive: false }).counts]).toEqual([1])
+    expect([...timeSearch(h, 'NEEDLE', { caseSensitive: false }).counts]).toEqual([1])
     expect(() => timeSearch(h, '')).toThrow(RangeError)
   })
+})
+
+test('time search counts a match once when two edits sit close together', () => {
+  // A merge brings in two separate changes; the match spans both.
+  const h = new History('a b c d', { now: () => 0, maxLeaf: 2 }) // v0
+  h.replace(0, 1, 'x'); h.seal() // v1 theirs
+  h.replace(4, 5, 'y'); h.seal() // v2 theirs
+  h.checkout(0)
+  h.replace(6, 7, 'z'); h.seal() // v3 ours
+  const m = h.merge(3, 2) // v4
+  expect(h.text(m.id)).toBe('x b y z')
+  expect(timeSearch(h, 'x b y').counts[m.id]).toBe(1)
 })
 
 describe('blame', () => {
