@@ -3,7 +3,7 @@ import fc from 'fast-check'
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { describe, expect, test, vi } from 'vitest'
 import {
-  CorruptDocumentError, diff, DocumentStore, exportHistory, gunzip, gzip, History, HistoryWriter,
+  CorruptDocumentError, diff, DocumentStore, hash53, exportHistory, gunzip, gzip, History, HistoryWriter,
   importHistory, loadHistory, type NodeRecord, type SaveBatch, type VersionRecord,
 } from '../src/index.ts'
 import { nodeSet } from './invariants.ts'
@@ -135,6 +135,59 @@ describe('damaged data', () => {
     expect([r.report.kept, r.report.problem === null]).toEqual([6, false])
   })
 
+  /**
+   * Recomputes every hash so damaged records look internally consistent, as if written by a
+   * buggy app. Only the structural checks can catch these.
+   */
+  const rehash = (b: SaveBatch, nodes: NodeRecord[]) => {
+    const byId = new Map(nodes.map((n) => [n.id, n]))
+    const hashOf = (id: number): number => {
+      const n = byId.get(id)!
+      n.hash = n.text !== undefined
+        ? hash53(`L${n.birth}|${n.runs!.join(',')}|${n.text}`)
+        : hash53(`B${n.birth}|${hashOf(n.left!)}|${hashOf(n.right!)}`)
+      return n.hash
+    }
+    const versions = b.versions.map((v) => ({ ...v, rootHash: v.root === null ? 0 : hashOf(v.root) }))
+    return load(b, nodes, versions)
+  }
+
+  test('the hashes are checked node by node, and the message says which node', () => {
+    const { batch } = sample()
+    const leaf = batch.nodes.find((n) => n.birth === 6 && n.text !== undefined)!
+    const r = load(batch, batch.nodes.map((n) => (n === leaf ? { ...n, text: n.text!.replace(/./, '#') } : n)))
+    expect(r.report.problem).toMatch(new RegExp(`node ${leaf.id} fails its integrity check`))
+  })
+
+  test('a changed stamp on a branch is caught by the hash', () => {
+    const { batch } = sample()
+    const r = load(batch, lastOnly(batch, (n) => ({ ...n, birth: 5 }), 'branch'))
+    expect([r.report.kept, r.report.problem === null]).toEqual([6, false])
+  })
+
+  test.each([
+    ['oversized leaf', (n: NodeRecord) => (n.text !== undefined ? { ...n, text: 'xxxxxxxxxx', runs: [6, 10] } : n)],
+    ['runs do not cover text', (n: NodeRecord) => (n.text !== undefined ? { ...n, runs: [6, 1] } : n)],
+    ['stamp from the future', (n: NodeRecord) => ({ ...n, birth: 999 })],
+  ])('with consistent hashes, %s is still detected', (_name, damage) => {
+    const { batch } = sample()
+    const nodes = batch.nodes.map((n) => (n.birth === 6 ? (damage(n) as NodeRecord) : { ...n }))
+    const r = rehash(batch, nodes)
+    expect([r.report.kept, r.report.problem === null]).toEqual([6, false])
+  })
+
+  test('with consistent hashes, an unbalanced tree is still detected', () => {
+    const { batch } = sample()
+    // Make the newest root's left child a lone leaf while its right side stays deep.
+    const root = batch.nodes.find((n) => n.id === batch.versions[6]!.root)!
+    const deep = (id: number): number => { const n = batch.nodes.find((x) => x.id === id)!; return n.text !== undefined ? 0 : 1 + Math.max(deep(n.left!), deep(n.right!)) }
+    const leaf = batch.nodes.find((n) => n.text !== undefined)!
+    const nodes = batch.nodes.map((n) => (n.id === root.id ? { ...n, left: leaf.id } : { ...n }))
+    expect(deep(root.right!)).toBeGreaterThan(1)
+    const r = rehash(batch, nodes)
+    expect(r.report.problem).toMatch(/unbalanced/)
+  })
+
   test('cycles, unbalanced trees and swapped children are detected', () => {
     const { batch } = sample()
     const leaf = batch.nodes.find((n) => n.text !== undefined)!
@@ -193,6 +246,8 @@ describe('export and import', () => {
   test('a file that is not ours is refused', () => {
     expect(() => importHistory('{"format":"something-else"}')).toThrow(CorruptDocumentError)
     expect(() => importHistory('not json')).toThrow(CorruptDocumentError)
+    const real = JSON.parse(exportHistory(new History('abc'), 'x'))
+    expect(() => importHistory(JSON.stringify({ ...real, format: 'other-app' }))).toThrow(CorruptDocumentError)
   })
 })
 
@@ -222,6 +277,37 @@ describe('DocumentStore (IndexedDB)', () => {
     a.history.insert(0, 'x')
     await store.save(a.id, a.history)
     expect((await store.load(b.id)).history.text()).toBe('bbb')
+  })
+
+  test('a save that fails when committing is retried in full', async () => {
+    const store = await fresh()
+    const { id, history } = await store.create('Doc', 'abc')
+    history.insert(3, 'd')
+    // Every request is accepted, then the whole transaction aborts, as a full disk would.
+    const put = IDBObjectStore.prototype.put
+    const spy = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) {
+      const req = put.apply(this, args as Parameters<typeof put>)
+      const tx = this.transaction
+      queueMicrotask(() => { try { tx.abort() } catch { /* already finished */ } })
+      return req
+    })
+    await expect(store.save(id, history)).rejects.toThrow()
+    spy.mockRestore()
+    await store.save(id, history)
+    expect((await store.load(id)).history.text()).toBe('abcd')
+  })
+
+  test('remove deletes every record of the document', async () => {
+    const factory = new IDBFactory()
+    const store = await DocumentStore.open(factory)
+    const { id, history } = await store.create('Doc', 'abc def ghi', 4)
+    history.insert(0, 'x')
+    await store.save(id, history)
+    await store.remove(id)
+    const db = await new Promise<IDBDatabase>((ok) => { const r = factory.open('rootline'); r.onsuccess = () => ok(r.result) })
+    const count = (name: string) => new Promise<number>((ok) => { const r = db.transaction(name).objectStore(name).count(); r.onsuccess = () => ok(r.result) })
+    expect([await count('nodes'), await count('versions'), await count('docs')]).toEqual([0, 0, 0])
+    db.close()
   })
 
   test('saving one loaded copy never uses the writer of another copy', async () => {
@@ -280,6 +366,7 @@ describe('DocumentStore (IndexedDB)', () => {
     })
     await expect(store.save(id, history)).rejects.toThrow('disk full')
     spy.mockRestore()
+    expect(await store.compact(id)).toBe(0) // nothing half-written was left behind
     const before = await store.load(id)
     expect([before.history.size, before.history.version(0).label]).toEqual([1, undefined])
     await store.save(id, history)
