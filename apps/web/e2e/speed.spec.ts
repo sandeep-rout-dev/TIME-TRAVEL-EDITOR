@@ -89,6 +89,57 @@ test('a 1 MB document with 7,600 versions stays quick', async ({ page, browser }
 
   expect(seen.size).toBeGreaterThan(4) // the drag really travelled
 
+  // The same again with every word coloured, and then with a search open as well.
+  const typeAndDrag = async (name: string) => {
+    await page.getByRole('slider', { name: 'History' }).focus()
+    await page.keyboard.press('End')
+    await page.getByLabel('Document text').focus()
+    await page.waitForTimeout(1500)
+    report(`typing, ${name}`, await tasks(browser, page, async () => {
+      await page.keyboard.type('the tide came in slowly and we watched it from the wall ', { delay: 40 })
+      await page.waitForTimeout(400) // a search catches up after a short rest
+    }))
+    await saved(page)
+    const dot = (await map(page).locator('circle[r="11"]').boundingBox())!
+    const y = dot.y + dot.height / 2
+    const travelled = new Set<number>()
+    report(`dragging, ${name}`, await tasks(browser, page, async () => {
+      const x = dot.x + dot.width / 2
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      for (let i = 0; i < 60; i++) {
+        await page.mouse.move(x - i * 8, y)
+        await page.waitForTimeout(16)
+        if (i % 10 === 0) travelled.add(await shown())
+      }
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+    }))
+    expect(travelled.size).toBeGreaterThan(3)
+  }
+  await page.keyboard.press('Alt+b')
+  await expect(page.getByTestId('word')).toBeVisible()
+  await typeAndDrag('word ages on')
+  await page.keyboard.press('Control+Shift+f')
+  report('a first search', await tasks(browser, page, async () => {
+    await page.keyboard.type('more words')
+    await expect(page.getByText(/In \d+ of \d+ versions/)).toBeVisible()
+  }))
+  await typeAndDrag('word ages and a search on')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Alt+b')
+
+  await page.keyboard.press('Alt+c')
+  await expect(page.getByTestId('changes')).toBeVisible()
+  await page.getByRole('slider', { name: 'History' }).focus()
+  report('comparing neighbours', await tasks(browser, page, async () => {
+    for (let i = 0; i < 15; i++) { await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(60) }
+  }))
+  report('comparing distant versions', await tasks(browser, page, async () => {
+    for (const k of ['Home', 'End', 'Home', 'End']) { await page.keyboard.press(k); await page.waitForTimeout(400) }
+  }))
+  await page.keyboard.press('Escape')
+
   await page.getByRole('button', { name: 'Show the whole history' }).click()
   const jumps = new Set<number>()
   report('distant jumps', await tasks(browser, page, async () => {

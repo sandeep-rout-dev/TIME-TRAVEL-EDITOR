@@ -115,3 +115,17 @@ test('equal versions say so, and comparing works in a read-only tab', async ({ p
   await expect(view(other)).toContainText('These two versions have the same text.')
   await expect(map(other).locator('[data-tag="A, B"]')).toBeVisible()
 })
+
+test('a hidden map comes out for comparing, and goes away again', async ({ page }) => {
+  await openSample(page)
+  await page.keyboard.press('Alt+m')
+  await expect(map(page)).toHaveCount(0)
+  await open(page)
+  await expect(map(page)).toBeVisible()
+  await page.keyboard.press('Alt+m') // can still be hidden by choice
+  await expect(map(page)).toHaveCount(0)
+  await page.keyboard.press('Alt+m')
+  await page.keyboard.press('Alt+m')
+  await page.keyboard.press('Escape')
+  await expect(map(page)).toHaveCount(0)
+})

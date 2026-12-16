@@ -1,4 +1,4 @@
-import { ArrowLeft, Bookmark, Clock, Columns2, Command as CommandIcon, Download, History as HistoryIcon, PanelBottom, Pencil, Search, Settings as Gear } from 'lucide-react'
+import { ArrowLeft, Bookmark, Clock, Columns2, Command as CommandIcon, Download, GitMerge, History as HistoryIcon, PanelBottom, Pencil, Search, Settings as Gear } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'wouter'
 import { Editor } from '../editor/Editor.tsx'
@@ -12,6 +12,8 @@ import { type Command, KEYS, keysFor, matches } from '../features/commands.ts'
 import { Compare, type Stepper } from '../features/Compare.tsx'
 import { type Ends, startingEnds } from '../features/compare.ts'
 import { type Found, type SearchBox, SearchPanel } from '../features/SearchPanel.tsx'
+import { Merge, type Choices } from '../features/Merge.tsx'
+import { mergeable } from '../features/merge.ts'
 import { Palette } from '../features/Palette.tsx'
 import { SettingsDialog } from '../features/Settings.tsx'
 import { changeSettings, getSettings, LIMITS, useSettings } from '../features/settings.ts'
@@ -31,7 +33,7 @@ export function EditorPage({ id }: { id: string }) {
 }
 
 /** What the page is for right now. One at a time; the map stays in all of them. */
-type Mode = 'write' | 'search' | 'compare'
+type Mode = 'write' | 'search' | 'compare' | 'merge'
 
 type Asking = { what: 'line'; line: number } | { what: 'bookmark'; version: number } | null
 
@@ -52,6 +54,10 @@ function Open({ session }: { session: DocSession }) {
   const [found, setFound] = useState<Found | null>(null)
   const searchBox = useRef<SearchBox | null>(null)
   const searchFor = useRef('')
+  /** The version to merge, and the choices made so far for each branch. Kept here so that leaving can ask first. */
+  const [theirs, setTheirs] = useState<number | null>(null)
+  const [choices, setChoices] = useState<Choices>(new Map())
+  const [leaving, setLeaving] = useState<{ to: Mode } | null>(null)
   const [word, setWord] = useState<Written | null>(null)
   const { phase, save } = view
   const open = phase === 'ready' || phase === 'locked'
@@ -59,11 +65,26 @@ function Open({ session }: { session: DocSession }) {
   const h = session.history
   const title = view.meta?.title ?? ''
   const ages = settings.ages && open
-  const mapOpen = settings.mapOpen ?? innerWidth >= NARROW
+  /** Comparing needs the map, so it comes out for that even when it is kept hidden. */
+  const [lent, lend] = useState(false)
+  const mapOpen = lent || (settings.mapOpen ?? innerWidth >= NARROW)
+  const toggleMap = () => {
+    lend(false)
+    changeSettings({ mapOpen: !mapOpen })
+  }
 
   useEffect(() => { document.title = title ? `${title} · Rootline` : 'Rootline' }, [title])
 
-  const start = (m: Mode) => {
+  const start = (m: Mode, sure = false) => {
+    if (mode === 'merge' && !sure && [...choices.values()].some((c) => c.some((r) => r !== null))) return setLeaving({ to: m })
+    if (m === 'write') {
+      lend(false)
+      return setMode(m)
+    }
+    if (m === 'merge') {
+      setChoices(new Map())
+      setTheirs(null)
+    }
     if (m === 'search') {
       const text = link?.selected() ?? ''
       if (mode === 'search') return searchBox.current?.focus(text)
@@ -71,9 +92,10 @@ function Open({ session }: { session: DocSession }) {
     }
     link?.cancelPreview()
     if (m === 'compare') setEnds(startingEnds(h, h.head.id))
+    lend(m === 'compare')
     setMode(m)
   }
-  const stop = () => setMode('write')
+  const stop = () => start('write')
   const was = useRef(mode)
   useEffect(() => {
     if (mode === 'write' && was.current !== 'write') link?.focus()
@@ -105,12 +127,23 @@ function Open({ session }: { session: DocSession }) {
       focus: () => {},
     }
   }, [])
+  const branches = useMemo(() => (mode === 'merge' ? mergeable(h, h.head.id) : []), [mode, h, view.revision])
+  const source = branches.find((x) => x.version === theirs)?.version ?? branches[0]?.version ?? null
+  /** While merging, the map chooses the branch. */
+  const mergeTarget = useMemo(() => {
+    const choose = (v: number) => {
+      const line = branches.find((x) => x.line === h.lineOf(v))
+      if (line) setTheirs(line.version)
+    }
+    return { preview: choose, land: choose, cancelPreview: () => {}, focus: () => {} }
+  }, [branches, h])
   const marks = useMemo((): MapMarks | undefined => {
+    if (mode === 'merge') return { tags: source === null ? undefined : new Map([[source, 'merge']]) }
     const tags = ages && word && mode !== 'compare' ? new Map([[word.version, 'word']]) : undefined
     if (mode === 'search' && found) return { tags, lit: (v) => (found.counts[v] ?? 0) > 0 }
     if (mode !== 'compare') return { tags }
     return { tags: ends.a === ends.b ? new Map([[ends.a, 'A, B']]) : new Map([[ends.a, 'A'], [ends.b, 'B']]) }
-  }, [mode, found, ages, word, ends.a, ends.b])
+  }, [mode, found, ages, word, source, ends.a, ends.b])
   const [query, matchCase] = mode === 'search' && found ? [found.query, found.caseSensitive] : ['', false]
   useEffect(() => {
     link?.setMarks([
@@ -136,6 +169,7 @@ function Open({ session }: { session: DocSession }) {
   }
 
   const writing = mode === 'write' || mode === 'search'
+  const steps = mode === 'merge' ? 'conflict' : 'change'
   const commands: Command[] = [
     { id: 'undo', title: 'Undo through history', keys: KEYS.undo, enabled: () => writable && writing && h.head.id !== 0, run: () => link?.undo() },
     { id: 'redo', title: 'Redo through history', keys: KEYS.redo, enabled: () => writable && writing && h.children(h.head.id).length > 0, run: () => link?.redo() },
@@ -146,10 +180,11 @@ function Open({ session }: { session: DocSession }) {
     { id: 'line', title: 'Rename this branch', enabled: () => writable, run: () => ask({ what: 'line', line: h.lineOf(mode === 'compare' ? onMap : h.head.id) }) },
     { id: 'compare', title: mode === 'compare' ? 'Stop comparing' : 'Compare versions', keys: KEYS.compare, enabled: () => open, run: () => (mode === 'compare' ? stop() : start('compare')) },
     { id: 'search', title: 'Search through time', keys: KEYS.search, enabled: () => open, run: () => start('search') },
-    { id: 'ages', title: settings.ages ? 'Hide word ages' : 'Show word ages', keys: KEYS.ages, enabled: () => open && mode !== 'compare', run: () => changeSettings({ ages: !settings.ages }) },
-    { id: 'previous', title: 'Previous change', keys: KEYS.previous, enabled: () => mode === 'compare', run: () => stepper.current?.go(-1) },
-    { id: 'next', title: 'Next change', keys: KEYS.next, enabled: () => mode === 'compare', run: () => stepper.current?.go(1) },
-    { id: 'map', title: mapOpen ? 'Hide the map' : 'Show the map', keys: KEYS.map, enabled: () => true, run: () => changeSettings({ mapOpen: !mapOpen }) },
+    { id: 'ages', title: settings.ages ? 'Hide word ages' : 'Show word ages', keys: KEYS.ages, enabled: () => open && writing, run: () => changeSettings({ ages: !settings.ages }) },
+    { id: 'merge', title: 'Merge a branch', enabled: () => writable && mode !== 'merge', run: () => start('merge') },
+    { id: 'previous', title: `Previous ${steps}`, keys: KEYS.previous, enabled: () => !writing, run: () => stepper.current?.go(-1) },
+    { id: 'next', title: `Next ${steps}`, keys: KEYS.next, enabled: () => !writing, run: () => stepper.current?.go(1) },
+    { id: 'map', title: mapOpen ? 'Hide the map' : 'Show the map', keys: KEYS.map, enabled: () => true, run: toggleMap },
     { id: 'text', title: 'Download this version as text', enabled: () => open, run: saveText },
     { id: 'file', title: 'Download the whole history', enabled: () => open, run: () => void saveFile() },
     { id: 'settings', title: 'Settings', enabled: () => true, run: () => setSettingsOpen(true) },
@@ -223,11 +258,11 @@ function Open({ session }: { session: DocSession }) {
           <div className="mr-1 hidden lg:flex">
             <Tip text={keysFor(KEYS.compare)}><Button kind="quiet" aria-pressed={mode === 'compare'} disabled={!open} onClick={() => run('compare')} className="aria-pressed:bg-line/60"><Columns2 size={16} />Compare</Button></Tip>
             <Tip text={keysFor(KEYS.search)}><Button kind="quiet" aria-pressed={mode === 'search'} disabled={!open} onClick={() => (mode === 'search' ? stop() : run('search'))} className="aria-pressed:bg-line/60"><Search size={16} />Search time</Button></Tip>
-            <Tip text={keysFor(KEYS.ages)}><Button kind="quiet" aria-pressed={settings.ages} disabled={!open || mode === 'compare'} onClick={() => run('ages')} className="aria-pressed:bg-line/60"><Clock size={16} />Word ages</Button></Tip>
+            <Tip text={keysFor(KEYS.ages)}><Button kind="quiet" aria-pressed={settings.ages} disabled={!open || !writing} onClick={() => run('ages')} className="aria-pressed:bg-line/60"><Clock size={16} />Word ages</Button></Tip>
           </div>
           <div className="lg:hidden">
             <Menu trigger={<Button kind="quiet" icon aria-label="Time tools" title="Time tools" disabled={!open}><HistoryIcon size={17} /></Button>}>
-              {['compare', 'search', 'ages'].map((id) => commands.find((c) => c.id === id)!).map((c) => <MenuItem key={c.id} disabled={!c.enabled()} onSelect={c.run}>{c.title}</MenuItem>)}
+              {['compare', 'search', 'ages', 'merge'].map((id) => commands.find((c) => c.id === id)!).map((c) => <MenuItem key={c.id} disabled={!c.enabled()} onSelect={c.run}>{c.title}</MenuItem>)}
               <MenuItem className="sm:hidden" onSelect={() => setSettingsOpen(true)}>Settings</MenuItem>
             </Menu>
           </div>
@@ -236,7 +271,7 @@ function Open({ session }: { session: DocSession }) {
             <MenuItem onSelect={() => void saveFile()}>The whole history</MenuItem>
             {view.aside > 0 && <MenuItem onSelect={() => void saveAside()}>Versions set aside as damaged</MenuItem>}
           </Menu>
-          <Tip text={mapOpen ? 'Hide the map' : 'Show the map'}><Button kind="quiet" icon aria-label="Map" aria-pressed={mapOpen} onClick={() => changeSettings({ mapOpen: !mapOpen })}><PanelBottom size={17} /></Button></Tip>
+          <Tip text={mapOpen ? 'Hide the map' : 'Show the map'}><Button kind="quiet" icon aria-label="Map" aria-pressed={mapOpen} onClick={toggleMap}><PanelBottom size={17} /></Button></Tip>
           <Tip text="Settings"><Button kind="quiet" icon className="max-sm:hidden" aria-label="Settings" onClick={() => setSettingsOpen(true)}><Gear size={17} /></Button></Tip>
           <Button kind="quiet" onClick={() => setPalette(true)} className="px-2"><CommandIcon size={16} /><span className="sr-only">Commands</span><kbd className="hidden font-sans text-sm text-soft sm:inline">{keysFor(KEYS.palette)}</kbd></Button>
         </div>
@@ -271,11 +306,24 @@ function Open({ session }: { session: DocSession }) {
 
       <main className="flex min-h-0 flex-1 flex-col bg-sheet lg:flex-row">
         <div className="relative min-h-0 min-w-0 flex-1">
-        <div className="h-full" inert={mode === 'compare'}>
+        <div className="h-full" inert={!writing}>
           <Editor session={session} phase={phase} early={view.previewText} onLink={setLink} onShown={setShown} />
         </div>
         {mode === 'compare' && open && (
           <div className="absolute inset-0 z-10"><Compare history={h} revision={view.revision} ends={ends} onEnds={setEnds} onClose={stop} stepper={stepper} /></div>
+        )}
+        {mode === 'merge' && writable && (
+          <div className="absolute inset-0 z-10">
+            <Merge
+              history={h} revision={view.revision} branches={branches} theirs={source} onTheirs={setTheirs} choices={choices} onChoices={setChoices} onClose={stop} stepper={stepper}
+              onMerge={(from, resolutions) => {
+                h.merge(h.head.id, from, resolutions)
+                session.changed()
+                link?.land(h.head.id)
+                setMode('write')
+              }}
+            />
+          </div>
         )}
         {old && (
           <div role="status" className="absolute inset-x-0 bottom-3 mx-auto flex w-fit max-w-[94%] items-center gap-3 rounded-panel border border-line bg-sheet py-1.5 pr-1.5 pl-4 shadow-float">
@@ -292,7 +340,7 @@ function Open({ session }: { session: DocSession }) {
         )}
       </main>
 
-      {ages && mode !== 'compare' && (
+      {ages && writing && (
         <section aria-label="Age of a word" data-testid="word" className="flex h-11 shrink-0 items-center gap-x-3 border-t border-line bg-sheet px-4">
           {word && word.version < h.size ? (
             <>
@@ -309,8 +357,9 @@ function Open({ session }: { session: DocSession }) {
         <Dock height={settings.mapHeight}>
           {open && link && (
             <LineMap
-              history={h} revision={view.revision} shown={onMap} marks={marks} target={mode === 'compare' ? compareTarget : writeTarget}
+              history={h} revision={view.revision} shown={onMap} marks={marks} target={mode === 'compare' ? compareTarget : mode === 'merge' ? mergeTarget : writeTarget}
               actions={writable && <>
+                {mode !== 'merge' && <Tip text="Merge a branch"><Button kind="quiet" icon aria-label="Merge a branch" onClick={() => run('merge')}><GitMerge size={16} /></Button></Tip>}
                 <Tip text="Rename this branch"><Button kind="quiet" icon aria-label="Rename this branch" onClick={() => ask({ what: 'line', line: h.lineOf(onMap) })}><Pencil size={15} /></Button></Tip>
                 <Tip text={`Bookmark this version (${keysFor(KEYS.bookmark)})`}><Button kind="quiet" icon aria-label="Bookmark this version" onClick={() => ask({ what: 'bookmark', version: onMap })}><Bookmark size={16} /></Button></Tip>
               </>}
@@ -321,6 +370,15 @@ function Open({ session }: { session: DocSession }) {
 
       <Palette open={palette} commands={commands} onClose={() => setPalette(false)} onCloseAutoFocus={toText} />
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <Dialog
+        open={leaving !== null} onClose={() => setLeaving(null)} title="Stop merging?" description="What you chose for the conflicts will be lost. The document stays as it is."
+        onCloseAutoFocus={(e) => e.preventDefault()}
+      >
+        <div className="mt-4 flex justify-end gap-2">
+          <Button onClick={() => setLeaving(null)}>Keep merging</Button>
+          <Button kind="primary" onClick={() => { const { to } = leaving!; setLeaving(null); start(to, true) }}>Stop</Button>
+        </div>
+      </Dialog>
       {asking?.what === 'line' && (
         <NameDialog
           title="Rename this branch" label="Branch name" value={h.lineName(asking.line)} note="Leave it empty to go back to the standard name." onClose={() => ask(null)} onCloseAutoFocus={toText}

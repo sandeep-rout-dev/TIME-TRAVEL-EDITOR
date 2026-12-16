@@ -48,6 +48,16 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.keyboard.press('Control+End')
     await expect(page.getByTestId('word')).toContainText('looked')
   },
+  merge: async (page) => {
+    await openSample(page)
+    await page.getByRole('button', { name: 'Merge a branch' }).click()
+    await page.getByRole('button', { name: 'Keep Shorter ending' }).click()
+  },
+  'merge-own': async (page) => {
+    await openSample(page)
+    await page.getByRole('button', { name: 'Merge a branch' }).click()
+    await page.getByRole('button', { name: 'Write my own' }).click()
+  },
   palette: async (page) => { await openSample(page); await page.keyboard.press('Control+k') },
   settings: async (page) => { await openSample(page); await page.getByRole('button', { name: 'Settings' }).click() },
   'download-menu': async (page) => { await openSample(page); await page.getByRole('button', { name: 'Download' }).click() },
@@ -81,7 +91,7 @@ for (const theme of ['light', 'dark'] as const) {
       // Floating menus are drawn outside the page's landmarks, which is how Radix is meant to work.
       const { violations } = await new AxeBuilder({ page }).exclude('[data-radix-popper-content-wrapper]').analyze()
       expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([])
-      for (const width of name === 'documents' ? [768, 390] : [768]) {
+      for (const width of ['documents', 'editor', 'compare', 'search', 'ages', 'merge'].includes(name) ? [768, 390] : [768]) {
         await page.setViewportSize({ width, height: 900 })
         await page.waitForTimeout(150)
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)

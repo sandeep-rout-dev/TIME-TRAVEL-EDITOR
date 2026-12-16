@@ -117,7 +117,7 @@ export function Compare({ history: h, revision, ends, onEnds, onClose, stepper }
   )
 }
 
-function Piece({ part: p, now, onGap }: { part: Part; now: number; onGap(from: number): void }) {
+export function Piece({ part: p, now, onGap }: { part: Part; now: number; onGap(from: number): void }) {
   if (p.kind === 'same') return p.text
   if (p.kind === 'gap') return <button type="button" aria-label={`Show ${p.to - p.from} more characters`} className="mx-1 rounded-control bg-bg px-2 text-soft hover:bg-line" onClick={() => onGap(p.from)}>…</button>
   const Tag = p.kind === 'del' ? 'del' : 'ins'

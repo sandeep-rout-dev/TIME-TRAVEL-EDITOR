@@ -23,13 +23,13 @@ const LONG = 600
 const END = 200
 
 /** Start of the line after `at`, or `end`. */
-const nextLine = (text: string, at: number, end: number) => {
+export const nextLine = (text: string, at: number, end: number) => {
   const i = text.indexOf('\n', at)
   return i === -1 || i >= end ? end : i + 1
 }
 
 /** Start of the line that `at` is in. */
-const lineStart = (text: string, at: number) => (at === 0 ? 0 : text.lastIndexOf('\n', at - 1) + 1)
+export const lineStart = (text: string, at: number) => (at === 0 ? 0 : text.lastIndexOf('\n', at - 1) + 1)
 
 function countParagraphs(text: string, from: number, to: number): number {
   let n = 0
@@ -41,7 +41,7 @@ function countParagraphs(text: string, from: number, to: number): number {
   return n
 }
 
-const same = (text: string, from: number, to: number): Part[] => {
+export const same = (text: string, from: number, to: number): Part[] => {
   if (to - from <= LONG) return [{ kind: 'same', text: text.slice(from, to) }]
   // Never between the two halves of an emoji.
   const whole = (at: number) => (/[\uDC00-\uDFFF]/.test(text[at]!) ? at + 1 : at)
@@ -54,7 +54,40 @@ const firstChange = (cells: (Part[] | null)[]) => {
   return null
 }
 
-const row = (cells: (Part[] | null)[]): Row => ({ kind: 'row', cells, change: firstChange(cells) })
+export const row = (cells: (Part[] | null)[]): Row => ({ kind: 'row', cells, change: firstChange(cells) })
+
+/**
+ * Whole unchanged lines: those up to the paragraph next to each change, one by one, and a
+ * fold for the rest. The first and last stretch of a text have a change on one side only.
+ */
+export function foldLines(text: string, from: number, to: number, isFirst: boolean, isLast: boolean): ({ from: number; to: number } | Fold)[] {
+  let top = from
+  if (!isFirst) for (let blank = true; blank && top < to;) {
+    const end = nextLine(text, top, to)
+    blank = text.slice(top, end).trim() === ''
+    top = end
+  }
+  let bottom = to
+  if (!isLast) for (let blank = true; blank && bottom > top;) {
+    const start = Math.max(top, lineStart(text, bottom - 1))
+    blank = text.slice(start, bottom).trim() === ''
+    bottom = start
+  }
+  const paragraphs = countParagraphs(text, top, bottom)
+  if (paragraphs < 2) [top, bottom] = [to, to]
+  const out: ({ from: number; to: number } | Fold)[] = []
+  const each = (at: number, end: number) => {
+    while (at < end) {
+      const next = nextLine(text, at, end)
+      out.push({ from: at, to: next })
+      at = next
+    }
+  }
+  each(from, top)
+  if (bottom > top) out.push({ kind: 'fold', paragraphs, from: top, to: bottom })
+  each(bottom, to)
+  return out
+}
 
 export function compareBlocks(h: History, a: number, b: number, by: 'word' | 'char', layout: Layout): { changes: number; blocks: Block[] } {
   const raw = diff(h, a, b, { granularity: by })
@@ -115,32 +148,11 @@ export function compareBlocks(h: History, a: number, b: number, by: 'word' | 'ch
     if (after.slice(from, to).trim() !== '') facing.push([left.length - 1, right.length - 1])
   }
 
-  /** Whole unchanged lines: one paragraph next to each change, the rest folded. */
   const lines = (from: number, to: number, isFirst: boolean, isLast: boolean) => {
-    let top = from
-    if (!isFirst) for (let blank = true; blank && top < to;) {
-      const end = nextLine(after, top, to)
-      blank = after.slice(top, end).trim() === ''
-      top = end
+    for (const x of foldLines(after, from, to, isFirst, isLast)) {
+      if ('kind' in x) blocks.push(x)
+      else unchanged(x.from, x.to)
     }
-    let bottom = to
-    if (!isLast) for (let blank = true; blank && bottom > top;) {
-      const start = Math.max(top, lineStart(after, bottom - 1))
-      blank = after.slice(start, bottom).trim() === ''
-      bottom = start
-    }
-    const paragraphs = countParagraphs(after, top, bottom)
-    if (paragraphs < 2) [top, bottom] = [to, to]
-    const each = (at: number, end: number) => {
-      while (at < end) {
-        const next = nextLine(after, at, end)
-        unchanged(at, next)
-        at = next
-      }
-    }
-    each(from, top)
-    if (bottom > top) blocks.push({ kind: 'fold', paragraphs, from: top, to: bottom })
-    each(bottom, to)
   }
 
   let at = 0

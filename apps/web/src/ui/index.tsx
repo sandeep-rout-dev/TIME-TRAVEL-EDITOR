@@ -32,6 +32,9 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
   )
 }
 
+/** The one main action and its alternatives look alike until one is chosen. */
+export const pressed = 'aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg'
+
 /** Whether the window is at least this many pixels wide. */
 export function useWide(px: number): boolean {
   const query = `(min-width: ${px}px)`
