@@ -1,9 +1,9 @@
-import { ArrowLeft, Bookmark, Columns2, Command as CommandIcon, Download, History as HistoryIcon, PanelBottom, Pencil, Search, Settings as Gear } from 'lucide-react'
+import { ArrowLeft, Bookmark, Clock, Columns2, Command as CommandIcon, Download, History as HistoryIcon, PanelBottom, Pencil, Search, Settings as Gear } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'wouter'
 import { Editor } from '../editor/Editor.tsx'
 import type { EditorLink } from '../editor/link.ts'
-import { matchMarks } from '../editor/marks.ts'
+import { ageMarks, matchMarks, type Written } from '../editor/marks.ts'
 import { exportHistory, gzip } from '@rootline/core'
 import { download, plural, storage } from '../engine/app.ts'
 import { enter, leave as leaveDocument } from '../engine/open.ts'
@@ -15,7 +15,7 @@ import { type Found, type SearchBox, SearchPanel } from '../features/SearchPanel
 import { Palette } from '../features/Palette.tsx'
 import { SettingsDialog } from '../features/Settings.tsx'
 import { changeSettings, getSettings, LIMITS, useSettings } from '../features/settings.ts'
-import { LineMap, type MapMarks } from '../map/LineMap.tsx'
+import { lineColour, LineMap, type MapMarks, when } from '../map/LineMap.tsx'
 import { Button, Dialog, Input, Menu, MenuItem, Notice, Tip } from '../ui/index.tsx'
 
 const NARROW = 768
@@ -52,11 +52,13 @@ function Open({ session }: { session: DocSession }) {
   const [found, setFound] = useState<Found | null>(null)
   const searchBox = useRef<SearchBox | null>(null)
   const searchFor = useRef('')
+  const [word, setWord] = useState<Written | null>(null)
   const { phase, save } = view
   const open = phase === 'ready' || phase === 'locked'
   const writable = phase === 'ready'
   const h = session.history
   const title = view.meta?.title ?? ''
+  const ages = settings.ages && open
   const mapOpen = settings.mapOpen ?? innerWidth >= NARROW
 
   useEffect(() => { document.title = title ? `${title} · Rootline` : 'Rootline' }, [title])
@@ -104,12 +106,18 @@ function Open({ session }: { session: DocSession }) {
     }
   }, [])
   const marks = useMemo((): MapMarks | undefined => {
-    if (mode === 'search' && found) return { lit: (v) => (found.counts[v] ?? 0) > 0 }
-    if (mode !== 'compare') return undefined
+    const tags = ages && word && mode !== 'compare' ? new Map([[word.version, 'word']]) : undefined
+    if (mode === 'search' && found) return { tags, lit: (v) => (found.counts[v] ?? 0) > 0 }
+    if (mode !== 'compare') return { tags }
     return { tags: ends.a === ends.b ? new Map([[ends.a, 'A, B']]) : new Map([[ends.a, 'A'], [ends.b, 'B']]) }
-  }, [mode, found, ends.a, ends.b])
+  }, [mode, found, ages, word, ends.a, ends.b])
   const [query, matchCase] = mode === 'search' && found ? [found.query, found.caseSensitive] : ['', false]
-  useEffect(() => { link?.setMarks(query ? matchMarks(query, matchCase) : []) }, [link, query, matchCase])
+  useEffect(() => {
+    link?.setMarks([
+      query ? matchMarks(query, matchCase) : [],
+      ages ? ageMarks(link, (line) => lineColour(link.history, line), setWord) : [],
+    ])
+  }, [link, query, matchCase, ages])
   const onMap = mode === 'compare' ? ends[ends.active] : shown
 
   const leave = () => go('/app')
@@ -138,6 +146,7 @@ function Open({ session }: { session: DocSession }) {
     { id: 'line', title: 'Rename this branch', enabled: () => writable, run: () => ask({ what: 'line', line: h.lineOf(mode === 'compare' ? onMap : h.head.id) }) },
     { id: 'compare', title: mode === 'compare' ? 'Stop comparing' : 'Compare versions', keys: KEYS.compare, enabled: () => open, run: () => (mode === 'compare' ? stop() : start('compare')) },
     { id: 'search', title: 'Search through time', keys: KEYS.search, enabled: () => open, run: () => start('search') },
+    { id: 'ages', title: settings.ages ? 'Hide word ages' : 'Show word ages', keys: KEYS.ages, enabled: () => open && mode !== 'compare', run: () => changeSettings({ ages: !settings.ages }) },
     { id: 'previous', title: 'Previous change', keys: KEYS.previous, enabled: () => mode === 'compare', run: () => stepper.current?.go(-1) },
     { id: 'next', title: 'Next change', keys: KEYS.next, enabled: () => mode === 'compare', run: () => stepper.current?.go(1) },
     { id: 'map', title: mapOpen ? 'Hide the map' : 'Show the map', keys: KEYS.map, enabled: () => true, run: () => changeSettings({ mapOpen: !mapOpen }) },
@@ -214,10 +223,12 @@ function Open({ session }: { session: DocSession }) {
           <div className="mr-1 hidden lg:flex">
             <Tip text={keysFor(KEYS.compare)}><Button kind="quiet" aria-pressed={mode === 'compare'} disabled={!open} onClick={() => run('compare')} className="aria-pressed:bg-line/60"><Columns2 size={16} />Compare</Button></Tip>
             <Tip text={keysFor(KEYS.search)}><Button kind="quiet" aria-pressed={mode === 'search'} disabled={!open} onClick={() => (mode === 'search' ? stop() : run('search'))} className="aria-pressed:bg-line/60"><Search size={16} />Search time</Button></Tip>
+            <Tip text={keysFor(KEYS.ages)}><Button kind="quiet" aria-pressed={settings.ages} disabled={!open || mode === 'compare'} onClick={() => run('ages')} className="aria-pressed:bg-line/60"><Clock size={16} />Word ages</Button></Tip>
           </div>
           <div className="lg:hidden">
             <Menu trigger={<Button kind="quiet" icon aria-label="Time tools" title="Time tools" disabled={!open}><HistoryIcon size={17} /></Button>}>
-              {['compare', 'search'].map((id) => commands.find((c) => c.id === id)!).map((c) => <MenuItem key={c.id} disabled={!c.enabled()} onSelect={c.run}>{c.title}</MenuItem>)}
+              {['compare', 'search', 'ages'].map((id) => commands.find((c) => c.id === id)!).map((c) => <MenuItem key={c.id} disabled={!c.enabled()} onSelect={c.run}>{c.title}</MenuItem>)}
+              <MenuItem className="sm:hidden" onSelect={() => setSettingsOpen(true)}>Settings</MenuItem>
             </Menu>
           </div>
           <Menu trigger={<Button kind="quiet" icon aria-label="Download" title="Download" disabled={!open}><Download size={17} /></Button>}>
@@ -226,7 +237,7 @@ function Open({ session }: { session: DocSession }) {
             {view.aside > 0 && <MenuItem onSelect={() => void saveAside()}>Versions set aside as damaged</MenuItem>}
           </Menu>
           <Tip text={mapOpen ? 'Hide the map' : 'Show the map'}><Button kind="quiet" icon aria-label="Map" aria-pressed={mapOpen} onClick={() => changeSettings({ mapOpen: !mapOpen })}><PanelBottom size={17} /></Button></Tip>
-          <Tip text="Settings"><Button kind="quiet" icon aria-label="Settings" onClick={() => setSettingsOpen(true)}><Gear size={17} /></Button></Tip>
+          <Tip text="Settings"><Button kind="quiet" icon className="max-sm:hidden" aria-label="Settings" onClick={() => setSettingsOpen(true)}><Gear size={17} /></Button></Tip>
           <Button kind="quiet" onClick={() => setPalette(true)} className="px-2"><CommandIcon size={16} /><span className="sr-only">Commands</span><kbd className="hidden font-sans text-sm text-soft sm:inline">{keysFor(KEYS.palette)}</kbd></Button>
         </div>
       </header>
@@ -280,6 +291,19 @@ function Open({ session }: { session: DocSession }) {
           />
         )}
       </main>
+
+      {ages && mode !== 'compare' && (
+        <div data-testid="word" className="flex h-11 shrink-0 items-center gap-x-3 border-t border-line bg-sheet px-4">
+          {word && word.version < h.size ? (
+            <>
+              <span className="min-w-0 truncate"><strong className="font-semibold">“{word.word}”</strong>{' '}
+                Version {word.version}, {when(h.version(word.version).updatedAt)}, <span style={{ color: lineColour(h, h.lineOf(word.version)) }}>{h.lineName(h.lineOf(word.version))}</span>
+              </span>
+              <Button className="ml-auto shrink-0" disabled={word.version === shown} onClick={() => { link?.land(word.version); link?.focus() }}>Go to it</Button>
+            </>
+          ) : <span className="truncate text-soft">Point at a word to see when it was written.</span>}
+        </div>
+      )}
 
       {mapOpen && (
         <Dock height={settings.mapHeight}>

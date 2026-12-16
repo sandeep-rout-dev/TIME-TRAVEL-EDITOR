@@ -62,6 +62,19 @@ export class EditorLink {
     this.onShown = on.shown
     this.view = new EditorView({
       parent,
+      // Edits are recorded before they are drawn, so whatever draws over the text sees the right version.
+      dispatchTransactions: (trs, view) => {
+        let edited = false
+        for (const tr of trs) {
+          if (!tr.docChanged || tr.annotation(ours)) continue
+          this.shown = absorb(this.history, this.shown, tr, tr.isUserEvent('input.type.compose') ? this.composition : undefined)
+          edited = true
+        }
+        view.update(trs)
+        if (!edited) return
+        this.session.changed()
+        this.onShown(this.shown)
+      },
       state: EditorState.create({
         doc: session.getView().previewText,
         extensions: [
@@ -84,23 +97,12 @@ export class EditorLink {
               return true
             },
           }),
-          EditorView.updateListener.of((u) => {
-            let edited = false
-            for (const tr of u.transactions) {
-              if (!tr.docChanged || tr.annotation(ours)) continue
-              this.shown = absorb(this.history, this.shown, tr, tr.isUserEvent('input.type.compose') ? this.composition : undefined)
-              edited = true
-            }
-            if (!edited) return
-            this.session.changed()
-            this.onShown(this.shown)
-          }),
         ],
       }),
     })
   }
 
-  private get history(): History {
+  get history(): History {
     return this.session.history
   }
 

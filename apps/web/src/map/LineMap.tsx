@@ -270,7 +270,7 @@ export function LineMap({ history: h, revision, shown, target, actions, marks }:
     taken.set(row, right + 10)
     // Above the line, where no branch leaves; below it if a bookmark's flag is in the way.
     const flagged = h.bookmarks().some((b) => h.lineOf(b.id) === l && xOf(view, b.id) > x - 90 && xOf(view, b.id) < right + 6)
-    labels.push(<text key={l} x={x} y={rowY(row) + (flagged ? 24 : -14)} className="text-[13px] font-semibold" fill={lineColour(h, l)} stroke="var(--bg)" strokeWidth={4} paintOrder="stroke">{name}</text>)
+    labels.push(<text key={l} x={x} y={rowY(row) + (flagged ? 24 : lit ? -19 : -14)} className="text-[13px] font-semibold" fill={lineColour(h, l)} stroke="var(--bg)" strokeWidth={4} paintOrder="stroke">{name}</text>)
   }
 
   return (

@@ -42,6 +42,12 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('listitem').first().getByRole('button').click()
     await expect(page.locator('.cm-content .find-now')).toBeVisible()
   },
+  ages: async (page) => {
+    await openSample(page)
+    await page.keyboard.press('Alt+b')
+    await page.keyboard.press('Control+End')
+    await expect(page.getByTestId('word')).toContainText('looked')
+  },
   palette: async (page) => { await openSample(page); await page.keyboard.press('Control+k') },
   settings: async (page) => { await openSample(page); await page.getByRole('button', { name: 'Settings' }).click() },
   'download-menu': async (page) => { await openSample(page); await page.getByRole('button', { name: 'Download' }).click() },
