@@ -227,6 +227,8 @@ regions in L:   [cat] only A      [mat] only B
 | Both, identically | Take it once (as Git does) |
 | Both, differently | Conflict: the user picks ours, theirs, both, or new text |
 
+**Merging the same branch twice.** The base must be the *last merge*, not the original split. Otherwise, changes merged earlier look new again and can conflict with later edits. A merge version has two parents, so `mergeBase` follows both. Parents always have smaller ids than children, so it scans ids downwards and stops at the first version reached from both sides.
+
 ### Search through time
 
 To find "when did *needle* appear?", the slow way scans every version in full.
@@ -254,7 +256,7 @@ n = characters, k = edited spots between two versions, M = leaf size (256), q = 
 | Refining one region | O((M + D) · D) in the worst case, typically tiny | Myers on a region of about one or two leaves |
 | Diff across branches | O(log d) for the LCA + both ancestor diffs | Two ancestor diffs, then a linear pass to line them up |
 | Myers alone on two full texts | O((N + M) · D) | The baseline we compare against |
-| Plan merge | Same as diff | Same regions, plus a decision per region |
+| Plan merge | O(V) worst case for the merge base, then same as diff | Scan ids downwards for the base; then the same regions, plus a decision per region |
 | Time search over all versions | O(n) for version 0, then per version O(k log n + k(M + q)) | Only windows around edits are searched |
 | Blame of a range | O(log n + leaves in range + runs) | Walk the range, join runs |
 
@@ -273,7 +275,7 @@ A child's rope is made from its parent's by path copying, and new nodes get the 
 Each version's count is its parent's plus a delta. Only matches within q−1 characters of an edit can change, so I count inside those windows before and after. Overlapping windows are merged to avoid double counting; a planted bug that removed the merging was caught by a test. It was about 220–430× faster across 7,652 versions.
 
 **5. How does your three-way merge decide conflicts?**
-It finds the common ancestor and lines up both sides' changes on the ancestor's text. A region changed by one side is taken, and identical changes are taken once. Different changes to the same or touching region are conflicts, resolved explicitly: ours, theirs, both, or new text. Merged text keeps its original authors for blame.
+It finds the newest version both sides already include, counting earlier merges, and lines up both sides' changes on that version's text. A region changed by one side is taken, and identical changes are taken once. Different changes to the same or touching region are conflicts, resolved explicitly: ours, theirs, both, or new text. Merged text keeps its original authors for blame.
 
 ### Trade-offs we rejected
 
@@ -281,7 +283,7 @@ It finds the common ancestor and lines up both sides' changes on the ancestor's 
 - **Line-based diff (like Git):** prose paragraphs are long lines, so changes are far too coarse.
 - **Patience or histogram diff:** good for code with unique lines. Prose has few unique anchors, and our shared subtrees already act as anchors.
 - **Conflict markers in the text:** they would pollute history and blame.
-- **A full DAG LCA for merges:** more correct after repeated merges back and forth, but more complex. The first-parent limitation is documented in decision 24.
+- **One ancestor query for everything:** diff needs the first-parent ancestor, because birth stamps depend on it. Merge needs the newest version both sides include, through any parent. Using the first for both gave false conflicts on repeated merges (decision 38).
 
 ## Phase 4: saving locally
 
