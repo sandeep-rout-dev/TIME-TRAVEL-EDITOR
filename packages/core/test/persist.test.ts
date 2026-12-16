@@ -433,3 +433,15 @@ describe('DocumentStore (IndexedDB)', () => {
     expect([h.text(), h.size, meta.title]).toEqual(['abcd', 2, 'Doc'])
   })
 })
+
+test('line names are saved with the document, also when nothing else changed', async () => {
+  const store = await DocumentStore.open(new IDBFactory(), 'names')
+  const { id, history } = await store.create('t', 'a')
+  history.insert(1, 'b ')
+  history.checkout(0)
+  history.insert(1, 'c ')
+  await store.save(id, history)
+  history.nameLine(2, 'Other ending')
+  await store.save(id, history)
+  expect([...(await store.load(id)).history.lineNames]).toEqual([[2, 'Other ending']])
+})

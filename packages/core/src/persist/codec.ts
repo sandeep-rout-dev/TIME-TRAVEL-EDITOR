@@ -50,6 +50,8 @@ export interface SaveBatch {
   versions: VersionRecord[]
   head: number
   nextNodeId: number
+  /** Names given to lines (branches). Written in full each time; there are few. */
+  lineNames: [number, string][]
 }
 
 export interface LoadInput {
@@ -57,6 +59,8 @@ export interface LoadInput {
   versions: readonly unknown[]
   head: number
   maxLeaf: number
+  /** Missing in documents saved before lines had names. */
+  lineNames?: unknown
 }
 
 export interface LoadReport {
@@ -92,6 +96,15 @@ const leafHash = (birth: number, text: string, runs: readonly number[]) => hash5
 const branchHash = (birth: number, left: number, right: number) => hash53(`B${birth}|${left}|${right}`)
 
 // ---------------------------------------------------------------- saving
+
+function versionRecord(v: Version, root: { id: number; hash: number } | null): VersionRecord {
+  const rec: VersionRecord = {
+    id: v.id, root: root?.id ?? null, rootHash: root?.hash ?? 0, parents: [...v.parents],
+    createdAt: v.createdAt, updatedAt: v.updatedAt, summary: { ...v.summary },
+  }
+  if (v.label !== undefined) rec.label = v.label
+  return rec
+}
 
 /**
  * Remembers what is already stored, so each save collects only new nodes and changed
@@ -155,15 +168,9 @@ export class HistoryWriter {
       const v = h.version(id)
       if (this.storedVersions[id] === v) continue
       changed.push(v)
-      const root = v.rope.root ? save(v.rope.root) : null
-      const rec: VersionRecord = {
-        id, root: root?.id ?? null, rootHash: root?.hash ?? 0, parents: [...v.parents],
-        createdAt: v.createdAt, updatedAt: v.updatedAt, summary: { ...v.summary },
-      }
-      if (v.label !== undefined) rec.label = v.label
-      versions.push(rec)
+      versions.push(versionRecord(v, v.rope.root ? save(v.rope.root) : null))
     }
-    const batch: SaveBatch = { nodes, versions, head: h.head.id, nextNodeId: next }
+    const batch: SaveBatch = { nodes, versions, head: h.head.id, nextNodeId: next, lineNames: [...h.lineNames] }
     this.pending.set(batch, { nodes: fresh, versions: changed })
     return batch
   }
@@ -178,14 +185,34 @@ export class HistoryWriter {
     this.pending.delete(batch)
   }
 
-  /** Node ids reachable from any version: what compaction must keep. */
+  /** Node ids reachable from any version: what pruning must keep. */
   liveNodeIds(): Set<number> {
-    const live = new Set<number>()
+    return new Set(this.liveNodes().keys())
+  }
+
+  /**
+   * Everything already stored, under its stored ids and with children before parents, so
+   * another thread can rebuild this history piece by piece (see HistoryAssembler).
+   */
+  snapshot(): SaveBatch {
+    const nodes: NodeRecord[] = []
+    for (const [id, n] of [...this.liveNodes()].sort((a, b) => a[0] - b[0])) {
+      const { hash } = this.stored.get(n)!
+      nodes.push(n.kind === 'leaf'
+        ? { id, birth: n.birth, hash, text: n.text, runs: [...n.runs] }
+        : { id, birth: n.birth, hash, left: this.stored.get(n.left)!.id, right: this.stored.get(n.right)!.id })
+    }
+    const versions = this.storedVersions.map((v) => versionRecord(v!, v!.rope.root && this.stored.get(v!.rope.root)!))
+    return { nodes, versions, head: this.history.head.id, nextNodeId: this.nextId, lineNames: [...this.history.lineNames] }
+  }
+
+  private liveNodes(): Map<number, Node> {
+    const live = new Map<number, Node>()
     const visit = (n: Node | null) => {
       if (!n) return
       const id = this.stored.get(n)?.id
       if (id === undefined || live.has(id)) return
-      live.add(id)
+      live.set(id, n)
       if (n.kind === 'branch') {
         visit(n.left)
         visit(n.right)
@@ -297,6 +324,15 @@ function readVersion(raw: unknown, id: number, nodes: NodeBuilder, maxLeaf: numb
   return label === undefined ? out : { ...out, label: label as string }
 }
 
+/** Names are only labels, so a bad one is skipped instead of making the document unreadable. */
+export function restoreLineNames(h: History, raw: unknown): void {
+  if (!Array.isArray(raw)) return
+  const lines = new Set(h.lines())
+  for (const entry of raw) {
+    if (Array.isArray(entry) && lines.has(entry[0]) && typeof entry[1] === 'string') h.nameLine(entry[0], entry[1])
+  }
+}
+
 /**
  * Rebuilds a history from records in any order. Keeps the longest valid run of versions
  * from 0; throws CorruptDocumentError only if version 0 itself is unusable.
@@ -323,6 +359,7 @@ export function loadHistory(input: LoadInput): { history: History; writer: Histo
   if (kept.length === 0) throw new CorruptDocumentError(problem ?? 'the document has no versions')
   const head = isInt(input.head) && input.head < kept.length ? input.head : kept.length - 1
   const history = History.restore(kept, head, { maxLeaf })
+  restoreLineNames(history, input.lineNames)
   const known = new Map<Node, { id: number; hash: number }>()
   for (const [id, n] of nodes.built) known.set(n, { id, hash: nodes.hashes.get(id)! })
   // Versions after a damaged one are still in storage; new versions will overwrite them.
@@ -337,7 +374,7 @@ const FORMAT = 'rootline-history'
 /** The whole history as one JSON document. */
 export function exportHistory(h: History, title: string): string {
   const b = new HistoryWriter(h).collect()
-  return JSON.stringify({ format: FORMAT, formatVersion: 1, title, maxLeaf: h.maxLeaf, head: b.head, nodes: b.nodes, versions: b.versions })
+  return JSON.stringify({ format: FORMAT, formatVersion: 1, title, maxLeaf: h.maxLeaf, head: b.head, lineNames: b.lineNames, nodes: b.nodes, versions: b.versions })
 }
 
 export function importHistory(json: string) {
@@ -348,9 +385,9 @@ export function importHistory(json: string) {
     throw new CorruptDocumentError('the file is not valid JSON')
   }
   if (!isObj(data) || data.format !== FORMAT || data.formatVersion !== 1) throw new CorruptDocumentError('not a Rootline history file')
-  const { nodes, versions, head, maxLeaf, title } = data
+  const { nodes, versions, head, maxLeaf, title, lineNames } = data
   if (!Array.isArray(nodes) || !Array.isArray(versions)) throw new CorruptDocumentError('the file has no history')
-  const loaded = loadHistory({ nodes, versions, head: isInt(head) ? head : 0, maxLeaf: maxLeaf as number })
+  const loaded = loadHistory({ nodes, versions, head: isInt(head) ? head : 0, maxLeaf: maxLeaf as number, lineNames })
   return { ...loaded, title: typeof title === 'string' ? title : 'Imported document' }
 }
 

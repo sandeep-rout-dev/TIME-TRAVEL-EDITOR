@@ -27,6 +27,15 @@ export interface DocMeta {
   maxLeaf: number
   /** The start of the current text, for the document list. */
   preview: string
+  /** Names given to lines (branches). Missing in documents saved before lines had names. */
+  lineNames?: [number, string][]
+}
+
+/** What the document list shows about a batch written by `writeBatch`. */
+export interface BatchInfo {
+  size: number
+  maxLeaf: number
+  preview: string
 }
 
 export interface SaveStats {
@@ -101,7 +110,7 @@ export class DocumentStore {
       done(tx.objectStore('versions').getAll(range(id))),
     ])
     if (!meta) throw new RangeError(`no document ${id}`)
-    const { history, writer, report } = loadHistory({ nodes: nodes.map(strip), versions: versions.map(strip), head: meta.head, maxLeaf: meta.maxLeaf })
+    const { history, writer, report } = loadHistory({ nodes: nodes.map(strip), versions: versions.map(strip), head: meta.head, maxLeaf: meta.maxLeaf, lineNames: meta.lineNames })
     if (report.dropped > 0) await this.quarantine(id, report.kept, versions, nodes)
     this.writers.set(history, writer)
     return { history, report, meta }
@@ -131,37 +140,63 @@ export class DocumentStore {
     return this.write(id, history)
   }
 
-  /**
-   * One transaction reads the document's current summary and writes the batch. Reading it in
-   * the same transaction means a rename or removal happening at the same time is never undone.
-   * `created` is given only for a new document.
-   */
   private async write(id: string, history: History, created?: { title: string; createdAt: number }): Promise<SaveStats> {
-    const tx = this.db.transaction(['docs', 'nodes', 'versions'], 'readwrite')
-    const ok = finished(tx)
-    const docs = tx.objectStore('docs')
-    let saved: { writer: HistoryWriter; batch: SaveBatch } | undefined
-    let failure: unknown
-
-    const putAll = (meta: Pick<DocMeta, 'title' | 'createdAt' | 'nextNodeId'>) => {
+    const { writer, batch } = await this.transact(id, created, (meta) => {
       let writer = this.writers.get(history)
       if (!writer) {
         // A history this store has not seen: write it in full, with ids above any stored ones.
         writer = new HistoryWriter(history, { nodes: new Map(), nextNodeId: meta.nextNodeId, versionsStored: false })
         this.writers.set(history, writer)
       }
-      const batch = writer.collect()
+      const head = history.head.rope
+      const info = { size: history.size, maxLeaf: history.maxLeaf, preview: head.slice(0, Math.min(120, head.length)) }
+      return { writer, batch: writer.collect(), info }
+    })
+    writer.confirm(batch)
+    return { nodes: batch.nodes.length, versions: batch.versions.length }
+  }
+
+  /**
+   * Writes a batch collected elsewhere, by a writer that started from `snapshot`. Confirm the
+   * batch on that writer once this resolves.
+   */
+  async writeBatch(id: string, batch: SaveBatch, info: BatchInfo): Promise<void> {
+    await this.transact(id, undefined, () => ({ batch, info }))
+  }
+
+  /** A loaded history as records, to send to another thread. */
+  snapshot(history: History): SaveBatch {
+    const writer = this.writers.get(history)
+    if (!writer) throw new RangeError('this history was not loaded from this store')
+    return writer.snapshot()
+  }
+
+  /**
+   * One transaction reads the document's current summary and writes the batch. Reading it in
+   * the same transaction means a rename or removal happening at the same time is never undone.
+   * `created` is given only for a new document.
+   */
+  private async transact<T extends { batch: SaveBatch; info: BatchInfo }>(
+    id: string, created: { title: string; createdAt: number } | undefined, make: (meta: { nextNodeId: number }) => T,
+  ): Promise<T> {
+    const tx = this.db.transaction(['docs', 'nodes', 'versions'], 'readwrite')
+    const ok = finished(tx)
+    const docs = tx.objectStore('docs')
+    let made: T | undefined
+    let failure: unknown
+
+    const putAll = (meta: Pick<DocMeta, 'title' | 'createdAt' | 'nextNodeId'>) => {
+      made = make(meta)
+      const { batch, info } = made
       const nodes = tx.objectStore('nodes')
       const versions = tx.objectStore('versions')
       for (const n of batch.nodes) nodes.put({ doc: id, ...n })
       for (const v of batch.versions) versions.put({ doc: id, ...v })
-      const head = history.head.rope
       const doc: DocMeta = {
         id, title: meta.title, createdAt: meta.createdAt, updatedAt: this.now(), head: batch.head,
-        versions: history.size, nextNodeId: batch.nextNodeId, maxLeaf: history.maxLeaf, preview: head.slice(0, Math.min(120, head.length)),
+        versions: info.size, nextNodeId: batch.nextNodeId, lineNames: batch.lineNames, maxLeaf: info.maxLeaf, preview: info.preview,
       }
       docs.put(doc)
-      saved = { writer, batch }
     }
     const attempt = (step: () => void) => {
       try {
@@ -181,9 +216,7 @@ export class DocumentStore {
       })
     }
     await ok.catch((e: unknown) => { throw failure ?? e })
-    const { writer, batch } = saved!
-    writer.confirm(batch)
-    return { nodes: batch.nodes.length, versions: batch.versions.length }
+    return made!
   }
 
   // Follow-up requests are issued from success callbacks, never after an `await`: some
@@ -219,12 +252,21 @@ export class DocumentStore {
    * while still open and then saved again with a newer root. Returns how many were removed.
    */
   async compact(id: string): Promise<number> {
-    const { history } = await this.load(id)
-    const live = this.writers.get(history)!.liveNodeIds()
+    return this.prune(id, (await this.load(id)).history)
+  }
+
+  /**
+   * `compact` for a document that is already loaded as `history`. Nodes written since then
+   * are left alone: ids only go up and are never reused, so they are all above the ones seen.
+   */
+  async prune(id: string, history: History): Promise<number> {
+    const writer = this.writers.get(history)
+    if (!writer) throw new RangeError('this history was not loaded from this store')
+    const live = writer.liveNodeIds()
     const tx = this.db.transaction('nodes', 'readwrite')
     const store = tx.objectStore('nodes')
     let removed = 0
-    const keys = store.getAllKeys(range(id))
+    const keys = store.getAllKeys(IDBKeyRange.bound([id, -Infinity], [id, writer.nextNodeId], false, true))
     keys.onsuccess = () => {
       for (const key of keys.result) {
         if (!live.has((key as [string, number])[1])) {
