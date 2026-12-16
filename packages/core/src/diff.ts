@@ -70,7 +70,8 @@ export function rawAncestorChanges(anc: Rope, desc: Rope, ancId: number, stats?:
   return changes
 }
 
-const WORD = /[\p{L}\p{N}_]+|\s+|[^\p{L}\p{N}_\s]/gu
+// Marks (\p{M}) and zero-width joiners belong to the word: Hindi vowel signs, for example.
+const WORD = /[\p{L}\p{M}\p{N}_\u200c\u200d]+|\s+|[^\p{L}\p{M}\p{N}_\s\u200c\u200d]/gu
 
 function tokenize(text: string, granularity: 'word' | 'char'): string[] {
   return granularity === 'char' ? text.split('') : (text.match(WORD) ?? [])
@@ -120,12 +121,16 @@ export interface Region {
 }
 
 /**
- * Lines up L→A and L→B changes in L's coordinates. Changes that overlap or touch form one
+ * Lines up base→A and base→B changes in the base's (L's) coordinates. The base is usually a
+ * first-parent ancestor of both. When a side includes it only through a merge, birth stamps
+ * do not apply between them, so that side goes through the general `diff` instead. Changes that overlap or touch form one
  * region; between regions the three texts are identical.
  */
 export function regions(h: History, base: number, a: number, b: number, opts: DiffOptions = {}): Region[] {
-  const ca = base === a ? [] : ancestorChanges(h, base, a, opts)
-  const cb = base === b ? [] : ancestorChanges(h, base, b, opts)
+  const changesTo = (v: number) =>
+    base === v ? [] : h.isAncestor(base, v) ? ancestorChanges(h, base, v, opts) : diff(h, base, v, opts)
+  const ca = changesTo(a)
+  const cb = changesTo(b)
   const all = [...ca.map((c) => ({ c, side: 0 })), ...cb.map((c) => ({ c, side: 1 }))]
     .sort((p, q) => p.c.aFrom - q.c.aFrom || p.c.aTo - q.c.aTo)
   const out: Region[] = []

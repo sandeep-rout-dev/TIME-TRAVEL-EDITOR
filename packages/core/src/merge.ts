@@ -1,5 +1,6 @@
 /**
- * Three-way merge of two versions, using their lowest common ancestor as the base.
+ * Three-way merge of two versions. The base is the newest version both already include,
+ * counting earlier merges (`History.mergeBase`).
  *
  * Each changed region (see `regions` in diff.ts) is classified:
  *   only one side changed it  → take that side
@@ -33,7 +34,7 @@ export interface MergePlan {
 export type Resolution = 'ours' | 'theirs' | 'both' | { text: string }
 
 export function planMerge(h: History, ours: number, theirs: number): MergePlan {
-  const base = h.lca(ours, theirs)
+  const base = h.mergeBase(ours, theirs)
   const a = h.version(ours).rope
   const b = h.version(theirs).rope
   const l = h.version(base).rope

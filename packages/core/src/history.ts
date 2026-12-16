@@ -281,7 +281,11 @@ export class History {
     return v
   }
 
-  /** Lowest common ancestor in O(log depth). */
+  /**
+   * Lowest common ancestor in O(log depth), following first parents only. Diff needs this
+   * one: ropes are built from the first parent, which is what makes birth stamps valid.
+   * Merging uses `mergeBase`, which follows every parent.
+   */
   lca(a: number, b: number): number {
     const da = this.version(a).depth
     const db = this.version(b).depth
@@ -300,9 +304,36 @@ export class History {
     return this.parent(a)!
   }
 
+  /** Whether `a` lies on the first-parent line of `b`. See `contains` for merged-in history. */
   isAncestor(a: number, b: number): boolean {
     const d = this.version(a).depth
     return d <= this.version(b).depth && this.ancestorAt(b, d) === a
+  }
+
+  /** Whether `version` already includes all of `other`, directly or through a merge. O(V) worst case. */
+  contains(version: number, other: number): boolean {
+    this.version(other)
+    return this.isAncestor(other, version) || this.mergeBase(version, other) === other
+  }
+
+  /**
+   * The newest version both `a` and `b` include, following every parent, so a branch merged
+   * before is compared from that merge and not from where it first split. O(V) worst case.
+   *
+   * Parents always have smaller ids than children, so scanning ids downwards visits each
+   * version after all its descendants: the first one reached from both sides is the answer.
+   */
+  mergeBase(a: number, b: number): number {
+    this.version(a)
+    this.version(b)
+    const reached = new Uint8Array(Math.max(a, b) + 1) // bit 1: from a, bit 2: from b
+    reached[a]! |= 1
+    reached[b]! |= 2
+    for (let id = reached.length - 1; id > 0; id--) {
+      if (reached[id] === 3) return id
+      if (reached[id]) for (const p of this.versions[id]!.parents) reached[p]! |= reached[id]!
+    }
+    return 0
   }
 
   // ------------------------------------------------------------ bookmarks
@@ -353,7 +384,7 @@ export class History {
    * it current. Conflicts (see `planMerge`) need one resolution each, in order.
    */
   merge(ours: number, theirs: number, resolutions: readonly Resolution[] = []): Version {
-    if (this.isAncestor(theirs, ours)) throw new RangeError(`version ${ours} already contains ${theirs}`)
+    if (this.contains(ours, theirs)) throw new RangeError(`version ${ours} already contains ${theirs}`)
     const plan = planMerge(this, ours, theirs)
     if (resolutions.length !== plan.conflicts.length) {
       throw new RangeError(`${plan.conflicts.length} conflict(s) need resolving, ${resolutions.length} resolution(s) given`)

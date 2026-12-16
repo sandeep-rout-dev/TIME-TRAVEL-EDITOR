@@ -37,7 +37,7 @@ test('a clean merge equals applying both sides\' changes to the base', () => {
   fc.assert(fc.property(scenario, frac, frac, (s, x, y) => {
     const h = play(s)
     const [a, b] = [pick(h, x), pick(h, y)]
-    if (h.isAncestor(b, a) || h.isAncestor(a, b)) return // covered by the next test
+    if (h.contains(a, b) || h.contains(b, a)) return // covered by the next test
     const plan = planMerge(h, a, b)
     const back = planMerge(h, b, a)
     expect(back.conflicts.length).toBe(plan.conflicts.length)
@@ -99,5 +99,25 @@ test('blame matches the origin of every character', () => {
     spans.forEach((sp, i) => i > 0 && expect(sp.version).not.toBe(spans[i - 1]!.version))
     const from = Math.floor(y * r.length)
     expect(h.blame(id, from).reduce((t, sp) => t + sp.to - sp.from, 0)).toBe(r.length - from)
+  }), runs)
+})
+
+test('merge base and containment agree with collecting every ancestor', () => {
+  fc.assert(fc.property(scenario, frac, frac, (s, x, y) => {
+    const h = play(s)
+    const [a, b] = [pick(h, x), pick(h, y)]
+    const ancestors = (id: number) => {
+      const seen = new Set<number>()
+      const todo = [id]
+      for (let v = todo.pop(); v !== undefined; v = todo.pop()) {
+        if (seen.has(v)) continue
+        seen.add(v)
+        todo.push(...h.version(v).parents)
+      }
+      return seen
+    }
+    const [aa, bb] = [ancestors(a), ancestors(b)]
+    expect(h.mergeBase(a, b)).toBe(Math.max(...[...aa].filter((v) => bb.has(v))))
+    expect(h.contains(a, b)).toBe(aa.has(b))
   }), runs)
 })

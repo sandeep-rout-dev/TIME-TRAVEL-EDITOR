@@ -36,6 +36,11 @@ describe('diff', () => {
     h.replace(8, 11, 'ran'); h.seal() // v3
     expect(diff(h, 1, 3)).toEqual([{ aFrom: 8, aTo: 11, bFrom: 8, bTo: 11 }])
   })
+  test('words with combining vowel signs (Hindi) are not split', () => {
+    const h = new History('मुझे हिंदी पसंद है', opts)
+    h.replace(5, 10, 'किताब'); h.seal()
+    expect(diff(h, 0, 1)).toEqual([{ aFrom: 5, aTo: 10, bFrom: 5, bTo: 10 }])
+  })
   test('punctuation is kept as its own token', () => {
     const h = new History('Hello, world. Bye!', opts)
     h.replace(7, 12, 'there'); h.seal()
@@ -98,6 +103,33 @@ describe('merge', () => {
     h.checkout(0)
     h.replace(4, 7, 'dog'); h.seal()
     expect(planMerge(h, 1, 2).conflicts).toEqual([])
+  })
+  describe('merging the same branch again', () => {
+    test('is refused when the branch has nothing new', () => {
+      const h = branches()
+      const m = h.merge(1, 2)
+      expect([h.contains(m.id, 2), h.contains(m.id, 1), h.contains(2, 1)]).toEqual([true, true, false])
+      expect(() => h.merge(m.id, 2)).toThrow(RangeError)
+      h.insert(0, 'x'); h.seal()
+      expect(() => h.merge(h.head.id, 2)).toThrow(RangeError)
+    })
+    test('starts from the last merge, so earlier changes do not conflict again', () => {
+      const h = branches()
+      h.merge(1, 2) // v3: ALPHA beta gamma DELTA
+      h.replace(17, 22, 'OMEGA'); h.seal() // v4: ours reworks the word that came from theirs
+      h.checkout(2)
+      h.replace(6, 10, 'BETA'); h.seal() // v5: theirs changes a different word
+      expect([h.mergeBase(4, 5), planMerge(h, 4, 5).conflicts]).toEqual([2, []])
+      expect(h.text(h.merge(4, 5).id)).toBe('ALPHA BETA gamma OMEGA')
+    })
+    test('keeps our deletion of text that an earlier merge brought in', () => {
+      const h = branches()
+      h.merge(1, 2)
+      h.delete(16, 22); h.seal() // v4: ours deletes " DELTA"
+      h.checkout(2)
+      h.replace(6, 10, 'BETA'); h.seal() // v5
+      expect(h.text(h.merge(4, 5).id)).toBe('ALPHA BETA gamma')
+    })
   })
   test('merging something already contained is refused', () => {
     const h = branches()

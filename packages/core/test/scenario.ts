@@ -29,7 +29,7 @@ export function play(s: Scenario, maxLeaf = 4): History {
     } else if (st.kind === 'checkout') h.checkout(Math.floor(st.at * (h.size - 0.0001)))
     else if (st.kind === 'merge') {
       const theirs = Math.floor(st.at * (h.size - 0.0001))
-      if (h.isAncestor(theirs, h.head.id)) continue
+      if (h.contains(h.head.id, theirs)) continue
       const n = planMerge(h, h.head.id, theirs).conflicts.length
       h.merge(h.head.id, theirs, Array.from({ length: n }, () => st.pick))
     } else time += 5000
