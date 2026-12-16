@@ -14,7 +14,7 @@
  */
 import type { History } from '../history.ts'
 import { History as HistoryClass } from '../history.ts'
-import { exportHistory, HistoryWriter, importHistory, loadHistory, type LoadReport } from './codec.ts'
+import { exportHistory, HistoryWriter, importHistory, loadHistory, type LoadReport, type SaveBatch } from './codec.ts'
 
 export interface DocMeta {
   id: string
@@ -89,7 +89,7 @@ export class DocumentStore {
     const id = crypto.randomUUID()
     const history = new HistoryClass(text, maxLeaf === undefined ? {} : { maxLeaf })
     const time = this.now()
-    await this.write(id, history, { title, createdAt: time, nextNodeId: 0 })
+    await this.write(id, history, { title, createdAt: time })
     return { id, history }
   }
 
@@ -127,38 +127,61 @@ export class DocumentStore {
   }
 
   /** Writes what changed since the last save. O(V) to find changes, plus O(new nodes). */
-  async save(id: string, history: History): Promise<SaveStats> {
-    const meta = await done(this.db.transaction('docs').objectStore('docs').get(id) as IDBRequest<DocMeta | undefined>)
-    if (!meta) throw new RangeError(`no document ${id}`)
-    return this.write(id, history, meta)
+  save(id: string, history: History): Promise<SaveStats> {
+    return this.write(id, history)
   }
 
-  private async write(id: string, history: History, meta: Pick<DocMeta, 'title' | 'createdAt' | 'nextNodeId'>): Promise<SaveStats> {
-    let writer = this.writers.get(history)
-    if (!writer) {
-      // A history this store has not seen: write it in full, with ids above any stored ones.
-      writer = new HistoryWriter(history, { nodes: new Map(), nextNodeId: meta.nextNodeId, versionsStored: false })
-      this.writers.set(history, writer)
-    }
-    const batch = writer.collect()
+  /**
+   * One transaction reads the document's current summary and writes the batch. Reading it in
+   * the same transaction means a rename or removal happening at the same time is never undone.
+   * `created` is given only for a new document.
+   */
+  private async write(id: string, history: History, created?: { title: string; createdAt: number }): Promise<SaveStats> {
     const tx = this.db.transaction(['docs', 'nodes', 'versions'], 'readwrite')
     const ok = finished(tx)
-    try {
+    const docs = tx.objectStore('docs')
+    let saved: { writer: HistoryWriter; batch: SaveBatch } | undefined
+    let failure: unknown
+
+    const putAll = (meta: Pick<DocMeta, 'title' | 'createdAt' | 'nextNodeId'>) => {
+      let writer = this.writers.get(history)
+      if (!writer) {
+        // A history this store has not seen: write it in full, with ids above any stored ones.
+        writer = new HistoryWriter(history, { nodes: new Map(), nextNodeId: meta.nextNodeId, versionsStored: false })
+        this.writers.set(history, writer)
+      }
+      const batch = writer.collect()
       const nodes = tx.objectStore('nodes')
       const versions = tx.objectStore('versions')
       for (const n of batch.nodes) nodes.put({ doc: id, ...n })
       for (const v of batch.versions) versions.put({ doc: id, ...v })
+      const head = history.head.rope
       const doc: DocMeta = {
         id, title: meta.title, createdAt: meta.createdAt, updatedAt: this.now(), head: batch.head,
-        versions: history.size, nextNodeId: batch.nextNodeId, maxLeaf: history.maxLeaf, preview: history.head.rope.slice(0, Math.min(120, history.head.rope.length)),
+        versions: history.size, nextNodeId: batch.nextNodeId, maxLeaf: history.maxLeaf, preview: head.slice(0, Math.min(120, head.length)),
       }
-      tx.objectStore('docs').put(doc)
-    } catch (e) {
-      tx.abort()
-      await ok.catch(() => {})
-      throw e
+      docs.put(doc)
+      saved = { writer, batch }
     }
-    await ok
+    const attempt = (step: () => void) => {
+      try {
+        step()
+      } catch (e) {
+        failure = e
+        tx.abort()
+      }
+    }
+
+    if (created) attempt(() => putAll({ ...created, nextNodeId: 0 }))
+    else {
+      const get = docs.get(id) as IDBRequest<DocMeta | undefined>
+      get.onsuccess = () => attempt(() => {
+        if (!get.result) throw new RangeError(`no document ${id}`)
+        putAll(get.result)
+      })
+    }
+    await ok.catch((e: unknown) => { throw failure ?? e })
+    const { writer, batch } = saved!
     writer.confirm(batch)
     return { nodes: batch.nodes.length, versions: batch.versions.length }
   }
@@ -222,7 +245,7 @@ export class DocumentStore {
   async importJson(json: string): Promise<{ id: string; report: LoadReport }> {
     const { history, report, title } = importHistory(json)
     const id = crypto.randomUUID()
-    await this.write(id, history, { title, createdAt: this.now(), nextNodeId: 0 })
+    await this.write(id, history, { title, createdAt: this.now() })
     return { id, report }
   }
 }

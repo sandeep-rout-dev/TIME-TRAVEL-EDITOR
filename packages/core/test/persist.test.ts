@@ -297,6 +297,41 @@ describe('DocumentStore (IndexedDB)', () => {
     expect((await store.load(id)).history.text()).toBe('abcd')
   })
 
+  test('renaming during a save keeps the new name', async () => {
+    const store = await fresh()
+    const { id, history } = await store.create('Old', 'a')
+    history.insert(1, 'b')
+    await Promise.all([store.save(id, history), store.rename(id, 'New')])
+    expect((await store.list()).map((d) => [d.title, d.preview])).toEqual([['New', 'ab']])
+  })
+
+  test('removing during a save does not bring the document back', async () => {
+    const store = await fresh()
+    const { id, history } = await store.create('Doc', 'a')
+    history.insert(1, 'b')
+    const saving = store.save(id, history)
+    await store.remove(id)
+    await saving
+    expect(await store.list()).toEqual([])
+    await expect(store.save(id, history)).rejects.toThrow(RangeError)
+    expect(await store.list()).toEqual([])
+  })
+
+  test('overlapping saves while typing lose nothing', async () => {
+    const store = await fresh()
+    const { id, history } = await store.create('Doc', 'start '.repeat(20), 8)
+    const saves: Promise<unknown>[] = []
+    for (let i = 0; i < 60; i++) {
+      history.insert((i * 37) % history.head.rope.length, `w${i}`)
+      saves.push(store.save(id, history))
+      if (i % 9 === 0) await saves.at(-1)
+    }
+    await Promise.all(saves)
+    const { history: back, report } = await store.load(id)
+    expect([back.size, report.dropped]).toEqual([history.size, 0])
+    for (let v = 0; v < history.size; v++) expect(back.text(v)).toBe(history.text(v))
+  })
+
   test('remove deletes every record of the document', async () => {
     const factory = new IDBFactory()
     const store = await DocumentStore.open(factory)
