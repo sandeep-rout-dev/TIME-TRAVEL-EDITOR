@@ -35,6 +35,13 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.keyboard.press('Alt+ArrowDown')
     await expect(page.getByTestId('changes')).toContainText('1 of')
   },
+  search: async (page) => {
+    await openSample(page)
+    await page.keyboard.press('Control+Shift+f')
+    await page.keyboard.type('mara laughed')
+    await page.getByRole('listitem').first().getByRole('button').click()
+    await expect(page.locator('.cm-content .find-now')).toBeVisible()
+  },
   palette: async (page) => { await openSample(page); await page.keyboard.press('Control+k') },
   settings: async (page) => { await openSample(page); await page.getByRole('button', { name: 'Settings' }).click() },
   'download-menu': async (page) => { await openSample(page); await page.getByRole('button', { name: 'Download' }).click() },

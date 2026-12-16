@@ -115,6 +115,8 @@
 .prose-size { font-size: var(--text-size, 19px); line-height: 1.7; }
 .this-change { outline: 2px solid var(--line-1); outline-offset: 1px; border-radius: 2px; }
 
+.find-now { outline: 2px solid var(--ink); border-radius: 2px; }
+
 /* The writing area. 62ch keeps lines in the comfortable 60 to 65 character range. */
 .editor .cm-editor { height: 100%; outline: none; background: var(--sheet); }
 .editor .cm-scroller { overflow-y: scroll; scrollbar-gutter: stable both-edges; font-family: var(--font-sans); font-size: var(--text-size, 19px); line-height: 1.7; }

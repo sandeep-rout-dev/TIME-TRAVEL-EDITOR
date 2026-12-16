@@ -51,6 +51,7 @@ export class EditorLink {
   private readonly session: DocSession
   private readonly onShown: (id: number) => void
   private readonly access = new Compartment()
+  private readonly marks = new Compartment()
   private composition = 0
   private gone = false
   /** What to do once the word being composed is finished. Only the newest request counts. */
@@ -66,6 +67,7 @@ export class EditorLink {
         extensions: [
           textBase,
           this.access.of(EditorState.readOnly.of(true)),
+          this.marks.of([]),
           keymap.of(standardKeymap),
           EditorView.lineWrapping,
           dropCursor(),
@@ -137,6 +139,29 @@ export class EditorLink {
       }
       this.show(id)
     })
+  }
+
+  /** Makes a version current with part of its text selected and in view. */
+  goTo(id: number, from: number, to: number): void {
+    this.land(id)
+    this.settled(() => {
+      if (this.shown !== id) return
+      const { length } = this.view.state.doc
+      const selection = { anchor: Math.min(from, length), head: Math.min(to, length) }
+      this.view.dispatch({ selection, effects: EditorView.scrollIntoView(selection.anchor, { y: 'center' }) })
+    })
+  }
+
+  /** What is drawn over the text: search matches, word ages. */
+  setMarks(marks: Extension): void {
+    this.view.dispatch({ effects: this.marks.reconfigure(marks) })
+  }
+
+  /** The selected text, if it is a short piece of one line. */
+  selected(): string {
+    const { from, to } = this.view.state.selection.main
+    const text = to - from <= 200 ? this.view.state.sliceDoc(from, to) : ''
+    return text.includes('\n') ? '' : text
   }
 
   cancelPreview(): void {

@@ -1,8 +1,9 @@
-import { ArrowLeft, Bookmark, Columns2, Command as CommandIcon, Download, History as HistoryIcon, PanelBottom, Pencil, Settings as Gear } from 'lucide-react'
+import { ArrowLeft, Bookmark, Columns2, Command as CommandIcon, Download, History as HistoryIcon, PanelBottom, Pencil, Search, Settings as Gear } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'wouter'
 import { Editor } from '../editor/Editor.tsx'
 import type { EditorLink } from '../editor/link.ts'
+import { matchMarks } from '../editor/marks.ts'
 import { exportHistory, gzip } from '@rootline/core'
 import { download, plural, storage } from '../engine/app.ts'
 import { enter, leave as leaveDocument } from '../engine/open.ts'
@@ -10,6 +11,7 @@ import type { DocSession, SessionView } from '../engine/session.ts'
 import { type Command, KEYS, keysFor, matches } from '../features/commands.ts'
 import { Compare, type Stepper } from '../features/Compare.tsx'
 import { type Ends, startingEnds } from '../features/compare.ts'
+import { type Found, type SearchBox, SearchPanel } from '../features/SearchPanel.tsx'
 import { Palette } from '../features/Palette.tsx'
 import { SettingsDialog } from '../features/Settings.tsx'
 import { changeSettings, getSettings, LIMITS, useSettings } from '../features/settings.ts'
@@ -29,7 +31,7 @@ export function EditorPage({ id }: { id: string }) {
 }
 
 /** What the page is for right now. One at a time; the map stays in all of them. */
-type Mode = 'write' | 'compare'
+type Mode = 'write' | 'search' | 'compare'
 
 type Asking = { what: 'line'; line: number } | { what: 'bookmark'; version: number } | null
 
@@ -47,6 +49,9 @@ function Open({ session }: { session: DocSession }) {
   const [mode, setMode] = useState<Mode>('write')
   const [ends, setEnds] = useState<Ends>({ a: 0, b: 0, active: 'a' })
   const stepper = useRef<Stepper | null>(null)
+  const [found, setFound] = useState<Found | null>(null)
+  const searchBox = useRef<SearchBox | null>(null)
+  const searchFor = useRef('')
   const { phase, save } = view
   const open = phase === 'ready' || phase === 'locked'
   const writable = phase === 'ready'
@@ -57,6 +62,11 @@ function Open({ session }: { session: DocSession }) {
   useEffect(() => { document.title = title ? `${title} · Rootline` : 'Rootline' }, [title])
 
   const start = (m: Mode) => {
+    if (m === 'search') {
+      const text = link?.selected() ?? ''
+      if (mode === 'search') return searchBox.current?.focus(text)
+      searchFor.current = text
+    }
     link?.cancelPreview()
     if (m === 'compare') setEnds(startingEnds(h, h.head.id))
     setMode(m)
@@ -94,9 +104,12 @@ function Open({ session }: { session: DocSession }) {
     }
   }, [])
   const marks = useMemo((): MapMarks | undefined => {
+    if (mode === 'search' && found) return { lit: (v) => (found.counts[v] ?? 0) > 0 }
     if (mode !== 'compare') return undefined
     return { tags: ends.a === ends.b ? new Map([[ends.a, 'A, B']]) : new Map([[ends.a, 'A'], [ends.b, 'B']]) }
-  }, [mode, ends.a, ends.b])
+  }, [mode, found, ends.a, ends.b])
+  const [query, matchCase] = mode === 'search' && found ? [found.query, found.caseSensitive] : ['', false]
+  useEffect(() => { link?.setMarks(query ? matchMarks(query, matchCase) : []) }, [link, query, matchCase])
   const onMap = mode === 'compare' ? ends[ends.active] : shown
 
   const leave = () => go('/app')
@@ -114,7 +127,7 @@ function Open({ session }: { session: DocSession }) {
     }
   }
 
-  const writing = mode === 'write'
+  const writing = mode === 'write' || mode === 'search'
   const commands: Command[] = [
     { id: 'undo', title: 'Undo through history', keys: KEYS.undo, enabled: () => writable && writing && h.head.id !== 0, run: () => link?.undo() },
     { id: 'redo', title: 'Redo through history', keys: KEYS.redo, enabled: () => writable && writing && h.children(h.head.id).length > 0, run: () => link?.redo() },
@@ -124,6 +137,7 @@ function Open({ session }: { session: DocSession }) {
     { id: 'bookmark', title: 'Bookmark this version', keys: KEYS.bookmark, enabled: () => writable, run: () => ask({ what: 'bookmark', version: mode === 'compare' ? onMap : h.head.id }) },
     { id: 'line', title: 'Rename this branch', enabled: () => writable, run: () => ask({ what: 'line', line: h.lineOf(mode === 'compare' ? onMap : h.head.id) }) },
     { id: 'compare', title: mode === 'compare' ? 'Stop comparing' : 'Compare versions', keys: KEYS.compare, enabled: () => open, run: () => (mode === 'compare' ? stop() : start('compare')) },
+    { id: 'search', title: 'Search through time', keys: KEYS.search, enabled: () => open, run: () => start('search') },
     { id: 'previous', title: 'Previous change', keys: KEYS.previous, enabled: () => mode === 'compare', run: () => stepper.current?.go(-1) },
     { id: 'next', title: 'Next change', keys: KEYS.next, enabled: () => mode === 'compare', run: () => stepper.current?.go(1) },
     { id: 'map', title: mapOpen ? 'Hide the map' : 'Show the map', keys: KEYS.map, enabled: () => true, run: () => changeSettings({ mapOpen: !mapOpen }) },
@@ -199,10 +213,11 @@ function Open({ session }: { session: DocSession }) {
         <div className="ml-auto flex">
           <div className="mr-1 hidden lg:flex">
             <Tip text={keysFor(KEYS.compare)}><Button kind="quiet" aria-pressed={mode === 'compare'} disabled={!open} onClick={() => run('compare')} className="aria-pressed:bg-line/60"><Columns2 size={16} />Compare</Button></Tip>
+            <Tip text={keysFor(KEYS.search)}><Button kind="quiet" aria-pressed={mode === 'search'} disabled={!open} onClick={() => (mode === 'search' ? stop() : run('search'))} className="aria-pressed:bg-line/60"><Search size={16} />Search time</Button></Tip>
           </div>
           <div className="lg:hidden">
             <Menu trigger={<Button kind="quiet" icon aria-label="Time tools" title="Time tools" disabled={!open}><HistoryIcon size={17} /></Button>}>
-              {['compare'].map((id) => commands.find((c) => c.id === id)!).map((c) => <MenuItem key={c.id} disabled={!c.enabled()} onSelect={c.run}>{c.title}</MenuItem>)}
+              {['compare', 'search'].map((id) => commands.find((c) => c.id === id)!).map((c) => <MenuItem key={c.id} disabled={!c.enabled()} onSelect={c.run}>{c.title}</MenuItem>)}
             </Menu>
           </div>
           <Menu trigger={<Button kind="quiet" icon aria-label="Download" title="Download" disabled={!open}><Download size={17} /></Button>}>
@@ -243,7 +258,8 @@ function Open({ session }: { session: DocSession }) {
         </Notice>
       )}
 
-      <main className="relative min-h-0 flex-1 bg-sheet">
+      <main className="flex min-h-0 flex-1 flex-col bg-sheet lg:flex-row">
+        <div className="relative min-h-0 min-w-0 flex-1">
         <div className="h-full" inert={mode === 'compare'}>
           <Editor session={session} phase={phase} early={view.previewText} onLink={setLink} onShown={setShown} />
         </div>
@@ -255,6 +271,13 @@ function Open({ session }: { session: DocSession }) {
             <span>You’re at version {shown}. Typing here starts a new branch.</span>
             <Button onClick={() => { link?.land(h.size - 1); link?.focus() }}>Back to latest</Button>
           </div>
+        )}
+        </div>
+        {mode === 'search' && open && (
+          <SearchPanel
+            history={h} revision={view.revision} initial={searchFor.current} box={searchBox} onFound={setFound} onClose={stop}
+            onGo={(version, place) => link?.goTo(version, place.from, place.to)}
+          />
         )}
       </main>
 
