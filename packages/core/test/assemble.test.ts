@@ -91,6 +91,7 @@ describe('assembling in pieces', () => {
 describe('writing batches from the page', () => {
   test('several rounds of edits are stored exactly', async () => {
     const { store, id, page } = await stored()
+    expect(page.writer.collect()).toMatchObject({ nodes: [], versions: [] }) // nothing to save yet
     for (let round = 0; round < 3; round++) {
       const h = page.history
       h.insert(h.head.rope.length, ` r${round}`)

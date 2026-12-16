@@ -77,7 +77,11 @@ describe('stops', () => {
     const a = groups(50)
     const b = groups(57.5)
     let both = 0
-    for (const [first, count] of a) if (b.has(first)) { both++; expect(b.get(first)).toBe(count) }
+    for (const [first, count] of b) {
+      if (first >= 200) continue // beyond the first view
+      both++
+      expect([first, a.get(first)]).toEqual([first, count])
+    }
     expect(both).toBeGreaterThan(10)
   })
 })

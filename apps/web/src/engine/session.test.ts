@@ -115,6 +115,19 @@ describe('saving', () => {
     expect(writes.at(-1)!.versions.map((v) => v.id)).toEqual([1, 2])
   })
 
+  test('typing while saving fails does not hurry the next try', async () => {
+    const { writes, type, onWrite } = await setup()
+    onWrite(async () => { throw new Error('full') })
+    type()
+    await vi.advanceTimersByTimeAsync(500 + 2000)
+    expect(writes.length).toBe(2)
+    type()
+    await vi.advanceTimersByTimeAsync(3999)
+    expect(writes.length).toBe(2)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(writes.length).toBe(3)
+  })
+
   test('retry() tries at once, and a restarted worker is given everything unsaved', async () => {
     const { s, writes, type, save, onWrite, restart } = await setup()
     onWrite(async () => { throw new Error('stopped') })
@@ -201,12 +214,18 @@ describe('with real storage', () => {
     const { storage } = joined()
     const id = await storage.create('Essay', 'start')
     const first = DocSession.open(storage, id, { page: page() })
+    await ready(first)
+    first.history.insert(0, 'new ')
+    first.changed()
+    const write = storage.write
+    storage.write = async (...a) => { await new Promise((ok) => setTimeout(ok, 100)); return write(...a) } // a slow last save
     void first.close()
     const second = DocSession.open(storage, id, { page: page() })
     const phases = new Set<string>()
     second.subscribe(() => phases.add(second.getView().phase))
     await ready(second)
     expect(phases).not.toContain('locked')
+    expect(second.history.text()).toBe('new start')
     await second.close()
   })
 

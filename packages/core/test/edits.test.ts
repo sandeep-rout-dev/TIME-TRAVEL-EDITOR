@@ -114,6 +114,19 @@ describe('composing with an input method', () => {
     expect([h.size, h.text()]).toEqual([3, 'Xbc न'])
   })
 
+  test('a change reaching past the composed word is an ordinary edit', () => {
+    const { h } = clock('ab cd')
+    h.apply([{ from: 3, to: 3, text: 'n' }], { composition: 1 })
+    h.apply([{ from: 3, to: 6, text: 'X' }], { composition: 1 }) // the word is only 3..4
+    expect([h.size, h.text(), h.text(1)]).toEqual([3, 'ab X', 'ab ncd'])
+  })
+
+  test('a word whose first update is already several characters stays open', () => {
+    const { h } = clock()
+    compose(h, 0, ['नाम', 'नामक'], 1)
+    expect([h.size, h.head.sealed, h.text()]).toEqual([2, false, 'नामक'])
+  })
+
   test('a version left during composition never changes', () => {
     const { h } = clock()
     compose(h, 0, ['n', 'na'], 1)
