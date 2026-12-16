@@ -237,11 +237,13 @@ export function diff(h: History, a: number, b: number, opts: DiffOptions = {}): 
   return settle(ra, rb, out.filter((c) => c.aTo > c.aFrom || c.bTo > c.bFrom), opts.granularity ?? 'word')
 }
 
+const ODD_WORDS = 16
+
 /**
  * The same changes, easier to read. Two unrelated sentences still share their spaces and an
  * odd word, and showing those as unchanged chops both into pieces. So a replacement and its
- * neighbour become one change when the text between them has no words, or is shorter than
- * what changed on either side of it.
+ * neighbour become one change when the text between them has no words, or is a word or three
+ * and shorter than what changed on either side of it.
  */
 export function readable(h: History, a: number, changes: readonly Change[]): Change[] {
   const rope = h.version(a).rope
@@ -252,7 +254,7 @@ export function readable(h: History, a: number, changes: readonly Change[]): Cha
     let c = change
     for (let last = out.at(-1); last && (replaces(last) || replaces(c)); last = out.at(-1)) {
       const gap = c.aFrom - last.aTo
-      if (gap > Math.min(size(last), size(c)) && (gap > 8 || /[\p{L}\p{N}]/u.test(rope.slice(last.aTo, c.aFrom)))) break
+      if (gap > ODD_WORDS || (gap > Math.min(size(last), size(c)) && /[\p{L}\p{N}]/u.test(rope.slice(last.aTo, c.aFrom)))) break
       out.pop()
       c = { aFrom: last.aFrom, aTo: c.aTo, bFrom: last.bFrom, bTo: c.bTo }
     }

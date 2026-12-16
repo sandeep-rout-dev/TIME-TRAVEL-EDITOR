@@ -123,6 +123,10 @@ describe('changes made readable', () => {
     expect(pieces('the cat sat on the mat', 'the dog sat on the rug')).toEqual([['cat', 'dog'], ['mat', 'rug']])
     expect(pieces('a cat in a hat', 'a dog in a box')).toEqual([['cat', 'dog'], ['hat', 'box']])
   })
+  test('a sentence both versions have stays unmarked, however much changed around it', () => {
+    const shared = ' Then Mara laughed at all of us.'
+    expect(pieces(`It was slow and rather cold that evening.${shared} We went home in the dark, barefoot.`, `The boats turned on their old ropes.${shared} So I looked back at the harbour wall.`).some(([a]) => a!.includes('Mara'))).toBe(false)
+  })
   test('text that was only added never looks replaced', () => {
     expect(pieces('one two', 'zero one half two')).toEqual([['', 'zero '], ['', 'half ']])
   })

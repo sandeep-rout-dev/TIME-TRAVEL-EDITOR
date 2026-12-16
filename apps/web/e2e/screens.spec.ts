@@ -27,6 +27,14 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.mouse.move(b.x + 28 + 7 * 60, b.y + 34)
     await expect(page.getByRole('tooltip').filter({ hasText: 'Version 7' })).toBeVisible()
   },
+  compare: async (page) => {
+    await openSample(page)
+    await page.keyboard.press('Alt+c')
+    const b = (await map(page).boundingBox())!
+    await page.mouse.click(b.x + 28 + 10 * 60, b.y + 34 + 2 * 42)
+    await page.keyboard.press('Alt+ArrowDown')
+    await expect(page.getByTestId('changes')).toContainText('1 of')
+  },
   palette: async (page) => { await openSample(page); await page.keyboard.press('Control+k') },
   settings: async (page) => { await openSample(page); await page.getByRole('button', { name: 'Settings' }).click() },
   'download-menu': async (page) => { await openSample(page); await page.getByRole('button', { name: 'Download' }).click() },
