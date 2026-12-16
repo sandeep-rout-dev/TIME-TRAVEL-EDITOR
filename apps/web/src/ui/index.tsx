@@ -1,5 +1,5 @@
 /** Shared controls in the shadcn/ui style: Radix behaviour, our tokens. */
-import type { ComponentProps, ReactNode } from 'react'
+import { type ComponentProps, type ReactNode, useSyncExternalStore } from 'react'
 import { Dialog as D, DropdownMenu as M, Switch as S, Tooltip as T } from 'radix-ui'
 
 export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ')
@@ -19,6 +19,27 @@ export function Button({ kind = 'plain', icon, className, ...rest }: ComponentPr
       {...rest}
     />
   )
+}
+
+/** One of a few options, shown side by side. */
+export function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [NoInfer<T>, string])[]; onChange(v: NoInfer<T>): void }) {
+  return (
+    <div role="group" aria-label={label} className="flex rounded-control border border-control p-0.5">
+      {options.map(([v, text]) => (
+        <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)} className={cx('h-7.5 rounded-[4px] px-2.5', v === value ? 'bg-ink text-bg' : 'hover:bg-bg')}>{text}</button>
+      ))}
+    </div>
+  )
+}
+
+/** Whether the window is at least this many pixels wide. */
+export function useWide(px: number): boolean {
+  const query = `(min-width: ${px}px)`
+  return useSyncExternalStore((fn) => {
+    const m = matchMedia(query)
+    m.addEventListener('change', fn)
+    return () => m.removeEventListener('change', fn)
+  }, () => matchMedia(query).matches)
 }
 
 export function Input({ className, ...rest }: ComponentProps<'input'>) {

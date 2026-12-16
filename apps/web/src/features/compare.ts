@@ -2,7 +2,7 @@
  * Turns the difference between two versions into what the compare screen shows: the changed
  * paragraphs with one unchanged paragraph around them, and folds for everything else.
  */
-import { diff, type History } from '@rootline/core'
+import { diff, type History, readable } from '@rootline/core'
 
 export type Part =
   | { kind: 'same'; text: string }
@@ -57,7 +57,8 @@ const firstChange = (cells: (Part[] | null)[]) => {
 const row = (cells: (Part[] | null)[]): Row => ({ kind: 'row', cells, change: firstChange(cells) })
 
 export function compareBlocks(h: History, a: number, b: number, by: 'word' | 'char', layout: Layout): { changes: number; blocks: Block[] } {
-  const changes = diff(h, a, b, { granularity: by })
+  const raw = diff(h, a, b, { granularity: by })
+  const changes = by === 'word' ? readable(h, a, raw) : raw
   const blocks: Block[] = []
   if (changes.length === 0) return { changes: 0, blocks }
   const before = h.text(a)
@@ -175,4 +176,17 @@ export function openFold(text: string, { from, to }: Fold, columns: 1 | 2, lines
   const out: Block[] = [{ kind: 'row', cells: columns === 2 ? [parts, parts] : [parts], change: null }]
   if (end < to) out.push({ kind: 'fold', paragraphs: countParagraphs(text, end, to), from: end, to })
   return out
+}
+
+/** The two versions being compared, and which of them the map moves. */
+export interface Ends { a: number; b: number; active: 'a' | 'b' }
+
+/** Compares the version at `at` with the latest, the nearest earlier bookmark, or the one before. */
+export function startingEnds(h: History, at: number): Ends {
+  const latest = h.size - 1
+  if (at !== latest) return { a: at, b: latest, active: 'b' }
+  const parent = h.parent(at)
+  let v = parent
+  while (v !== null && h.version(v).label === undefined) v = h.parent(v)
+  return { a: v ?? parent ?? at, b: at, active: 'a' }
 }

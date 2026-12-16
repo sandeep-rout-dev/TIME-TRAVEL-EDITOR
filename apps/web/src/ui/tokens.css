@@ -111,6 +111,10 @@
 .age-5 { color: color-mix(in srgb, var(--age) 25%, var(--ink)); }
 .find, .find * { background: var(--find); color: var(--ink); }
 
+/* Text shown outside the editor, at the size chosen for writing. */
+.prose-size { font-size: var(--text-size, 19px); line-height: 1.7; }
+.this-change { outline: 2px solid var(--line-1); outline-offset: 1px; border-radius: 2px; }
+
 /* The writing area. 62ch keeps lines in the comfortable 60 to 65 character range. */
 .editor .cm-editor { height: 100%; outline: none; background: var(--sheet); }
 .editor .cm-scroller { overflow-y: scroll; scrollbar-gutter: stable both-edges; font-family: var(--font-sans); font-size: var(--text-size, 19px); line-height: 1.7; }

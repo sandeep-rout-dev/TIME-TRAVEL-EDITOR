@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import { ancestorChanges } from '../src/diff.ts'
-import { applyChanges, diff, History, planMerge, timeSearch } from '../src/index.ts'
+import { applyChanges, diff, History, planMerge, readable, timeSearch } from '../src/index.ts'
 
 let time = 0
 const opts = { now: () => time, maxLeaf: 8 }
@@ -105,6 +105,26 @@ describe('where an insertion goes when several places fit', () => {
     const [a, b] = [h.text(1), h.text(3)]
     const kept = diff(h, 1, 3).map((c) => a.slice(c.aFrom, c.aTo))
     expect([applyChanges(a, b, diff(h, 1, 3)), kept]).toEqual([b, ['slow', '', '']])
+  })
+})
+
+describe('changes made readable', () => {
+  const pieces = (a: string, b: string) => {
+    const h = new History(a, { now: () => 0 })
+    h.apply([{ from: 0, to: a.length, text: b }])
+    const r = readable(h, 0, diff(h, 0, 1))
+    expect(applyChanges(a, b, r)).toBe(b)
+    return r.map((c) => [a.slice(c.aFrom, c.aTo), b.slice(c.bFrom, c.bTo)])
+  }
+  test('a rewritten sentence is one change, not a change per word', () => {
+    expect(pieces('Then Mara laughed, and went home.', 'The boats turned on their ropes.')).toEqual([['Then Mara laughed, and went home', 'The boats turned on their ropes']])
+  })
+  test('separate words stay separate', () => {
+    expect(pieces('the cat sat on the mat', 'the dog sat on the rug')).toEqual([['cat', 'dog'], ['mat', 'rug']])
+    expect(pieces('a cat in a hat', 'a dog in a box')).toEqual([['cat', 'dog'], ['hat', 'box']])
+  })
+  test('text that was only added never looks replaced', () => {
+    expect(pieces('one two', 'zero one half two')).toEqual([['', 'zero '], ['', 'half ']])
   })
 })
 

@@ -1,4 +1,4 @@
-import { ArrowLeft, Bookmark, Command as CommandIcon, Download, PanelBottom, Pencil, Settings as Gear } from 'lucide-react'
+import { ArrowLeft, Bookmark, Columns2, Command as CommandIcon, Download, History as HistoryIcon, PanelBottom, Pencil, Settings as Gear } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'wouter'
 import { Editor } from '../editor/Editor.tsx'
@@ -8,10 +8,12 @@ import { download, plural, storage } from '../engine/app.ts'
 import { enter, leave as leaveDocument } from '../engine/open.ts'
 import type { DocSession, SessionView } from '../engine/session.ts'
 import { type Command, KEYS, keysFor, matches } from '../features/commands.ts'
+import { Compare, type Stepper } from '../features/Compare.tsx'
+import { type Ends, startingEnds } from '../features/compare.ts'
 import { Palette } from '../features/Palette.tsx'
 import { SettingsDialog } from '../features/Settings.tsx'
 import { changeSettings, getSettings, LIMITS, useSettings } from '../features/settings.ts'
-import { LineMap } from '../map/LineMap.tsx'
+import { LineMap, type MapMarks } from '../map/LineMap.tsx'
 import { Button, Dialog, Input, Menu, MenuItem, Notice, Tip } from '../ui/index.tsx'
 
 const NARROW = 768
@@ -26,6 +28,9 @@ export function EditorPage({ id }: { id: string }) {
   return session && session.id === id ? <Open key={id} session={session} /> : null
 }
 
+/** What the page is for right now. One at a time; the map stays in all of them. */
+type Mode = 'write' | 'compare'
+
 type Asking = { what: 'line'; line: number } | { what: 'bookmark'; version: number } | null
 
 function Open({ session }: { session: DocSession }) {
@@ -39,6 +44,9 @@ function Open({ session }: { session: DocSession }) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [damageSeen, setDamageSeen] = useState(false)
   const [oops, setOops] = useState('')
+  const [mode, setMode] = useState<Mode>('write')
+  const [ends, setEnds] = useState<Ends>({ a: 0, b: 0, active: 'a' })
+  const stepper = useRef<Stepper | null>(null)
   const { phase, save } = view
   const open = phase === 'ready' || phase === 'locked'
   const writable = phase === 'ready'
@@ -48,15 +56,51 @@ function Open({ session }: { session: DocSession }) {
 
   useEffect(() => { document.title = title ? `${title} · Rootline` : 'Rootline' }, [title])
 
-  const target = useMemo(() => ({
+  const start = (m: Mode) => {
+    link?.cancelPreview()
+    if (m === 'compare') setEnds(startingEnds(h, h.head.id))
+    setMode(m)
+  }
+  const stop = () => setMode('write')
+  const was = useRef(mode)
+  useEffect(() => {
+    if (mode === 'write' && was.current !== 'write') link?.focus()
+    was.current = mode
+  }, [mode, link])
+
+  const writeTarget = useMemo(() => ({
     preview: (v: number) => link?.preview(v),
     land: (v: number) => link?.land(v),
     cancelPreview: () => link?.cancelPreview(),
     focus: () => link?.focus(),
   }), [link])
 
+  /** While comparing, the map moves the chosen end and leaves the document alone. */
+  const compareTarget = useMemo(() => {
+    let before: Ends | null = null
+    const move = (v: number) => setEnds((e) => {
+      before ??= e
+      return { ...e, [e.active]: v }
+    })
+    return {
+      preview: move,
+      land: (v: number) => { move(v); before = null },
+      cancelPreview: () => setEnds((e) => {
+        const back = before ?? e
+        before = null
+        return back
+      }),
+      focus: () => {},
+    }
+  }, [])
+  const marks = useMemo((): MapMarks | undefined => {
+    if (mode !== 'compare') return undefined
+    return { tags: ends.a === ends.b ? new Map([[ends.a, 'A, B']]) : new Map([[ends.a, 'A'], [ends.b, 'B']]) }
+  }, [mode, ends.a, ends.b])
+  const onMap = mode === 'compare' ? ends[ends.active] : shown
+
   const leave = () => go('/app')
-  const saveText = () => download(`${title}.txt`, h.text(shown), 'text/plain;charset=utf-8')
+  const saveText = () => download(`${title}.txt`, h.text(onMap), 'text/plain;charset=utf-8')
   /** From the page's own history, so it is complete even when saving is the problem. */
   const saveFile = async () => download(`${title}.rootline`, await gzip(exportHistory(h, title)))
   const saveAside = async () => download(`${title} set aside.json`, await storage().rescued(session.id), 'application/json')
@@ -70,14 +114,18 @@ function Open({ session }: { session: DocSession }) {
     }
   }
 
+  const writing = mode === 'write'
   const commands: Command[] = [
-    { id: 'undo', title: 'Undo through history', keys: KEYS.undo, enabled: () => writable && h.head.id !== 0, run: () => link?.undo() },
-    { id: 'redo', title: 'Redo through history', keys: KEYS.redo, enabled: () => writable && h.children(h.head.id).length > 0, run: () => link?.redo() },
-    { id: 'back', title: 'Back one version', keys: KEYS.back, enabled: () => open && h.parent(h.head.id) !== null, run: () => link?.land(h.parent(h.head.id)!) },
-    { id: 'forward', title: 'Forward one version', keys: KEYS.forward, enabled: () => open && next() !== null, run: () => link?.land(next()!) },
-    { id: 'latest', title: 'Go to the latest version', enabled: () => open && h.head.id !== h.size - 1, run: () => link?.land(h.size - 1) },
-    { id: 'bookmark', title: 'Bookmark this version', keys: KEYS.bookmark, enabled: () => writable, run: () => ask({ what: 'bookmark', version: h.head.id }) },
-    { id: 'line', title: 'Rename this branch', enabled: () => writable, run: () => ask({ what: 'line', line: h.lineOf(h.head.id) }) },
+    { id: 'undo', title: 'Undo through history', keys: KEYS.undo, enabled: () => writable && writing && h.head.id !== 0, run: () => link?.undo() },
+    { id: 'redo', title: 'Redo through history', keys: KEYS.redo, enabled: () => writable && writing && h.children(h.head.id).length > 0, run: () => link?.redo() },
+    { id: 'back', title: 'Back one version', keys: KEYS.back, enabled: () => open && writing && h.parent(h.head.id) !== null, run: () => link?.land(h.parent(h.head.id)!) },
+    { id: 'forward', title: 'Forward one version', keys: KEYS.forward, enabled: () => open && writing && next() !== null, run: () => link?.land(next()!) },
+    { id: 'latest', title: 'Go to the latest version', enabled: () => open && writing && h.head.id !== h.size - 1, run: () => link?.land(h.size - 1) },
+    { id: 'bookmark', title: 'Bookmark this version', keys: KEYS.bookmark, enabled: () => writable, run: () => ask({ what: 'bookmark', version: mode === 'compare' ? onMap : h.head.id }) },
+    { id: 'line', title: 'Rename this branch', enabled: () => writable, run: () => ask({ what: 'line', line: h.lineOf(mode === 'compare' ? onMap : h.head.id) }) },
+    { id: 'compare', title: mode === 'compare' ? 'Stop comparing' : 'Compare versions', keys: KEYS.compare, enabled: () => open, run: () => (mode === 'compare' ? stop() : start('compare')) },
+    { id: 'previous', title: 'Previous change', keys: KEYS.previous, enabled: () => mode === 'compare', run: () => stepper.current?.go(-1) },
+    { id: 'next', title: 'Next change', keys: KEYS.next, enabled: () => mode === 'compare', run: () => stepper.current?.go(1) },
     { id: 'map', title: mapOpen ? 'Hide the map' : 'Show the map', keys: KEYS.map, enabled: () => true, run: () => changeSettings({ mapOpen: !mapOpen }) },
     { id: 'text', title: 'Download this version as text', enabled: () => open, run: saveText },
     { id: 'file', title: 'Download the whole history', enabled: () => open, run: () => void saveFile() },
@@ -89,6 +137,8 @@ function Open({ session }: { session: DocSession }) {
   }
 
   const latest = useRef(commands)
+  const stopRef = useRef(stop)
+  stopRef.current = stop
   latest.current = commands
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -100,17 +150,28 @@ function Open({ session }: { session: DocSession }) {
       if (document.querySelector('[role=dialog]')) return
       const c = latest.current.find((x) => x.keys && matches(e, x.keys))
       if (!c || (field && (c.id === 'undo' || c.id === 'redo'))) return
+      if (STEPS.includes(c.id) && !c.enabled()) return // these keys have other uses in the text
       e.preventDefault()
       if (c.enabled()) c.run()
     }
+    // Last in line: a drag on the map, a menu or a dialog uses Escape first.
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && !document.querySelector('[role=dialog]')) stopRef.current()
+    }
     addEventListener('keydown', onKey, true)
-    return () => removeEventListener('keydown', onKey, true)
+    addEventListener('keydown', onEscape)
+    return () => {
+      removeEventListener('keydown', onKey, true)
+      removeEventListener('keydown', onEscape)
+    }
   }, [])
 
+  /** After a dialog closes. Outside writing, focus goes back to where it was. */
   const toText = useCallback((e: Event) => {
+    if (mode !== 'write') return
     e.preventDefault()
     link?.focus()
-  }, [link])
+  }, [link, mode])
 
   if (phase === 'missing') {
     return <Stuck title="This document isn’t on this device">It may have been deleted, or written in another browser. Rootline keeps documents only where they were written.</Stuck>
@@ -126,7 +187,8 @@ function Open({ session }: { session: DocSession }) {
     return <Stuck title="Rootline can’t reach its storage" actions={<><Button onClick={() => location.reload()}>Try again</Button><Button onClick={async () => download('document-data.json', await storage().rescued(session.id), 'application/json')}>Download its raw data</Button></>}>Your browser may be blocking storage for this site, or the disk may be full. ({view.problem})</Stuck>
   }
 
-  const old = writable && shown === h.head.id && h.children(shown).some((c) => h.parent(c) === shown)
+  const run = (id: string) => commands.find((c) => c.id === id)!.run()
+  const old = writable && writing && shown === h.head.id && h.children(shown).some((c) => h.parent(c) === shown)
   return (
     <div className="flex h-full flex-col" style={{ '--text-size': `${settings.textSize}px` } as React.CSSProperties}>
       <header className="flex items-center gap-1 border-b border-line bg-sheet px-2 py-1.5 sm:gap-2 sm:px-3">
@@ -135,6 +197,14 @@ function Open({ session }: { session: DocSession }) {
         <Title key={title} title={title} disabled={!writable} onRename={(t) => session.rename(t)} />
         <span role="status" className="shrink-0 text-sm text-soft" data-testid="save">{open ? STATUS[save] : 'Opening'}</span>
         <div className="ml-auto flex">
+          <div className="mr-1 hidden lg:flex">
+            <Tip text={keysFor(KEYS.compare)}><Button kind="quiet" aria-pressed={mode === 'compare'} disabled={!open} onClick={() => run('compare')} className="aria-pressed:bg-line/60"><Columns2 size={16} />Compare</Button></Tip>
+          </div>
+          <div className="lg:hidden">
+            <Menu trigger={<Button kind="quiet" icon aria-label="Time tools" title="Time tools" disabled={!open}><HistoryIcon size={17} /></Button>}>
+              {['compare'].map((id) => commands.find((c) => c.id === id)!).map((c) => <MenuItem key={c.id} disabled={!c.enabled()} onSelect={c.run}>{c.title}</MenuItem>)}
+            </Menu>
+          </div>
           <Menu trigger={<Button kind="quiet" icon aria-label="Download" title="Download" disabled={!open}><Download size={17} /></Button>}>
             <MenuItem onSelect={saveText}>This version as text</MenuItem>
             <MenuItem onSelect={() => void saveFile()}>The whole history</MenuItem>
@@ -174,7 +244,12 @@ function Open({ session }: { session: DocSession }) {
       )}
 
       <main className="relative min-h-0 flex-1 bg-sheet">
-        <Editor session={session} phase={phase} early={view.previewText} onLink={setLink} onShown={setShown} />
+        <div className="h-full" inert={mode === 'compare'}>
+          <Editor session={session} phase={phase} early={view.previewText} onLink={setLink} onShown={setShown} />
+        </div>
+        {mode === 'compare' && open && (
+          <div className="absolute inset-0 z-10"><Compare history={h} revision={view.revision} ends={ends} onEnds={setEnds} onClose={stop} stepper={stepper} /></div>
+        )}
         {old && (
           <div role="status" className="absolute inset-x-0 bottom-3 mx-auto flex w-fit max-w-[94%] items-center gap-3 rounded-panel border border-line bg-sheet py-1.5 pr-1.5 pl-4 shadow-float">
             <span>You’re at version {shown}. Typing here starts a new branch.</span>
@@ -187,10 +262,10 @@ function Open({ session }: { session: DocSession }) {
         <Dock height={settings.mapHeight}>
           {open && link && (
             <LineMap
-              history={h} revision={view.revision} shown={shown} target={target}
+              history={h} revision={view.revision} shown={onMap} marks={marks} target={mode === 'compare' ? compareTarget : writeTarget}
               actions={writable && <>
-                <Tip text="Rename this branch"><Button kind="quiet" icon aria-label="Rename this branch" onClick={() => ask({ what: 'line', line: h.lineOf(shown) })}><Pencil size={15} /></Button></Tip>
-                <Tip text={`Bookmark this version (${keysFor(KEYS.bookmark)})`}><Button kind="quiet" icon aria-label="Bookmark this version" onClick={() => ask({ what: 'bookmark', version: shown })}><Bookmark size={16} /></Button></Tip>
+                <Tip text="Rename this branch"><Button kind="quiet" icon aria-label="Rename this branch" onClick={() => ask({ what: 'line', line: h.lineOf(onMap) })}><Pencil size={15} /></Button></Tip>
+                <Tip text={`Bookmark this version (${keysFor(KEYS.bookmark)})`}><Button kind="quiet" icon aria-label="Bookmark this version" onClick={() => ask({ what: 'bookmark', version: onMap })}><Bookmark size={16} /></Button></Tip>
               </>}
             />
           )}
@@ -219,6 +294,9 @@ function Open({ session }: { session: DocSession }) {
     </div>
   )
 }
+
+/** Commands for moving inside a mode. */
+const STEPS = ['previous', 'next']
 
 const STATUS: Record<SessionView['save'], string> = { saving: 'Saving', saved: 'Saved on this device', failed: 'Could not save', deleted: 'Deleted in another tab' }
 

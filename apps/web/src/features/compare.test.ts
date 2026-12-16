@@ -2,7 +2,7 @@ import { History } from '@rootline/core'
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { play, scenario } from '../../../../packages/core/test/scenario.ts'
-import { type Block, compareBlocks, openFold, type Part } from './compare.ts'
+import { type Block, compareBlocks, openFold, type Part, startingEnds } from './compare.ts'
 
 const pair = (a: string, b: string) => {
   const h = new History(a, { now: () => 0 })
@@ -90,4 +90,20 @@ test('with everything opened, each side spells its version', () => {
     const seen = new Set(blocks.flatMap((blk) => (blk.kind === 'row' ? blk.cells.flatMap((c) => (c ?? []).flatMap((p) => ('change' in p ? [p.change] : []))) : [])))
     expect([...seen].sort((p, q) => p - q)).toEqual(Array.from({ length: changes }, (_, i) => i))
   }), { numRuns: 400 })
+})
+
+describe('what compare starts with', () => {
+  const h = new History('a', { now: () => 0 })
+  for (const t of ['b', 'c', 'd']) { h.insert(0, `${t} `); h.seal() }
+  test('an old version is compared with the latest', () => {
+    expect(startingEnds(h, 1)).toEqual({ a: 1, b: 3, active: 'b' })
+  })
+  test('the latest is compared with the one before, or with the nearest bookmark', () => {
+    expect(startingEnds(h, 3)).toEqual({ a: 2, b: 3, active: 'a' })
+    h.bookmark(0, 'x'); h.bookmark(1, 'y')
+    expect(startingEnds(h, 3)).toEqual({ a: 1, b: 3, active: 'a' })
+  })
+  test('a document with one version is compared with itself', () => {
+    expect(startingEnds(new History('a'), 0)).toEqual({ a: 0, b: 0, active: 'a' })
+  })
 })

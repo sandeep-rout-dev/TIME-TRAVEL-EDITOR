@@ -237,6 +237,30 @@ export function diff(h: History, a: number, b: number, opts: DiffOptions = {}): 
   return settle(ra, rb, out.filter((c) => c.aTo > c.aFrom || c.bTo > c.bFrom), opts.granularity ?? 'word')
 }
 
+/**
+ * The same changes, easier to read. Two unrelated sentences still share their spaces and an
+ * odd word, and showing those as unchanged chops both into pieces. So a replacement and its
+ * neighbour become one change when the text between them has no words, or is shorter than
+ * what changed on either side of it.
+ */
+export function readable(h: History, a: number, changes: readonly Change[]): Change[] {
+  const rope = h.version(a).rope
+  const size = (c: Change) => Math.max(c.aTo - c.aFrom, c.bTo - c.bFrom)
+  const replaces = (c: Change) => c.aTo > c.aFrom && c.bTo > c.bFrom
+  const out: Change[] = []
+  for (const change of changes) {
+    let c = change
+    for (let last = out.at(-1); last && (replaces(last) || replaces(c)); last = out.at(-1)) {
+      const gap = c.aFrom - last.aTo
+      if (gap > Math.min(size(last), size(c)) && (gap > 8 || /[\p{L}\p{N}]/u.test(rope.slice(last.aTo, c.aFrom)))) break
+      out.pop()
+      c = { aFrom: last.aFrom, aTo: c.aTo, bFrom: last.bFrom, bTo: c.bTo }
+    }
+    out.push(c)
+  }
+  return out
+}
+
 /** Applies changes from `diff(h, a, b)` to text a, taking inserted text from text b. */
 export function applyChanges(a: string, b: string, changes: readonly Change[]): string {
   let out = ''

@@ -1,5 +1,5 @@
 /** The line map: version tree and timeline scrubber in one control. */
-import { diff, type History } from '@rootline/core'
+import { diff, type History, readable } from '@rootline/core'
 import { Maximize2, Minus, Plus } from 'lucide-react'
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Tip } from '../ui/index.tsx'
@@ -351,7 +351,7 @@ export function LineMap({ history: h, revision, shown, target, actions, marks }:
 function HoverCard({ h, id, x, y, count }: { h: History; id: number; x: number; y: number; count: number }) {
   const v = h.version(id)
   const parent = h.parent(id)
-  const changes = parent === null ? [] : diff(h, parent, id).slice(0, 3)
+  const changes = parent === null ? [] : readable(h, parent, diff(h, parent, id)).slice(0, 3)
   const part = (version: number, from: number, to: number) => {
     const text = h.version(version).rope.slice(from, Math.min(to, from + 80)).replace(/\s+/g, ' ')
     return to - from > 80 ? `${text}…` : text

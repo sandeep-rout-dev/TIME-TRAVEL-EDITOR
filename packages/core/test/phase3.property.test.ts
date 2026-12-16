@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { applyChanges, diff, History, mergePieces, myers, planMerge, type Resolution, timeSearch } from '../src/index.ts'
+import { applyChanges, diff, History, mergePieces, myers, planMerge, readable, type Resolution, timeSearch } from '../src/index.ts'
 import { frac, pick, play, scenario } from './scenario.ts'
 
 const runs = { numRuns: 300 }
@@ -11,6 +11,7 @@ test('diff between any two versions turns one into the other', () => {
     const [a, b] = [pick(h, x), pick(h, y)]
     const changes = diff(h, a, b, { granularity })
     expect(applyChanges(h.text(a), h.text(b), changes)).toBe(h.text(b))
+    expect(applyChanges(h.text(a), h.text(b), readable(h, a, changes))).toBe(h.text(b))
     changes.forEach((c, i) => {
       expect(c.aTo - c.aFrom + c.bTo - c.bFrom).toBeGreaterThan(0)
       if (i > 0) {
