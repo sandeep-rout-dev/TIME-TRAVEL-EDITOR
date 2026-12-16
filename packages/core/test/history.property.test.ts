@@ -9,6 +9,9 @@ const action = fc.oneof(
   { weight: 6, arbitrary: fc.record({ kind: fc.constant('type' as const), at: frac, text: fc.string({ unit: letter, minLength: 1, maxLength: 3 }) }) },
   { weight: 3, arbitrary: fc.record({ kind: fc.constant('delete' as const), at: frac, len: fc.integer({ min: 1, max: 3 }) }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('replace' as const), at: frac, len: fc.integer({ min: 1, max: 3 }), text: fc.string({ unit: letter, maxLength: 3 }) }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('many' as const), cuts: fc.array(frac, { minLength: 2, maxLength: 6 }), texts: fc.array(fc.string({ unit: letter, maxLength: 2 }), { minLength: 3, maxLength: 3 }) }) },
+  // Updates of one composed word: each replaces [from, to) of the word so far.
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('compose' as const), at: frac, updates: fc.array(fc.record({ a: frac, b: frac, text: fc.string({ unit: letter, maxLength: 3 }) }), { minLength: 1, maxLength: 4 }) }) },
   { weight: 2, arbitrary: fc.record({ kind: fc.constant('checkout' as const), at: frac }) },
   { weight: 1, arbitrary: fc.constant({ kind: 'undo' as const }) },
   { weight: 1, arbitrary: fc.constant({ kind: 'redo' as const }) },
@@ -27,6 +30,7 @@ function run(s: { start: string; actions: Act[] }) {
   let time = 0
   const h = new History(s.start, { now: () => time, maxLeaf: 4 })
   let text = s.start
+  let compositions = 0
   const frozen = new Map<number, string>()
   const parents: (number | null)[] = [null]
   for (const a of s.actions) {
@@ -41,6 +45,27 @@ function run(s: { start: string; actions: Act[] }) {
       const ins = a.kind === 'replace' ? a.text : ''
       a.kind === 'replace' ? h.replace(from, to, ins) : h.delete(from, to)
       text = text.slice(0, from) + ins + text.slice(to)
+    } else if (a.kind === 'many') {
+      const cuts = a.cuts.map((c) => Math.floor(c * text.length)).sort((p, q) => p - q)
+      const changes = []
+      for (let i = 0; i + 1 < cuts.length; i += 2) changes.push({ from: cuts[i]!, to: cuts[i + 1]!, text: a.texts[i / 2]! })
+      const real = changes.filter((c) => c.to > c.from || c.text).length
+      const size = h.size
+      h.apply(changes)
+      if (real > 1) expect(h.size).toBe(size + 1)
+      for (const c of changes.reverse()) text = text.slice(0, c.from) + c.text + text.slice(c.to)
+    } else if (a.kind === 'compose') {
+      const start = Math.min(at, text.length)
+      let end = start
+      const size = h.size
+      compositions++
+      for (const u of a.updates) {
+        const [p, q] = [u.a, u.b].map((x) => start + Math.floor(x * (end - start + 0.9999))).sort((x, y) => x - y) as [number, number]
+        h.apply([{ from: p, to: q, text: u.text }], { composition: compositions })
+        text = text.slice(0, p) + u.text + text.slice(q)
+        end += u.text.length - (q - p)
+      }
+      expect(h.size).toBeLessThanOrEqual(size + 1) // one word, at most one new version
     } else if (a.kind === 'checkout') {
       text = h.text(h.checkout(Math.floor(a.at * (h.size - 0.0001))).id)
     } else if (a.kind === 'undo') text = h.text(h.undo().id)

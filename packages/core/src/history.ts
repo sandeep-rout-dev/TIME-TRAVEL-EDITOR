@@ -35,6 +35,18 @@ export interface HistoryOptions {
   now?: () => number
 }
 
+/** Text in [from, to) becomes `text`. Offsets are from before the edit. */
+export interface TextChange {
+  from: number
+  to: number
+  text: string
+}
+
+export interface ApplyOptions {
+  /** Set while an input method composes text: the same number for every update of one word. */
+  composition?: number
+}
+
 export interface EditSummary {
   inserted: number
   deleted: number
@@ -69,10 +81,29 @@ interface Open {
   kind: Kind
   caret: number
   lastChar: string
+  compose?: Compose
+}
+
+/** Text an input method is still composing, inside the open version. */
+interface Compose {
+  id: number
+  from: number
+  to: number
+  /** The version's summary without the composed text. */
+  base: EditSummary
 }
 
 const PREVIEW = 40
 const isSpace = (ch: string) => /\s/.test(ch)
+const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+
+/** One visible character, which is what one key press makes: an emoji can be many code units. */
+function isOneCharacter(text: string): boolean {
+  if (text.length === 1) return true
+  if (text.length === 0 || text.length > 64) return false
+  const [first] = segmenter.segment(text)
+  return first!.segment.length === text.length
+}
 
 export class History {
   private readonly versions: Version[] = []
@@ -163,6 +194,72 @@ export class History {
     return this.edit('replace', from, to, text)
   }
 
+  /**
+   * Applies everything one user action changed, as one version: a multi-cursor edit, a
+   * replace-all, or one update of a word being composed with an input method. The changes
+   * must be in order and must not overlap.
+   */
+  apply(changes: readonly TextChange[], { composition }: ApplyOptions = {}): Version {
+    const length = this.head.rope.length
+    let end = 0
+    for (const { from, to } of changes) {
+      if (!Number.isInteger(from) || !Number.isInteger(to) || from < end || to < from || to > length) {
+        throw new RangeError(`change ${from}..${to} is out of order or outside 0..${length}`)
+      }
+      end = to
+    }
+    const real = changes.filter((c) => c.to > c.from || c.text !== '')
+    if (real.length === 0) return this.head
+    if (real.length > 1) return this.applyMany(real)
+    const c = real[0]!
+    return composition === undefined ? this.replace(c.from, c.to, c.text) : this.compose(c, composition)
+  }
+
+  private applyMany(changes: readonly TextChange[]): Version {
+    const id = this.versions.length
+    const head = this.head
+    const first = changes[0]!
+    const preview = (first.text || head.rope.slice(first.from, first.to)).slice(0, PREVIEW)
+    let rope = head.rope
+    let inserted = 0
+    let deleted = 0
+    // Right to left, so earlier offsets stay valid.
+    for (const c of changes.toReversed()) {
+      rope = rope.replace(c.from, c.to, c.text, id)
+      inserted += c.text.length
+      deleted += c.to - c.from
+    }
+    this.seal()
+    this.addEdit(id, rope, { inserted, deleted, edits: 1, from: first.from, preview }, true)
+    return this.head
+  }
+
+  /**
+   * One update from an input method. Each update replaces part of the word so far, so joining
+   * them by the usual typing rules would leave a version per update.
+   */
+  private compose(c: TextChange, composition: number): Version {
+    const word = this.open?.compose
+    if (word?.id === composition && c.from >= word.from && c.to <= word.to) {
+      const head = this.head
+      const rope = head.rope.replace(c.from, c.to, c.text, head.id)
+      const to = word.to + c.text.length - (c.to - c.from)
+      const text = rope.slice(word.from, to)
+      this.update(head.id, {
+        rope, updatedAt: this.now(),
+        summary: { ...word.base, inserted: word.base.inserted + text.length, edits: word.base.edits + 1, preview: (word.base.preview + text).slice(0, PREVIEW) },
+      })
+      this.open = { id: head.id, kind: text ? 'insert' : this.open!.kind, caret: to, lastChar: text.at(-1) ?? '', compose: { ...word, to } }
+      return this.head
+    }
+    const before = this.head
+    const v = this.edit(c.to === c.from ? 'insert' : c.text ? 'replace' : 'delete', c.from, c.to, c.text, true)
+    const joined = v.id === before.id
+    const base = joined ? before.summary : { ...v.summary, inserted: 0, edits: 0, preview: '' }
+    this.open!.compose = { id: composition, from: c.from, to: c.from + c.text.length, base: base.inserted ? base : { ...base, preview: '' } }
+    return v
+  }
+
   /** Closes the open version, for example when the caret moves or the editor loses focus. */
   seal(): void {
     if (!this.open) return
@@ -170,11 +267,11 @@ export class History {
     this.open = null
   }
 
-  private edit(kind: Kind, from: number, to: number, text: string): Version {
+  private edit(kind: Kind, from: number, to: number, text: string, composing = false): Version {
     const time = this.now()
     const head = this.head
     const removed = head.rope.slice(from, to) // also validates the range before anything changes
-    const joining = this.canJoin(kind, from, to, text, time)
+    const joining = this.canJoin(kind, from, to, text, time, composing)
     const id = joining ? head.id : this.versions.length
     const rope = head.rope.replace(from, to, text, id)
     const backspace = kind === 'delete' && joining && to === this.open!.caret
@@ -190,28 +287,29 @@ export class History {
       })
     } else {
       this.seal()
-      this.add({
-        id, rope, parents: [head.id], createdAt: time, updatedAt: time,
-        summary: { inserted: text.length, deleted: removed.length, edits: 1, from, preview: (text || removed).slice(0, PREVIEW) },
-        sealed: false, depth: head.depth + 1,
-      })
-      this.headId = id
+      this.addEdit(id, rope, { inserted: text.length, deleted: removed.length, edits: 1, from, preview: (text || removed).slice(0, PREVIEW) }, false, time)
     }
     this.open = { id, kind: joining ? this.open!.kind : kind, caret: from + text.length, lastChar: text.at(-1) ?? '' }
     // A paste (several characters at once) is a version of its own.
-    if (kind === 'insert' && text.length > 1) this.seal()
+    if (kind === 'insert' && !composing && !isOneCharacter(text)) this.seal()
     return this.head
   }
 
-  private canJoin(kind: Kind, from: number, to: number, text: string, time: number): boolean {
+  /** Adds a child of the head and makes it current. */
+  private addEdit(id: number, rope: Rope, summary: EditSummary, sealed: boolean, time = this.now()): void {
+    this.add({ id, rope, parents: [this.headId], createdAt: time, updatedAt: time, summary, sealed, depth: this.head.depth + 1 })
+    this.headId = id
+  }
+
+  private canJoin(kind: Kind, from: number, to: number, text: string, time: number, composing: boolean): boolean {
     const o = this.open
     // Navigation always seals, so an open version is always the head.
     if (!o) return false
     const v = this.head
     if (time - v.updatedAt > this.pauseMs || v.summary.edits >= this.maxEdits) return false
     if (kind === 'insert') {
-      if (text.length !== 1 || o.kind === 'delete' || from !== o.caret) return false
-      return !(this.breakOnWord && isSpace(o.lastChar) && !isSpace(text))
+      if (!(composing || isOneCharacter(text)) || o.kind === 'delete' || from !== o.caret) return false
+      return !(this.breakOnWord && isSpace(o.lastChar) && !isSpace(text[0]!))
     }
     if (kind === 'delete') return o.kind === 'delete' && (to === o.caret || from === o.caret)
     return false

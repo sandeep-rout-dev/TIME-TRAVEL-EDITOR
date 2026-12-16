@@ -1,7 +1,7 @@
 export { Rope, DEFAULT_MAX_LEAF } from './rope.ts'
 export type { Node, Leaf, Branch, Position, RopeOptions } from './rope.ts'
 export { History } from './history.ts'
-export type { BlameSpan, CoalesceOptions, EditSummary, HistoryOptions, Version } from './history.ts'
+export type { ApplyOptions, BlameSpan, CoalesceOptions, EditSummary, HistoryOptions, TextChange, Version } from './history.ts'
 export { myers } from './myers.ts'
 export type { Hunk } from './myers.ts'
 export { applyChanges, diff } from './diff.ts'
