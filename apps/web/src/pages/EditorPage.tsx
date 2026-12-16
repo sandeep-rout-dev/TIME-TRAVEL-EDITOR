@@ -128,6 +128,7 @@ function Open({ session }: { session: DocSession }) {
     <div className="flex h-full flex-col" style={{ '--text-size': `${settings.textSize}px` } as React.CSSProperties}>
       <header className="flex items-center gap-1 border-b border-line bg-sheet px-2 py-1.5 sm:gap-2 sm:px-3">
         <Tip text="All documents"><Button kind="quiet" icon aria-label="All documents" onClick={leave}><ArrowLeft size={18} /></Button></Tip>
+        <h1 className="sr-only">{title || 'Opening a document'}</h1>
         <Title key={title} title={title} disabled={!writable} onRename={(t) => session.rename(t)} />
         <span role="status" className="shrink-0 text-sm text-soft" data-testid="save">{open ? STATUS[save] : 'Opening'}</span>
         <div className="ml-auto flex">
@@ -137,7 +138,7 @@ function Open({ session }: { session: DocSession }) {
           </Menu>
           <Tip text={mapOpen ? 'Hide the map' : 'Show the map'}><Button kind="quiet" icon aria-label="Map" aria-pressed={mapOpen} onClick={() => changeSettings({ mapOpen: !mapOpen })}><PanelBottom size={17} /></Button></Tip>
           <Tip text="Settings"><Button kind="quiet" icon aria-label="Settings" onClick={() => setSettingsOpen(true)}><Gear size={17} /></Button></Tip>
-          <Button kind="quiet" aria-label="Commands" onClick={() => setPalette(true)} className="px-2"><CommandIcon size={16} /><kbd className="hidden font-sans text-sm text-soft sm:inline">{keysFor(KEYS.palette)}</kbd></Button>
+          <Button kind="quiet" onClick={() => setPalette(true)} className="px-2"><CommandIcon size={16} /><span className="sr-only">Commands</span><kbd className="hidden font-sans text-sm text-soft sm:inline">{keysFor(KEYS.palette)}</kbd></Button>
         </div>
       </header>
 
@@ -169,7 +170,7 @@ function Open({ session }: { session: DocSession }) {
       )}
 
       <main className="relative min-h-0 flex-1 bg-sheet">
-        <Editor session={session} phase={phase} onLink={setLink} onShown={setShown} />
+        <Editor session={session} phase={phase} early={view.previewText} onLink={setLink} onShown={setShown} />
         {old && (
           <div role="status" className="absolute inset-x-0 bottom-3 mx-auto flex w-fit max-w-[94%] items-center gap-3 rounded-panel border border-line bg-sheet py-1.5 pr-1.5 pl-4 shadow-float">
             <span>You’re at version {shown}. Typing here starts a new branch.</span>

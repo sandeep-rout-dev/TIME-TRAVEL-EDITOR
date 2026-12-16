@@ -3,9 +3,11 @@ import type { DocSession } from '../engine/session.ts'
 import { EditorLink } from './link.ts'
 
 /** The writing area. Fills its parent and scrolls inside it, so nothing around it ever moves. */
-export function Editor({ session, phase, onLink, onShown }: {
+export function Editor({ session, phase, early, onLink, onShown }: {
   session: DocSession
   phase: string
+  /** The current text, available before the history is. */
+  early: string
   onLink(link: EditorLink | null): void
   onShown(id: number): void
 }) {
@@ -24,6 +26,10 @@ export function Editor({ session, phase, onLink, onShown }: {
       l.destroy()
     }
   }, [session, onLink])
+
+  useEffect(() => {
+    if (phase === 'loading' && early) link.current!.attachText(early)
+  }, [session, phase, early])
 
   useEffect(() => {
     if (phase !== 'ready' && phase !== 'locked') return

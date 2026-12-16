@@ -6,7 +6,7 @@ export function Palette({ open, commands, onClose, onCloseAutoFocus }: {
   open: boolean; commands: readonly Command[]; onClose(): void; onCloseAutoFocus(e: Event): void
 }) {
   return (
-    <Dialog open={open} onClose={onClose} title="Commands" className="palette p-0" onCloseAutoFocus={onCloseAutoFocus}>
+    <Dialog open={open} onClose={onClose} title="Commands" flush onCloseAutoFocus={onCloseAutoFocus}>
       <C label="Commands" loop>
         <C.Input placeholder="What do you want to do?" className="h-12 w-full border-y border-line bg-sheet px-4 outline-none" />
         <C.List className="max-h-[46vh] overflow-y-auto p-1.5">

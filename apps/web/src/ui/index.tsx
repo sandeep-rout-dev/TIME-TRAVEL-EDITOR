@@ -38,19 +38,19 @@ export function Tip({ text, children }: { text: ReactNode; children: ReactNode }
 }
 export const TipProvider = ({ children }: { children: ReactNode }) => <T.Provider delayDuration={400}>{children}</T.Provider>
 
-export function Dialog({ open, onClose, title, description, children, className, ...rest }: {
-  open: boolean; onClose(): void; title: string; description?: ReactNode; children?: ReactNode; className?: string
+export function Dialog({ open, onClose, title, description, children, flush, ...rest }: {
+  open: boolean; onClose(): void; title: string; description?: ReactNode; children?: ReactNode; /** No padding around the content. */ flush?: boolean
 } & Pick<ComponentProps<typeof D.Content>, 'onCloseAutoFocus' | 'onOpenAutoFocus'>) {
   return (
     <D.Root open={open} onOpenChange={(o) => { if (!o) onClose() }}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-40 bg-ink/35 pop" />
+        <D.Overlay className="fixed inset-0 z-40 bg-veil pop" />
         <D.Content
           {...(description ? {} : { 'aria-describedby': undefined })}
-          className={cx('fixed z-50 left-1/2 top-[18vh] -translate-x-1/2 w-[min(92vw,460px)] max-h-[74vh] overflow-y-auto rounded-panel border border-line bg-sheet p-5 shadow-float pop', className)}
+          className={cx('fixed z-50 left-1/2 top-[18vh] -translate-x-1/2 w-[min(92vw,460px)] max-h-[74vh] overflow-y-auto rounded-panel border border-line bg-sheet shadow-float pop', !flush && 'p-5')}
           {...rest}
         >
-          <D.Title className="text-lg font-semibold">{title}</D.Title>
+          <D.Title className={cx('text-lg font-semibold', flush && 'px-4 py-3')}>{title}</D.Title>
           {description && <D.Description asChild><div className="mt-1 text-soft">{description}</div></D.Description>}
           {children}
         </D.Content>
@@ -61,7 +61,7 @@ export function Dialog({ open, onClose, title, description, children, className,
 
 export function Menu({ trigger, children, align = 'end' }: { trigger: ReactNode; children: ReactNode; align?: 'start' | 'end' }) {
   return (
-    <M.Root>
+    <M.Root modal={false}>
       <M.Trigger asChild>{trigger}</M.Trigger>
       <M.Portal>
         <M.Content align={align} sideOffset={6} className="z-50 min-w-48 rounded-panel border border-line bg-sheet p-1 shadow-float pop">{children}</M.Content>

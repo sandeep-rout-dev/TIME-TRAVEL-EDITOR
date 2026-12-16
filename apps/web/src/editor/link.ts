@@ -66,8 +66,8 @@ export class EditorLink {
           keymap.of(standardKeymap),
           EditorView.lineWrapping,
           dropCursor(),
-          placeholder('Start writing'),
-          EditorView.contentAttributes.of({ spellcheck: 'true', 'aria-label': 'Document text' }),
+          placeholder(() => Object.assign(document.createElement('span'), { textContent: this.session.getView().phase === 'ready' ? 'Start writing' : '' })),
+          EditorView.contentAttributes.of({ spellcheck: 'true', tabindex: '0', 'aria-label': 'Document text' }),
           EditorView.domEventHandlers({
             compositionstart: () => { this.composition++ },
             // The browser's own undo (its menu, or shaking a phone) must go through our history.
@@ -99,17 +99,25 @@ export class EditorLink {
     return this.session.history
   }
 
+  /** Shows the current text, read-only, while the history is still loading. */
+  attachText(text: string): void {
+    this.replaceAll(text, true)
+  }
+
   /** Call when the session's history has loaded, or has been replaced. */
   attach(): void {
-    const { view } = this
     this.shown = this.history.head.id
-    const text = this.history.text()
+    this.replaceAll(this.history.text(), this.session.getView().phase !== 'ready')
+    this.onShown(this.shown)
+  }
+
+  private replaceAll(text: string, readOnly: boolean): void {
+    const { view } = this
     view.dispatch({
       ...(view.state.doc.toString() !== text && { changes: { from: 0, to: view.state.doc.length, insert: text } }),
-      effects: this.access.reconfigure(EditorState.readOnly.of(this.session.getView().phase !== 'ready')),
+      effects: this.access.reconfigure(EditorState.readOnly.of(readOnly)),
       annotations: ours.of(true),
     })
-    this.onShown(this.shown)
   }
 
   /** Shows a version without making it current. */

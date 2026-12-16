@@ -224,3 +224,25 @@ test('narrow screens start with the map closed', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'History map' })).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
+
+test('the text can be read, but not changed, while the history is still loading', async ({ page }) => {
+  await openSample(page)
+  const url = page.url()
+  await page.goto('/app')
+  // Hold back everything after the text.
+  await page.route('**/worker-*.js', async (route) => {
+    const r = await route.fetch()
+    const trap = `const send = self.postMessage.bind(self); self.postMessage = (m, o) => { if (m.piece === 'text' || !m.piece && Array.isArray(m.value)) send(m, o); else setTimeout(() => send(m, o), 2500) };`
+    await route.fulfill({ response: r, body: trap + (await r.text()) })
+  })
+  await page.goto(url)
+  await expect(body(page)).toContainText('So I looked.', { timeout: 1500 })
+  await expect(status(page)).toHaveText('Opening')
+  await body(page).click()
+  await page.keyboard.type('nope')
+  expect(await text(page)).not.toContain('nope')
+  await saved(page)
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('yes')
+  expect(await text(page)).toContain('So I looked.yes')
+})
