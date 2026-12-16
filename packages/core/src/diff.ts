@@ -59,8 +59,11 @@ export function rawAncestorChanges(anc: Rope, desc: Rope, ancId: number, stats?:
     while (i < a.length && 'text' in a[i]!) aOff += (a[i++] as { text: string }).text.length
     while (j < b.length && 'text' in b[j]!) bOff += (b[j++] as { text: string }).text.length
     if (aOff > aFrom || bOff > bFrom) changes.push({ aFrom, aTo: aOff, bFrom, bTo: bOff })
-    if (i < a.length) {
-      const len = (a[i] as { node: Node }).node.length // the same node heads both lists
+    if (i < a.length || j < b.length) {
+      const node = (a[i] as { node: Node } | undefined)?.node
+      // Holds for a true ancestor. Stopping here also keeps a misuse from looping forever.
+      if (!node || node !== (b[j] as { node: Node } | undefined)?.node) throw new RangeError(`version ${ancId} is not an ancestor of the other version`)
+      const len = node.length // the same node heads both lists
       aOff += len
       bOff += len
       i++

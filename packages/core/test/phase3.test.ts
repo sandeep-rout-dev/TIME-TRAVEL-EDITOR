@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest'
+import { ancestorChanges } from '../src/diff.ts'
 import { applyChanges, diff, History, planMerge, timeSearch } from '../src/index.ts'
 
 let time = 0
@@ -40,6 +41,13 @@ describe('diff', () => {
     const h = new History('मुझे हिंदी पसंद है', opts)
     h.replace(5, 10, 'किताब'); h.seal()
     expect(diff(h, 0, 1)).toEqual([{ aFrom: 5, aTo: 10, bFrom: 5, bTo: 10 }])
+  })
+  test('comparing versions that are not ancestor and descendant stops with an error', () => {
+    const h = new History('aaaa bbbb cccc dddd', { now: () => 0, maxLeaf: 4 })
+    h.replace(1, 2, 'x'); h.seal() // v1
+    h.checkout(0)
+    h.insert(19, 'y'); h.seal() // v2, on another branch
+    expect(() => ancestorChanges(h, 1, 2)).toThrow(/not an ancestor/)
   })
   test('punctuation is kept as its own token', () => {
     const h = new History('Hello, world. Bye!', opts)
