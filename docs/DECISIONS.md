@@ -43,3 +43,14 @@
 | 39 | A save reads the document's title inside the same transaction that writes it | Read first, then write in a second transaction | With two transactions, a rename during an autosave was lost and a removed document came back |
 | 40 | Word diff treats combining marks and zero-width joiners as part of the word | Letters and digits only | Hindi vowel signs are marks, so words such as हिंदी were split in the middle |
 | 41 | The ancestor diff throws if the two versions do not share nodes in the same order | Trust the caller | Misuse looped forever, which would freeze a browser tab |
+| 42 | One user action is one version: `History.apply` takes several changes at once, and all updates of a word composed with an input method join one version | Record each change the browser reports | One Hindi word made 5 versions, and undoing a replace-all restored only one match |
+| 43 | "One keystroke" means one visible character (`Intl.Segmenter`) | One UTF-16 unit | An emoji is several units, so each was treated as a paste |
+| 44 | A line (branch) is named by its first version: a version's first child continues the line, later children start new ones | Name branches by their newest version, as Git does | The identity never changes as the document grows, so names and colours stay put |
+| 45 | The live history stays on the page; a worker owns storage and validation | Everything in the worker; everything on the page | Typing and scrubbing need answers within a frame. Validating a long document takes seconds and must not block the page |
+| 46 | The page trusts records from the worker and rebuilds the history in slices of 8 ms | Validate again; send one finished object | Validation is the slow part, and receiving a finished history in one message took about 0.46 s in one step |
+| 47 | Web Locks allow one writing window per document; others are read-only and can take over later | Last writer wins; merge the windows | Version ids are consecutive, so two writers would overwrite each other's versions |
+| 48 | CodeMirror's own undo is not loaded. Edits go to the engine, and versions come back as diffs | Keep both histories in step | Two sources of truth drift apart. A property test checks that the texts are always equal |
+| 49 | Stops closer than 10 px merge into one, in fixed blocks whose size is a power of two | Group by distance on screen | Panning never regroups them, so the map doesn't flicker |
+| 50 | While dragging, distance down counts four times as much as distance across | Nearest stop | The pointer stays on its line instead of jumping to a neighbour |
+| 51 | Failed saves are retried after 2, 4, 8 … 60 s, with everything still unsaved included | Retry at once; give up | Safe with a full disk, and recovers by itself |
+| 52 | Interface controls are written by hand in the shadcn/ui style on Radix | Generate them with its command-line tool | The tool adds its own colour system beside ours |

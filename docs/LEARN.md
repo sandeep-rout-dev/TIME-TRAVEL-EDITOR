@@ -367,3 +367,87 @@ Planted bugs then found 9 more gaps, and 25 of 25 are now caught.
 - **SHA-256:** stronger, but asynchronous in browsers and slower. We need to detect accidents, not attackers.
 - **Renumbering versions after damage:** impossible, because ids are birth stamps that diff and search rely on.
 - **A custom binary format:** gzip gets 13.3 MB down to 2.3 MB already.
+
+## Phase 5, part 1: the editor
+
+### The idea in simple words
+
+The engine already knew how to keep every version. This part gives it a face: a writing area, and a **map** where each branch is a coloured line and each version is a stop. Drag along a line and the text travels through time.
+
+Three pieces talk to each other:
+
+```
+ editor (CodeMirror)  ⇄  History, live on the page  ⇄  worker (IndexedDB)
+      shows text              decides everything          stores and checks
+```
+
+**Only the engine remembers.** When you type, the editor tells the engine what changed, and the engine makes or extends a version. When you jump to a version, the engine sends back just the difference.
+
+### Example: one word, five events
+
+Typing नमस्ते with an input method, the browser reports:
+
+```
+insert "n"  →  replace with "न"  →  "नम"  →  "नमस्"  →  "नमस्ते"
+```
+
+To the old engine, each replacement looked like a new edit: 5 versions for one word. Now all updates of one composition carry the same number, and the open version remembers where the word starts and ends. An update inside that range joins it. One word, one version.
+
+### Why a worker, and why not for everything
+
+JavaScript on a page has one main thread. If a task takes 100 ms, typing freezes for 100 ms. So slow work (reading and hash-checking a long document) runs in a **Web Worker**, a second thread.
+
+But threads can only talk by messages, and every message takes a round trip. If each keystroke had to ask the worker, typing would lag. So the live history stays on the page, where an edit takes microseconds.
+
+Handing the finished history over in one message would block the page while it is unpacked. So the worker sends records in pieces, and the page builds them in slices of at most 8 ms, letting the browser breathe in between.
+
+### Laying out the map
+
+Each line occupies a span: from the version it branched off, to its last version or last merge. Lines whose spans don't overlap can share a row. This is **interval partitioning**: take lines by start, and give each the first free row.
+
+Zoomed out, 7,600 versions don't fit in 1,200 pixels. Versions are grouped in blocks of 1, 2, 4, 8 … ids, using the smallest block at least 10 px wide. Blocks start at fixed ids, so panning never changes the groups.
+
+### Complexity
+
+V = versions, L = lines, R = rows, n = document length, k = edits between two versions.
+
+| Operation | Time | Why |
+|---|---|---|
+| Keystroke | O(log n) engine work | One path copied, as in Phase 1 |
+| Jump | O(1) + O(k log n) | Switch the root, then diff to update the editor |
+| Line of a version | O(1) | Stored when the version is added |
+| Map layout | O(V + L·R) | One pass over versions, then the first free row per line |
+| Stops on screen | O(L log V + versions in view) | Binary search per line, then group |
+| Autosave | O(V) + O(new nodes) | As in Phase 4 |
+| Open | O(N) for N nodes | Validated in the worker, rebuilt in slices on the page |
+
+### 5 interview questions
+
+**1. How do you keep the editor and your engine in step?**
+The engine is the only source of truth. CodeMirror's own undo is switched off. Edits become engine versions, and versions come back as diffs. Both count text the same way: UTF-16 units, with `\n` as the only line end. A property test makes random edits, compositions and jumps, and checks that both texts are always equal.
+
+**2. Why not run the whole engine in a Web Worker?**
+Every keystroke and every step of a drag would wait for a message round trip. Engine edits take microseconds, so they belong on the page. Reading and validating a long document takes seconds, so that belongs in the worker.
+
+**3. What happens if the same document is open in two tabs?**
+Version ids are consecutive numbers, so two writers would both create version 100. The first tab takes a Web Lock. The second finds it taken, opens read-only, and can take over once the first closes, after loading the newest version.
+
+**4. How do you draw thousands of versions smoothly?**
+Only what is on screen is drawn, and stops closer than 10 px are merged. The groups are fixed blocks of ids whose size depends only on the zoom. In Chrome, with 7,600 versions, the longest task while dragging was 4.5 ms.
+
+**5. What if saving fails?**
+Nothing is marked as saved until the worker confirms it, so the next attempt includes everything. Retries wait 2, 4, 8 and up to 60 seconds. The page says so, offers a copy to download, and warns before closing.
+
+### What testing found
+
+- A stop on a nearby line could grab the pointer during a drag, and the page moved under the pointer when the text got shorter. Both were seen in the mockup and designed out.
+- Two short branches sharing a row could land on the same spot when zoomed out. A property test found it.
+- The text was meant to appear before the history had loaded, but didn't. Measuring the opening time exposed it.
+- 25 bugs were planted on purpose. 19 were caught at first; after new tests, all 25 are.
+
+### Trade-offs we rejected
+
+- **Everything in a worker:** never blocks, but adds delay to every key.
+- **Replacing the whole text on a jump:** simpler, but slow for long documents, and it loses the caret and scroll position.
+- **Letting the last tab win:** no waiting, but it silently loses writing.
+- **Drawing the map on a canvas:** faster for huge scenes, but each stop would lose its place for keyboards, screen readers and tests. With grouping, SVG is fast enough.
