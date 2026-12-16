@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rootline: Phase 5 design directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&family=Literata:opsz,wght@7..72,400;7..72,500&family=Schibsted+Grotesk:wght@400;500;600&display=swap">
+<style>
+/* Tokens: one set per direction and theme. Everything below uses only these. */
+[data-dir=a]{--ui:Overpass,system-ui,sans-serif;--doc:Overpass,system-ui,sans-serif;--num:"Overpass Mono",ui-monospace,monospace;--r:6px;--r2:10px;--head:800;
+  --bg:#eef1f5;--sheet:#fff;--ink:#131a24;--soft:#55606f;--line:#d3dae3;--l0:#1b4fd6;--l1:#c9245f;--l2:#0a7d5c;--add:#d9f0e6;--del:#fbe0e8;--on:#fff}
+[data-dir=a][data-theme=dark]{--bg:#161c25;--sheet:#1e2631;--ink:#e9eef5;--soft:#a1adbd;--line:#35404f;--l0:#7fa4ff;--l1:#ff85ad;--l2:#52cfa3;--add:#1d463b;--del:#54293a;--on:#131a24}
+[data-dir=b]{--ui:"Schibsted Grotesk",system-ui,sans-serif;--doc:Literata,Georgia,serif;--num:"Schibsted Grotesk",system-ui,sans-serif;--nv:normal;--r:3px;--r2:4px;--head:400;
+  --bg:#dfe5dd;--sheet:#f0f3ed;--ink:#1c2a23;--soft:#4f6157;--line:#c2ccc0;--l0:#1f7a48;--l1:#8a5a12;--l2:#3d6480;--add:#cfe8d2;--del:#ecd9c4;--on:#fff}
+[data-dir=b][data-theme=dark]{--bg:#17211c;--sheet:#1e2a24;--ink:#e3ebe2;--soft:#9fb0a4;--line:#34443b;--l0:#74d39a;--l1:#e0b060;--l2:#8fbbd9;--add:#244a34;--del:#4d3d27;--on:#17211c}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 var(--ui);transition:background .2s,color .2s}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--l0);outline-offset:3px}
+h1,h2,h3,p{margin:0}
+h2{font-size:1.6rem;line-height:1.2;font-weight:600;letter-spacing:-.01em}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+[data-dir=a] .only-b,[data-dir=b] .only-a{display:none!important}
+.muted{color:var(--soft)}
+
+.bar{position:sticky;top:0;z-index:9;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding-block:12px}
+.bar strong{margin-right:auto}
+.seg{display:flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.seg button{padding:7px 14px;min-height:38px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+
+.intro{padding-block:44px 28px;display:grid;gap:12px;max-width:1180px}
+.intro p{max-width:68ch;margin-top:12px}
+.intro h1{font-size:clamp(1.9rem,4vw,2.8rem);line-height:1.1;font-weight:600;letter-spacing:-.02em}
+section{margin-block:0 72px}
+section>.wrap>h2{margin-bottom:6px}
+section>.wrap>p{margin-bottom:20px;max-width:68ch;color:var(--soft)}
+
+/* editor */
+.app{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r2);overflow:hidden}
+.top{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--line);font-size:.9rem;flex-wrap:wrap}
+.top b{font-weight:600}
+.top .r{margin-left:auto;display:flex;gap:16px;align-items:center}
+kbd{font:inherit;font-size:.82rem;border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+.doc{font-family:var(--doc);font-size:1.2rem;line-height:1.75;white-space:pre-wrap;max-width:60ch;min-height:300px;overflow-wrap:break-word}
+.doc:empty::before{content:"An empty page. This is where it started.";color:var(--soft)}
+.a-doc{padding:44px 40px;margin:0 auto;height:430px;overflow-y:auto}
+.dock{border-top:1px solid var(--line);background:var(--bg);padding:14px 18px 10px}
+.where{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:baseline;font-size:.92rem;min-height:26px}
+.where .n{font-family:var(--num);font-variant-numeric:var(--nv,tabular-nums)}
+.scroll{overflow-x:auto}
+svg{display:block}
+.grab{cursor:grab;touch-action:pan-y}
+.grab:active{cursor:grabbing}
+.b-grid{display:grid;grid-template-columns:1fr 200px}
+.b-doc{height:484px;overflow-y:auto;padding:56px 40px 56px clamp(24px,8vw,110px)}
+.core{border-left:1px solid var(--line);padding:18px 18px 14px}
+.run{transition:color .35s}
+.run.hot{background:var(--add)}
+.b-foot{border-top:1px solid var(--line);padding:10px 18px}
+@media(max-width:760px){.b-grid{grid-template-columns:1fr 104px}.b-doc{padding:28px 18px}.core{padding:12px 8px}.a-doc{padding:26px 20px}}
+
+/* landing */
+.land{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r2);overflow:hidden}
+.nav{display:flex;gap:22px;padding:16px 28px;align-items:center;font-size:.95rem;flex-wrap:wrap}
+.nav b{margin-right:auto;font-weight:600;font-size:1.05rem}
+.cta{display:inline-block;background:var(--l0);color:var(--on);padding:11px 20px;border-radius:var(--r);font-weight:600}
+.hero-a{padding:52px 28px 0}
+.hero-a .h,.hero-b .h{font-weight:var(--head);font-size:clamp(2.2rem,6.4vw,5rem);line-height:1.04;letter-spacing:-.03em;min-height:2.1em;text-wrap:balance;max-width:13em}
+.hero-a .sub,.hero-b .sub{max-width:46ch;margin:18px 0 24px;font-size:1.1rem;color:var(--soft)}
+.hero-b{display:grid;grid-template-columns:1fr 150px;gap:24px;padding:64px 28px 56px clamp(28px,8vw,110px)}
+.hero-b .h{font-family:var(--doc);letter-spacing:-.02em;line-height:1.12}
+.rings{display:flex;flex-direction:column;height:360px}
+.rings button{border-bottom:2px solid var(--sheet);opacity:.35;transition:opacity .2s}
+.rings button[aria-pressed=true],.rings button:hover{opacity:1}
+@media(max-width:760px){.hero-b{grid-template-columns:1fr 60px;padding:32px 18px}}
+
+/* system */
+.sys{display:grid;grid-template-columns:1.1fr 1fr;gap:40px}
+.sw{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.sw div{font-size:.82rem;line-height:1.35}
+.sw i{display:block;height:52px;border-radius:var(--r);border:1px solid var(--line);margin-bottom:6px}
+.type p{border-bottom:1px solid var(--line);padding:10px 0;display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+.type span:last-child{font-size:.82rem;color:var(--soft);white-space:nowrap}
+dl{margin:18px 0 0;display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;font-size:.95rem}
+dt{font-weight:600}dd{margin:0;color:var(--soft)}
+@media(max-width:860px){.sys{grid-template-columns:1fr}}
+
+/* wireframes */
+.frames{display:grid;grid-template-columns:repeat(2,1fr);gap:32px 28px}
+@media(max-width:860px){.frames{grid-template-columns:1fr}}
+.frames h3{font-size:1.05rem;font-weight:600;margin-bottom:2px}
+.frames p.muted{font-size:.95rem;margin-bottom:10px}
+.f{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r2);padding:16px;height:310px;overflow:hidden;font-size:.9rem;line-height:1.5}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.two>div+div{border-left:1px solid var(--line);padding-left:16px}
+.f .t,.f.t{font-family:var(--doc);font-size:1rem;line-height:1.65}
+ins{background:var(--add);text-decoration:none}
+del{background:var(--del)}
+.f .row{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.f .row .n{margin-left:auto;font-variant-numeric:var(--nv,tabular-nums);color:var(--soft)}
+.q{border:1px solid var(--line);border-radius:var(--r);padding:7px 10px;display:flex;justify-content:space-between;margin-bottom:10px}
+.opt{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.opt span{border:1px solid var(--line);border-radius:var(--r);padding:5px 10px}
+.opt .on{background:var(--l0);color:var(--on);border-color:var(--l0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body data-dir="a" data-theme="light">
+
+<div class="bar"><div class="wrap">
+  <strong>Rootline, Phase 5</strong>
+  <div class="seg" role="group" aria-label="Direction"><button data-set="dir" data-v="a">A. Line map</button><button data-set="dir" data-v="b">B. Core sample</button></div>
+  <div class="seg" role="group" aria-label="Theme"><button data-set="theme" data-v="light">Light</button><button data-set="theme" data-v="dark">Dark</button></div>
+</div></div>
+
+<div class="wrap intro">
+  <div class="only-a">
+    <h1>A. Line map</h1>
+    <p>Your history is a transit map. Each branch is a coloured line, each version is a stop, and a merge is an interchange. The map stays docked under the page, and dragging along it is how you travel.</p>
+    <p class="muted">Mood: bright, precise, quick. References: Linear for density and keyboard speed, Raycast for the command palette, city transit maps for the tree.</p>
+  </div>
+  <div class="only-b">
+    <h1>B. Core sample</h1>
+    <p>Foresters read a tree's age from a thin core drilled out of its trunk. Here the core runs down the margin: each band is a version, and thicker bands hold more writing. New words start green and darken as they age, so the page itself shows its history.</p>
+    <p class="muted">Mood: quiet, literary, text first. References: iA Writer for restraint, Arc for calm surfaces, printed field guides for the margin.</p>
+  </div>
+</div>
+
+<section><div class="wrap">
+  <h2>The editor</h2>
+  <p class="only-a">Drag along the map, click a stop, or focus it and use the arrow keys.</p>
+  <p class="only-b">Drag down the core, click a band, or focus it and use the arrow keys. Point at any sentence to find the band it came from.</p>
+  <div class="app">
+    <div class="top"><b>Harbour, late</b><span class="muted">Saved on this device</span><span class="r"><span>Compare</span><span>Search time</span><kbd>Ctrl K</kbd></span></div>
+    <div class="only-a">
+      <div class="doc a-doc" id="docA"></div>
+      <div class="dock"><div class="where" id="whereA" aria-live="polite"></div><div class="scroll"><svg id="map" class="grab" width="1090" height="178" viewBox="0 0 1090 178" tabindex="0" role="slider" aria-label="Version"></svg></div></div>
+    </div>
+    <div class="only-b">
+      <div class="b-grid"><div class="doc b-doc" id="docB"></div><div class="core"><svg id="core" class="grab" width="100%" height="430" viewBox="0 0 160 430" preserveAspectRatio="none" tabindex="0" role="slider" aria-label="Version"></svg></div></div>
+      <div class="b-foot where" id="whereB" aria-live="polite"></div>
+    </div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Landing page, first screen</h2>
+  <p>The headline is the demo: choose an earlier draft and the headline goes back to it.</p>
+  <div class="land">
+    <div class="nav"><b>Rootline</b><span>How it works</span><span>Under the hood</span><span>Docs</span></div>
+    <div class="only-a hero-a">
+      <div class="h" data-h></div>
+      <p class="sub">Rootline is a text editor where you can revisit, branch and search every moment of your writing.</p>
+      <span class="cta">Start writing</span>
+      <svg id="heroMap" width="100%" viewBox="0 0 1130 210" style="margin-top:10px"></svg>
+    </div>
+    <div class="only-b hero-b">
+      <div><div class="h" data-h></div>
+      <p class="sub">Rootline is a text editor where you can revisit, branch and search every moment of your writing.</p>
+      <span class="cta">Start writing</span></div>
+      <div class="rings" id="rings" role="group" aria-label="Headline drafts"></div>
+    </div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Design system</h2>
+  <p>Both directions use the same token names, so light and dark come from one set of components.</p>
+  <div class="sys">
+    <div><div class="sw" id="sw"></div>
+      <dl>
+        <dt>Spacing</dt><dd>4, 8, 12, 16, 24, 40, 72 px</dd>
+        <dt>Corners</dt><dd class="only-a">6 px controls, 10 px panels</dd><dd class="only-b">3 px controls, 4 px panels</dd>
+        <dt>Depth</dt><dd>Hairline borders. One shadow, used only for things that float: palette, menus, hover previews</dd>
+        <dt>Motion</dt><dd>Scrubbing is never animated, so it follows your hand. Panels move in 160 ms, jumps in 240 ms. Reduced motion turns all of it off</dd>
+        <dt>Colour</dt><dd class="only-a">Colour is kept for branches. The main line's blue also marks the main action. Labels back them up, so colour is never the only cue</dd><dd class="only-b">Green means new: recent words, and the next action. Labels back it up, so colour is never the only cue</dd>
+      </dl></div>
+    <div class="type">
+      <p><span style="font:var(--head) 2.6rem/1.1 var(--doc);letter-spacing:-.02em">Every draft</span><span>Display, 40 to 80</span></p>
+      <p><span style="font:600 1.6rem/1.2 var(--ui)">Compare versions</span><span>Heading, 26</span></p>
+      <p><span style="font:400 1.2rem/1.6 var(--doc)">The tide came in slowly.</span><span>Writing, 19</span></p>
+      <p><span>Saved on this device</span><span>Interface, 15</span></p>
+      <p><span style="font-family:var(--num);font-variant-numeric:var(--nv,tabular-nums)">7,619 versions, 12.6 MB</span><span>Numbers, 15</span></p>
+            <dl><dt>Typefaces</dt><dd class="only-a">Overpass, drawn from American road signs, for everything. Overpass Mono for numbers</dd><dd class="only-b">Literata, made for long reading on screens, for writing and display. Schibsted Grotesk for the interface</dd></dl>
+    </div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Wireframes for the other screens</h2>
+  <p>Structure is the same in both directions. Only the styling changes.</p>
+  <div class="frames">
+    <div><h3>Compare</h3><p class="muted">Side by side or inline, between any two versions.</p>
+      <div class="f two t"><div><span class="muted">Version 6, Mara laughs</span><br><br>The tide came in <del>slowly.</del> We watched it from the harbour wall, the two of us, with our shoes off.</div><div><span class="muted">Version 8, Main</span><br><br>The tide came in <ins>without a sound.</ins> We watched it from the harbour wall, the two of us, with our shoes off.</div></div></div>
+    <div><h3>Merge</h3><p class="muted">One conflict at a time, with the result always visible.</p>
+      <div class="f"><div class="two t" style="min-height:150px"><div><span class="muted">Main</span><br>The boats turned on their ropes.</div><div><span class="muted">Mara laughs</span><br>Then Mara laughed, and the whole evening came loose.</div></div><div class="opt"><span>Keep Main</span><span>Keep Mara laughs</span><span class="on">Keep both</span><span>Write my own</span></div><div class="row" style="margin-top:20px">Conflict 1 of 1<span class="n">Finish merge</span></div></div></div>
+    <div><h3>Search time</h3><p class="muted">When did these words appear, and when did they go?</p>
+      <div class="f"><div class="q"><span>slowly</span><kbd>Esc</kbd></div><div class="row">Appeared in version 1<span class="n">09:02, Main</span></div><div class="row">Disappeared in version 7<span class="n">09:31, Main</span></div><div class="row">Still there in version 12<span class="n">09:58, Shorter ending</span></div><p class="muted" style="margin-top:14px">Matching versions light up on the history while you search.</p></div></div>
+    <div><h3>Under the hood</h3><p class="muted">The real tree: filled nodes are new, outlined ones are shared.</p>
+      <div class="f"><svg id="hood" width="100%" height="205" viewBox="0 0 480 205"></svg><div class="row">Benchmark: 7,619 versions of a 1 MB document<span class="n">12.6 MB stored</span></div></div></div>
+  </div>
+</div></section>
+
+<script>
+const $ = (id) => document.getElementById(id)
+const body = document.body
+
+// ---- sample document: each run is [text, version that wrote it] ----
+const A = ['The tide came in slowly.', 1], W = [' We watched it from the harbour wall, the two of us, with our shoes off.', 2]
+const N = ['\n\nNobody spoke for a long time.', 3], B = [' The boats turned on their ropes.', 4]
+const M = [' Then Mara laughed, and the whole evening came loose.', 5]
+const Q = ['\n\n“You always do that,” she said. “You wait for it to be over before you look.”', 6]
+const A2 = [['The tide came in ', 1], ['without a sound.', 7]]
+const L = [' Somewhere behind us a radio was playing.', 8]
+const V = [
+  { p: [], l: 0, t: '09:00', s: 'Started', r: [] },
+  { p: [0], l: 0, t: '09:02', s: 'Wrote the first line', r: [A] },
+  { p: [1], l: 0, t: '09:06', s: 'Added the harbour wall', r: [A, W] },
+  { p: [2], l: 0, t: '09:11', s: 'Added the silence', r: [A, W, N] },
+  { p: [3], l: 0, t: '09:15', s: 'Added the boats', r: [A, W, N, B] },
+  { p: [3], l: 1, t: '09:20', s: 'Mara laughs instead', r: [A, W, N, M] },
+  { p: [5], l: 1, t: '09:26', s: 'Gave Mara a line', r: [A, W, N, M, Q] },
+  { p: [4], l: 0, t: '09:31', s: 'Rewrote the first line', r: [...A2, W, N, B] },
+  { p: [7], l: 0, t: '09:37', s: 'Added the radio', r: [...A2, W, N, B, L] },
+  { p: [5], l: 2, t: '09:44', s: 'Tried a shorter ending', r: [A, W, N, M, ['\n\nWe went home.', 9]] },
+  { p: [8, 6], l: 0, t: '09:49', s: 'Merged Mara laughs into Main', r: [...A2, W, N, B, L, M, Q] },
+  { p: [10], l: 0, t: '09:53', s: 'Wrote the last line', r: [...A2, W, N, B, L, M, Q, ['\n\nSo I looked.', 11]] },
+  { p: [9], l: 2, t: '09:58', s: 'Cut it further', r: [A, W, N, M, ['\n\nWe went home', 9], [' barefoot.', 12]] },
+]
+const LINES = ['Main', 'Mara laughs', 'Shorter ending']
+let cur = 11
+
+const x = (i) => 46 + i * 79, y = (l) => [58, 108, 148][l]
+const pt = (i) => [x(i), y(V[i].l)]
+function edge(p, c) {
+  const [x1, y1] = pt(p), [x2, y2] = pt(c), d = Math.abs(y2 - y1), dir = Math.sign(y2 - y1)
+  if (!d) return `M${x1} ${y1}H${x2}`
+  // 45-degree bends, as on a transit map: leave at once when branching, arrive late when merging
+  return V[c].l > V[p].l ? `M${x1} ${y1}h12l${d} ${dir * d}H${x2}` : `M${x1} ${y1}H${x2 - d - 12}l${d} ${dir * d}h12`
+}
+function drawMap() {
+  let s = ''
+  V.forEach((v, i) => v.p.forEach((p) => {
+    const l = Math.max(v.l, V[p].l)
+    s += `<path d="${edge(p, i)}" fill="none" stroke="var(--l${l})" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>`
+  }))
+  V.forEach((v, i) => {
+    const [a, b] = pt(i), on = i === cur, inter = v.p.length > 1
+    s += `<circle cx="${a}" cy="${b}" r="${on ? 13 : inter ? 9 : 5.5}" fill="${on ? 'var(--ink)' : 'var(--sheet)'}" stroke="${on ? 'var(--sheet)' : 'var(--ink)'}" stroke-width="${on ? 3 : 2.5}"/>`
+    if (on) s += `<text x="${a}" y="${b + 4}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--bg)" font-family="var(--num)">${i}</text>`
+  })
+  s += `<text x="46" y="30" font-size="14" font-weight="600" fill="var(--l0)">${LINES[0]}</text>`
+  s += `<text x="${x(6) - 22}" y="132" font-size="14" font-weight="600" fill="var(--l1)">${LINES[1]}</text>`
+  s += `<text x="${x(10)}" y="172" font-size="14" font-weight="600" fill="var(--l2)">${LINES[2]}</text>`
+  $('map').innerHTML = s
+}
+
+// ---- core sample: band height follows how much was written ----
+const bands = (() => {
+  const size = V.map((v, i) => 13 + Math.sqrt(v.r.filter((r) => r[1] === i).reduce((n, r) => n + r[0].length, 0)) * 3)
+  const k = 426 / size.reduce((a, b) => a + b)
+  let at = 0
+  return size.map((h) => { const b = { y: at, h: h * k }; at += h * k; return b })
+})()
+const ageTone = (i) => `color-mix(in oklab, var(--l0) ${Math.round(Math.max(0, 100 - (cur - i) * 24))}%, var(--ink))`
+function drawCore() {
+  const path = new Set(); (function up(i) { path.add(i); V[i].p.forEach(up) })(cur)
+  let s = ''
+  V.forEach((v, i) => {
+    const b = bands[i], col = v.l * 30
+    s += `<g data-i="${i}"><rect x="${col}" y="${b.y}" width="80" height="${b.h - 2}" fill="${path.has(i) ? ageTone(i) : 'var(--line)'}"/>`
+    if (i === cur) s += `<path d="M${col + 84} ${b.y + b.h / 2 - 1}l12 -8v16z" fill="var(--ink)"/>`
+    s += '</g>'
+  })
+  $('core').innerHTML = s
+}
+
+function show() {
+  const v = V[cur]
+  $('docA').innerHTML = v.r.map(([t]) => t).join('')
+  $('docB').innerHTML = v.r.map(([t, o]) => `<span class="run" data-o="${o}" style="color:${ageTone(o)}">${t}</span>`).join('')
+  const w = `<span class="n">Version ${cur}</span><b>${v.s}</b><span class="muted">${v.t}, ${LINES[v.l]}</span>`
+  $('whereA').innerHTML = w; $('whereB').innerHTML = w
+  drawMap(); drawCore()
+  for (const id of ['map', 'core']) {
+    const e = $(id); e.setAttribute('aria-valuemin', 0); e.setAttribute('aria-valuemax', V.length - 1); e.setAttribute('aria-valuenow', cur)
+    e.setAttribute('aria-valuetext', `Version ${cur}, ${v.s}, ${LINES[v.l]}`)
+  }
+}
+const go = (i) => { i = Math.max(0, Math.min(V.length - 1, i)); if (i !== cur) { cur = i; show() } }
+
+function scrub(el, pick) {
+  let down = false
+  el.addEventListener('pointerdown', (e) => { down = true; el.setPointerCapture(e.pointerId); pick(e) })
+  el.addEventListener('pointermove', (e) => { if (down) pick(e) })
+  for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { down = false })
+  el.addEventListener('keydown', (e) => {
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
+    if (d) { e.preventDefault(); go(cur + d) }
+  })
+}
+scrub($('map'), (e) => {
+  const r = $('map').getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top
+  let best = 0, bd = Infinity
+  V.forEach((_, i) => { const [a, b] = pt(i), d = (a - px) ** 2 + (4 * (b - py)) ** 2; if (d < bd) { bd = d; best = i } })
+  go(best)
+})
+scrub($('core'), (e) => {
+  const r = $('core').getBoundingClientRect(), py = (e.clientY - r.top) / r.height * 430
+  const i = bands.findIndex((b) => py < b.y + b.h)
+  go(i === -1 ? V.length - 1 : i)
+})
+$('docB').addEventListener('pointerover', (e) => {
+  const o = e.target.dataset?.o
+  document.querySelectorAll('.run').forEach((n) => n.classList.toggle('hot', o !== undefined && n.dataset.o === o))
+  if (o !== undefined) $('whereB').innerHTML = `<b>Written in version ${o}</b><span class="muted">${V[o].t}, ${LINES[V[o].l]}. ${V[o].s}</span>`
+})
+$('docB').addEventListener('pointerleave', show)
+
+// ---- landing headline drafts ----
+const H = ['A text editor with history.', 'A text editor that remembers.', 'Nothing you write is lost.', 'Every draft is still here.']
+let hc = 3
+function hero() {
+  document.querySelectorAll('[data-h]').forEach((e) => { e.textContent = H[hc] })
+  const X = [60, 330, 620, 900]
+  $('heroMap').innerHTML = `<path d="M0 70H1130" stroke="var(--l0)" stroke-width="12"/><path d="M330 70h30l70 70H1130" fill="none" stroke="var(--l1)" stroke-width="12" stroke-linejoin="round"/><path d="M620 140h20l50 50H1130" fill="none" stroke="var(--l2)" stroke-width="12" stroke-linejoin="round"/>` +
+    H.map((h, i) => `<g data-h-i="${i}" style="cursor:pointer" tabindex="0" role="button" aria-label="${h}"><rect x="${X[i] - 40}" y="0" width="220" height="100" fill="transparent"/><circle cx="${X[i]}" cy="70" r="${i === hc ? 19 : 11}" fill="${i === hc ? 'var(--ink)' : 'var(--sheet)'}" stroke="${i === hc ? 'var(--sheet)' : 'var(--ink)'}" stroke-width="4"/><text x="${X[i] - 18}" y="34" font-size="17" font-weight="${i === hc ? 800 : 400}" fill="var(--ink)">${['First draft', 'Second draft', 'Third draft', 'Now'][i]}</text></g>`).join('')
+  $('rings').innerHTML = H.map((h, i) => `<button data-h-i="${i}" aria-pressed="${i === hc}" aria-label="${h}" style="flex:${[2, 3, 1.4, 3.4][i]};background:color-mix(in oklab,var(--l0) ${[0, 25, 60, 100][i]}%,var(--ink))"></button>`).join('')
+}
+const pickH = (e) => { const n = e.target.closest('[data-h-i]'); if (n && +n.dataset.hI !== hc) { hc = +n.dataset.hI; hero() } }
+for (const id of ['heroMap', 'rings']) for (const t of ['click', 'pointerover', 'focusin']) $(id).addEventListener(t, pickH)
+
+// ---- sharing diagram ----
+{
+  const n = (a, b, t, f) => `<g><rect x="${a - 30}" y="${b - 14}" width="60" height="28" rx="4" fill="${f ? 'var(--l0)' : 'var(--sheet)'}" stroke="${f ? 'var(--l0)' : 'var(--soft)'}" stroke-width="1.5"/><text x="${a}" y="${b + 5}" text-anchor="middle" font-size="13" fill="${f ? 'var(--on)' : 'var(--ink)'}">${t}</text></g>`
+  const e = (a, b, c, d, f) => `<path d="M${a} ${b}L${c} ${d}" stroke="${f ? 'var(--l0)' : 'var(--soft)'}" stroke-width="${f ? 2.5 : 1.5}"/>`
+  $('hood').innerHTML = e(130, 24, 70, 95) + e(130, 24, 200, 95) + e(70, 95, 40, 170) + e(70, 95, 115, 170) + e(200, 95, 190, 170) + e(200, 95, 265, 170) +
+    e(350, 24, 70, 95, 1) + e(350, 24, 380, 95, 1) + e(380, 95, 190, 170, 1) + e(380, 95, 410, 170, 1) +
+    n(130, 24, 'v7') + n(70, 95, '') + n(200, 95, '') + n(40, 170, 'The') + n(115, 170, 'tide') + n(190, 170, 'came') + n(265, 170, 'in') +
+    n(350, 24, 'v8', 1) + n(380, 95, '', 1) + n(410, 170, 'back', 1)
+}
+$('sw').innerHTML = [['bg', 'Background'], ['sheet', 'Page'], ['ink', 'Ink'], ['soft', 'Quiet ink'], ['l0', 'Main, actions'], ['l1', 'Branch 2'], ['l2', 'Branch 3'], ['add', 'Added text']]
+  .map(([v, n]) => `<div><i style="background:var(--${v})"></i>${n}<br><span class="muted" data-hex="${v}"></span></div>`).join('')
+
+function sync() {
+  document.querySelectorAll('[data-set]').forEach((b) => b.setAttribute('aria-pressed', body.dataset[b.dataset.set] === b.dataset.v))
+  const cs = getComputedStyle(body)
+  document.querySelectorAll('[data-hex]').forEach((e) => { e.textContent = cs.getPropertyValue('--' + e.dataset.hex).trim() })
+}
+document.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => { body.dataset[b.dataset.set] = b.dataset.v; sync() }))
+const hash = location.hash.slice(1).split('-')
+if ('ab'.includes(hash[0]) && hash[0]) body.dataset.dir = hash[0]
+if (hash[1]) body.dataset.theme = hash[1]
+show(); hero(); sync()
+</script>
+</body>
+</html>
