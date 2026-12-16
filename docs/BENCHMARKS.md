@@ -204,6 +204,8 @@ The benchmark checks that both methods give identical counts for every version.
 
 Again in these runs, with the new features off: typing 11.3–17.6 ms (one step in 4 runs over 16 ms), dragging 4.7–9.3 ms, opening 23.7–31.0 ms, distant jumps 59.4–72.8 ms, text readable after 3.1–4.2 s.
 
+Two more runs after the review's fixes stayed under 16 ms with every time feature on (at most 15.6 ms). With them off, one of the two had two dragging steps of 21.3 and 22.3 ms. `main` also went over on the same evening, with typing steps up to 24.3 ms, so an occasional dropped frame is possible on this machine.
+
 **In Node,** 1 MB and 7,601 versions with edits scattered over the whole text, 2 runs, other programs open:
 
 | | Median | Worst |
@@ -214,4 +216,4 @@ Again in these runs, with the new features off: typing 11.3–17.6 ms (one step 
 
 **Placing equal insertions alike** did not change these times beyond noise; the earlier code was measured in turn. Of 2,692 random pairs of versions, 404 comparisons were longer than needed before and 52 after. All rebuild the right text.
 
-**Takeaway:** every time feature keeps typing and dragging inside one frame. Comparing two distant versions whose edits are spread over a long text can miss two or three frames.
+**Takeaway:** every time feature kept typing and dragging inside one frame in all 6 runs. Comparing two distant versions whose edits are spread over a long text can miss two or three frames.
