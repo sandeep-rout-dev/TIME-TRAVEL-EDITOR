@@ -86,6 +86,11 @@ describe('where an insertion goes when several places fit', () => {
     expect(diff(h, 0, 1)).toEqual([{ aFrom: 12, aTo: 12, bFrom: 12, bTo: 16 }])
     expect(diff(h, 1, 0)).toEqual([{ aFrom: 12, aTo: 16, bFrom: 12, bTo: 12 }])
   })
+  test('a removal moves the same way', () => {
+    const h = new History('one two two three', opts)
+    h.delete(4, 8); h.seal()
+    expect(diff(h, 0, 1)).toEqual([{ aFrom: 8, aTo: 12, bFrom: 8, bTo: 8 }])
+  })
   test('a change it reaches becomes part of it', () => {
     const h = new History('ab', { now: () => 0 })
     h.apply([{ from: 0, to: 0, text: 'a' }, { from: 1, to: 2, text: 'X' }])

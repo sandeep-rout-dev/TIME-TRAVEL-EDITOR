@@ -77,4 +77,11 @@ test('by keyboard alone, and down to the phrase in a long text', async ({ page }
   await expect(body(page).locator('.find')).toBeInViewport()
   await page.keyboard.press('ArrowUp')
   await expect(box(page)).toBeFocused()
+  // Matches are drawn for what is on screen, so scrolling has to draw more.
+  await page.keyboard.press('Control+a')
+  await page.keyboard.type('line of')
+  await expect(body(page).locator('.find').first()).toBeVisible()
+  await body(page).evaluate((el) => { el.closest('.cm-scroller')!.scrollTop = 0 })
+  await expect(body(page).locator('.cm-line').first()).toBeInViewport()
+  await expect(body(page).locator('.cm-line').first().locator('.find')).toHaveText('line of')
 })

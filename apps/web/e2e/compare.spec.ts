@@ -36,9 +36,11 @@ test('compares across branches, with both ends picked on the map', async ({ page
   await page.getByRole('button', { name: 'Swap A and B' }).click()
   expect((await marked(page)).ins).toContain('slowly')
 
+  await page.keyboard.press('Control+z') // writing keys do nothing here
   await page.keyboard.press('Escape')
   await expect(view(page)).toHaveCount(0)
   await expect(body(page)).toBeFocused()
+  await expect(map(page)).toHaveAttribute('aria-valuenow', '12')
   expect(await stored(page)).toEqual(before)
   expect(await text(page)).toContain('So I looked.')
 })
@@ -69,6 +71,8 @@ test('moves between changes, by words or letters, side by side or inline, all by
   await expect(end(page, 'A')).toContainText('Version 4')
   const count = page.getByTestId('changes')
   await expect(count).toHaveText('2 changes')
+  await page.keyboard.press('Alt+ArrowUp') // backwards from the start: the last one
+  await expect(count).toHaveText('2 of 2')
   await page.keyboard.press('Alt+ArrowDown')
   await expect(count).toHaveText('1 of 2')
   await page.keyboard.press('Alt+ArrowDown')
