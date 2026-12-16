@@ -52,6 +52,21 @@ describe('coalescing keystrokes into versions', () => {
     typeText(h, 'cd')
     expect(h.size).toBe(2)
   })
+  test('grouping can be changed on an open history', () => {
+    let t = 0
+    const h = new History('', { now: () => t })
+    h.insert(0, 'a')
+    h.configure({ pauseMs: 5000 })
+    t = 4000
+    h.insert(1, 'b')
+    expect(h.size).toBe(2)
+    h.configure({ breakOnWord: false })
+    t = 8000
+    h.insert(2, ' ')
+    h.insert(3, 'c')
+    expect(h.size).toBe(2)
+  })
+
   test('moving the caret starts a new version', () => {
     const h = new History('xxxx', clock)
     h.insert(4, 'a')

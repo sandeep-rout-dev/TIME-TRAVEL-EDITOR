@@ -1,0 +1,297 @@
+import { ArrowLeft, Bookmark, Command as CommandIcon, Download, PanelBottom, Pencil, Settings as Gear } from 'lucide-react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Link, useLocation } from 'wouter'
+import { Editor } from '../editor/Editor.tsx'
+import type { EditorLink } from '../editor/link.ts'
+import { download, plural, storage } from '../engine/app.ts'
+import { DocSession, type SessionView } from '../engine/session.ts'
+import { type Command, KEYS, keysFor, matches } from '../features/commands.ts'
+import { Palette } from '../features/Palette.tsx'
+import { SettingsDialog } from '../features/Settings.tsx'
+import { changeSettings, getSettings, LIMITS, useSettings } from '../features/settings.ts'
+import { LineMap } from '../map/LineMap.tsx'
+import { Button, Dialog, Input, Menu, MenuItem, Notice, Tip } from '../ui/index.tsx'
+
+const NARROW = 768
+
+export function EditorPage({ id }: { id: string }) {
+  const [session, setSession] = useState<DocSession | null>(null)
+  useEffect(() => {
+    const s = DocSession.open(storage(), id, { coalesce: { pauseMs: getSettings().pause * 1000 } })
+    setSession(s)
+    return () => { void s.close() }
+  }, [id])
+  return session && session.id === id ? <Open key={id} session={session} /> : null
+}
+
+type Asking = { what: 'line'; line: number } | { what: 'bookmark'; version: number } | { what: 'leave' } | null
+
+function Open({ session }: { session: DocSession }) {
+  const view = useSyncExternalStore(session.subscribe, session.getView)
+  const settings = useSettings()
+  const [, go] = useLocation()
+  const [link, setLink] = useState<EditorLink | null>(null)
+  const [shown, setShown] = useState(0)
+  const [asking, ask] = useState<Asking>(null)
+  const [palette, setPalette] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [damageSeen, setDamageSeen] = useState(false)
+  const { phase, save } = view
+  const open = phase === 'ready' || phase === 'locked'
+  const writable = phase === 'ready'
+  const h = session.history
+  const title = view.meta?.title ?? ''
+  const mapOpen = settings.mapOpen ?? innerWidth >= NARROW
+
+  useEffect(() => { document.title = title ? `${title} · Rootline` : 'Rootline' }, [title])
+
+  const target = useMemo(() => ({
+    preview: (v: number) => link?.preview(v),
+    land: (v: number) => link?.land(v),
+    cancelPreview: () => link?.cancelPreview(),
+  }), [link])
+
+  const leave = () => {
+    if (save === 'failed' || save === 'deleted') ask({ what: 'leave' })
+    else go('/app')
+  }
+  const saveText = () => download(`${title}.txt`, h.text(shown), 'text/plain;charset=utf-8')
+  const saveFile = async () => {
+    await session.flush()
+    download(`${title}.rootline`, await storage().exportFile(session.id))
+  }
+  /** Leaves out storage, for when storage is the problem. */
+  const saveCopy = () => download(`${title}.txt`, h.text(), 'text/plain;charset=utf-8')
+  const keepCopy = async () => {
+    const copy = await session.saveAsCopy(`${title} (copy)`)
+    go(`/app/${copy}`)
+  }
+
+  const commands: Command[] = [
+    { id: 'undo', title: 'Undo through history', keys: KEYS.undo, enabled: () => writable && h.head.id !== 0, run: () => link?.undo() },
+    { id: 'redo', title: 'Redo through history', keys: KEYS.redo, enabled: () => writable && h.children(h.head.id).length > 0, run: () => link?.redo() },
+    { id: 'back', title: 'Back one version', keys: KEYS.back, enabled: () => open && h.parent(h.head.id) !== null, run: () => link?.land(h.parent(h.head.id)!) },
+    { id: 'forward', title: 'Forward one version', keys: KEYS.forward, enabled: () => open && next() !== null, run: () => link?.land(next()!) },
+    { id: 'latest', title: 'Go to the latest version', enabled: () => open && h.head.id !== h.size - 1, run: () => link?.land(h.size - 1) },
+    { id: 'bookmark', title: 'Bookmark this version', keys: KEYS.bookmark, enabled: () => writable, run: () => ask({ what: 'bookmark', version: h.head.id }) },
+    { id: 'line', title: 'Rename this branch', enabled: () => writable, run: () => ask({ what: 'line', line: h.lineOf(h.head.id) }) },
+    { id: 'map', title: mapOpen ? 'Hide the map' : 'Show the map', keys: KEYS.map, enabled: () => true, run: () => changeSettings({ mapOpen: !mapOpen }) },
+    { id: 'text', title: 'Download this version as text', enabled: () => open, run: saveText },
+    { id: 'file', title: 'Download the whole history', enabled: () => open, run: () => void saveFile() },
+    { id: 'settings', title: 'Settings', enabled: () => true, run: () => setSettingsOpen(true) },
+    { id: 'documents', title: 'All documents', enabled: () => true, run: leave },
+  ]
+  function next(): number | null {
+    return h.children(h.head.id).find((c) => h.parent(c) === h.head.id) ?? null
+  }
+
+  const latest = useRef(commands)
+  latest.current = commands
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (matches(e, KEYS.palette)) {
+        e.preventDefault()
+        return setPalette((p) => !p)
+      }
+      const field = e.target instanceof HTMLInputElement
+      if (document.querySelector('[role=dialog]')) return
+      const c = latest.current.find((x) => x.keys && matches(e, x.keys))
+      if (!c || (field && (c.id === 'undo' || c.id === 'redo'))) return
+      e.preventDefault()
+      if (c.enabled()) c.run()
+    }
+    addEventListener('keydown', onKey, true)
+    return () => removeEventListener('keydown', onKey, true)
+  }, [])
+
+  const toText = useCallback((e: Event) => {
+    e.preventDefault()
+    link?.focus()
+  }, [link])
+
+  if (phase === 'missing') {
+    return <Stuck title="This document isn’t on this device">It may have been deleted, or written in another browser. Rootline keeps documents only where they were written.</Stuck>
+  }
+  if (phase === 'unreadable') {
+    return (
+      <Stuck title="This document can’t be opened" actions={<Button onClick={async () => download('document-data.json', await storage().rescued(session.id), 'application/json')}><Download size={16} />Download its raw data</Button>}>
+        Its stored data is damaged ({view.problem}). Nothing has been deleted.
+      </Stuck>
+    )
+  }
+  if (phase === 'blocked') {
+    return <Stuck title="Rootline can’t reach its storage" actions={<Button onClick={() => location.reload()}>Try again</Button>}>Your browser may be blocking storage for this site, or the disk may be full. ({view.problem})</Stuck>
+  }
+
+  const old = writable && shown === h.head.id && h.children(shown).some((c) => h.parent(c) === shown)
+  return (
+    <div className="flex h-full flex-col" style={{ '--text-size': `${settings.textSize}px` } as React.CSSProperties}>
+      <header className="flex items-center gap-1 border-b border-line bg-sheet px-2 py-1.5 sm:gap-2 sm:px-3">
+        <Tip text="All documents"><Button kind="quiet" icon aria-label="All documents" onClick={leave}><ArrowLeft size={18} /></Button></Tip>
+        <Title key={title} title={title} disabled={!writable} onRename={(t) => session.rename(t)} />
+        <span role="status" className="shrink-0 text-sm text-soft" data-testid="save">{open ? STATUS[save] : 'Opening'}</span>
+        <div className="ml-auto flex">
+          <Menu trigger={<Button kind="quiet" icon aria-label="Download" title="Download" disabled={!open}><Download size={17} /></Button>}>
+            <MenuItem onSelect={saveText}>This version as text</MenuItem>
+            <MenuItem onSelect={() => void saveFile()}>The whole history</MenuItem>
+          </Menu>
+          <Tip text={mapOpen ? 'Hide the map' : 'Show the map'}><Button kind="quiet" icon aria-label="Map" aria-pressed={mapOpen} onClick={() => changeSettings({ mapOpen: !mapOpen })}><PanelBottom size={17} /></Button></Tip>
+          <Tip text="Settings"><Button kind="quiet" icon aria-label="Settings" onClick={() => setSettingsOpen(true)}><Gear size={17} /></Button></Tip>
+          <Button kind="quiet" aria-label="Commands" onClick={() => setPalette(true)} className="px-2"><CommandIcon size={16} /><kbd className="hidden font-sans text-sm text-soft sm:inline">{keysFor(KEYS.palette)}</kbd></Button>
+        </div>
+      </header>
+
+      {phase === 'locked' && (
+        <Notice actions={view.available && <Button onClick={() => session.takeOver()}>Edit here</Button>}>
+          {view.available ? 'The other tab has closed this document. You can edit it here now.' : 'This document is open in another tab, so it’s read-only here. Close it there to edit here.'}
+        </Notice>
+      )}
+      {open && !damageSeen && (view.report?.dropped ?? 0) > 0 && (
+        <Notice
+          tone="problem"
+          actions={<>
+            <Button onClick={async () => download(`${title} set aside.json`, await storage().rescued(session.id), 'application/json')}>Download them</Button>
+            <Button onClick={() => setDamageSeen(true)}>Dismiss</Button>
+          </>}
+        >
+          {plural(view.report!.dropped, 'damaged version')} could not be read and {view.report!.dropped === 1 ? 'was' : 'were'} set aside. Everything up to version {view.report!.kept - 1} is here.
+        </Notice>
+      )}
+      {save === 'failed' && (
+        <Notice tone="problem" actions={<><Button onClick={() => void session.retry()}>Retry</Button><Button onClick={saveCopy}>Download a copy</Button></>}>
+          Could not save ({view.problem}). You can keep writing; Rootline will keep trying.
+        </Notice>
+      )}
+      {save === 'deleted' && (
+        <Notice tone="problem" actions={<Button onClick={() => void keepCopy()}>Keep it as a new document</Button>}>
+          This document was deleted in another tab. What you see here is no longer saved.
+        </Notice>
+      )}
+
+      <main className="relative min-h-0 flex-1 bg-sheet">
+        <Editor session={session} phase={phase} onLink={setLink} onShown={setShown} />
+        {old && (
+          <div role="status" className="absolute inset-x-0 bottom-3 mx-auto flex w-fit max-w-[94%] items-center gap-3 rounded-panel border border-line bg-sheet py-1.5 pr-1.5 pl-4 shadow-float">
+            <span>You’re at version {shown}. Typing here starts a new branch.</span>
+            <Button onClick={() => { link?.land(h.size - 1); link?.focus() }}>Back to latest</Button>
+          </div>
+        )}
+      </main>
+
+      {mapOpen && (
+        <Dock height={settings.mapHeight}>
+          {open && link && (
+            <LineMap
+              history={h} revision={view.revision} shown={shown} target={target}
+              actions={writable && <>
+                <Tip text="Rename this branch"><Button kind="quiet" icon aria-label="Rename this branch" onClick={() => ask({ what: 'line', line: h.lineOf(shown) })}><Pencil size={15} /></Button></Tip>
+                <Tip text={`Bookmark this version (${keysFor(KEYS.bookmark)})`}><Button kind="quiet" icon aria-label="Bookmark this version" onClick={() => ask({ what: 'bookmark', version: shown })}><Bookmark size={16} /></Button></Tip>
+              </>}
+            />
+          )}
+        </Dock>
+      )}
+
+      <Palette open={palette} commands={commands} onClose={() => setPalette(false)} onCloseAutoFocus={toText} />
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      {asking?.what === 'line' && (
+        <NameDialog
+          title="Rename this branch" label="Branch name" value={h.lineName(asking.line)} note="Leave it empty to go back to the standard name." onClose={() => ask(null)} onCloseAutoFocus={toText}
+          onSave={(name) => { h.nameLine(asking.line, name); session.changed() }}
+        />
+      )}
+      {asking?.what === 'bookmark' && (
+        <NameDialog
+          title={`Bookmark version ${asking.version}`} label="Bookmark name" value={h.version(asking.version).label ?? ''} note={h.version(asking.version).label ? 'Leave it empty to remove the bookmark.' : undefined}
+          onClose={() => ask(null)} onCloseAutoFocus={toText}
+          onSave={(name) => {
+            if (name.trim()) h.bookmark(asking.version, name)
+            else h.unbookmark(asking.version)
+            session.changed()
+          }}
+        />
+      )}
+      <Dialog open={asking?.what === 'leave'} onClose={() => ask(null)} title="Leave without saving?" description="Your latest writing is not saved. If you leave now, it will be lost.">
+        <div className="mt-5 flex justify-end gap-2">
+          <Button onClick={saveCopy}>Download a copy</Button>
+          <Button onClick={() => ask(null)}>Stay</Button>
+          <Button kind="danger" onClick={() => go('/app')}>Leave</Button>
+        </div>
+      </Dialog>
+    </div>
+  )
+}
+
+const STATUS: Record<SessionView['save'], string> = { saving: 'Saving', saved: 'Saved on this device', failed: 'Could not save', deleted: 'Deleted in another tab' }
+
+function Title({ title, disabled, onRename }: { title: string; disabled: boolean; onRename(t: string): Promise<void> }) {
+  const [text, setText] = useState(title)
+  const done = () => {
+    const t = text.trim()
+    if (!t || t === title) return setText(title)
+    onRename(t).catch(() => setText(title))
+  }
+  return (
+    <input
+      aria-label="Document title" value={text} disabled={disabled} onChange={(e) => setText(e.target.value)} onBlur={done}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+        if (e.key === 'Escape') setText(title)
+      }}
+      className="h-9 min-w-16 max-w-[40vw] truncate rounded-control px-2 font-semibold field-sizing-content hover:bg-bg focus:bg-bg"
+    />
+  )
+}
+
+function NameDialog({ title, label, value, note, onSave, onClose, onCloseAutoFocus }: {
+  title: string; label: string; value: string; note?: string | undefined; onSave(v: string): void; onClose(): void; onCloseAutoFocus(e: Event): void
+}) {
+  const [text, setText] = useState(value)
+  return (
+    <Dialog open onClose={onClose} title={title} onCloseAutoFocus={onCloseAutoFocus}>
+      <form className="mt-4" onSubmit={(e) => { e.preventDefault(); onSave(text); onClose() }}>
+        <Input aria-label={label} value={text} maxLength={60} autoFocus onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} />
+        {note && <p className="mt-2 text-sm text-soft">{note}</p>}
+        <div className="mt-4 flex justify-end gap-2"><Button onClick={onClose}>Cancel</Button><Button type="submit" kind="primary">Save</Button></div>
+      </form>
+    </Dialog>
+  )
+}
+
+/** The map's panel. Its top edge can be dragged, or moved with the arrow keys. */
+function Dock({ height, children }: { height: number; children: ReactNode }) {
+  const [least, most] = LIMITS.mapHeight
+  const start = useRef<{ y: number; height: number } | null>(null)
+  const set = (v: number) => changeSettings({ mapHeight: Math.round(Math.min(most, Math.max(least, v))) })
+  return (
+    <section aria-label="History map" className="relative shrink-0 border-t border-line bg-bg" style={{ height }}>
+      <div
+        role="separator" aria-label="Map height" aria-orientation="horizontal" aria-valuenow={height} aria-valuemin={least} aria-valuemax={most} tabIndex={0}
+        className="absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize touch-none hover:bg-action/40 focus-visible:bg-action/40"
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); start.current = { y: e.clientY, height } }}
+        onPointerMove={(e) => { if (start.current) set(start.current.height + start.current.y - e.clientY) }}
+        onPointerUp={() => { start.current = null }}
+        onPointerCancel={() => { start.current = null }}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+          e.preventDefault()
+          set(height + (e.key === 'ArrowUp' ? 20 : -20))
+        }}
+      />
+      {children}
+    </section>
+  )
+}
+
+function Stuck({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
+  return (
+    <main className="mx-auto flex h-full max-w-lg flex-col justify-center gap-3 p-6">
+      <h1 className="text-2xl font-semibold">{title}</h1>
+      <p className="text-soft">{children}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Link href="/app" className="inline-flex h-9 items-center rounded-control bg-action px-3 font-semibold text-on">See your documents</Link>
+        {actions}
+      </div>
+    </main>
+  )
+}

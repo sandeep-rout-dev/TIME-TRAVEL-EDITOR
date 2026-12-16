@@ -2,7 +2,8 @@
  * One open document: loads it in pieces, keeps its History live on the page, saves changes,
  * and makes sure only one window writes to it.
  */
-import { type DocMeta, History, HistoryAssembler, HistoryWriter, type LoadReport } from '@rootline/core'
+import { type CoalesceOptions, type DocMeta, History, HistoryAssembler, type HistoryWriter, type LoadReport } from '@rootline/core'
+import { documentInfo, storeNew } from './app.ts'
 import { isError, type Storage } from './protocol.ts'
 
 export type SaveState = 'saving' | 'saved' | 'failed' | 'deleted'
@@ -44,6 +45,7 @@ export class DocSession {
   readonly id: string
   private readonly storage: Storage
   private readonly page: Page
+  private readonly coalesce: CoalesceOptions
   private readonly listeners = new Set<() => void>()
   private readonly end = new AbortController()
   private view: SessionView = { phase: 'loading', meta: null, previewText: '', save: 'saved', report: null, problem: '', available: false, revision: 0 }
@@ -55,7 +57,8 @@ export class DocSession {
   private writing: Promise<void> | null = null
   private failures = 0
 
-  private constructor(storage: Storage, id: string, page: Page) {
+  private constructor(storage: Storage, id: string, page: Page, coalesce: CoalesceOptions) {
+    this.coalesce = coalesce
     this.storage = storage
     this.id = id
     this.page = page
@@ -69,8 +72,8 @@ export class DocSession {
     signal.addEventListener('abort', storage.onRestart(() => { setTimeout(() => void this.retry(), 0) }))
   }
 
-  static open(storage: Storage, id: string, { page = { window, document } }: { page?: Page } = {}): DocSession {
-    const s = new DocSession(storage, id, page)
+  static open(storage: Storage, id: string, { page = { window, document }, coalesce = {} }: { page?: Page; coalesce?: CoalesceOptions } = {}): DocSession {
+    const s = new DocSession(storage, id, page, coalesce)
     void s.start()
     return s
   }
@@ -140,6 +143,7 @@ export class DocSession {
       await busy
       if (this.end.signal.aborted) return
       const done = pieces.finish(r.head, r.nextNodeId, r.lineNames)
+      done.history.configure(this.coalesce)
       this.history = done.history
       this.writer = done.writer
       this.set({ phase: then, meta: r.meta, report: r.report, previewText: '', save: 'saved', revision: this.view.revision + 1 })
@@ -196,7 +200,7 @@ export class DocSession {
       this.dirty = false
       const batch = writer.collect()
       try {
-        await this.storage.write(this.id, batch, this.info())
+        await this.storage.write(this.id, batch, documentInfo(this.history))
         writer.confirm(batch)
         this.failures = 0
         this.dirtySince = performance.now()
@@ -211,11 +215,6 @@ export class DocSession {
     this.set({ save: 'saved', problem: '' })
   }
 
-  private info() {
-    const { head, size, maxLeaf } = this.history
-    return { size, maxLeaf, preview: head.rope.slice(0, Math.min(120, head.rope.length)) }
-  }
-
   async rename(title: string): Promise<void> {
     await this.storage.rename(this.id, title)
     if (this.view.meta) this.set({ meta: { ...this.view.meta, title } })
@@ -223,8 +222,7 @@ export class DocSession {
 
   /** Stores the whole history as a new document and returns its id. */
   async saveAsCopy(title: string): Promise<string> {
-    const id = await this.storage.create(title)
-    await this.storage.write(id, new HistoryWriter(this.history).collect(), this.info())
+    const id = await storeNew(this.storage, title, this.history)
     if (this.view.save === 'deleted') this.dirty = false // the work is safe now
     return id
   }

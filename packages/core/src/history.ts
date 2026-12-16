@@ -118,18 +118,16 @@ export class History {
   private readonly names = new Map<number, string>()
   private headId = 0
   private open: Open | null = null
-  private readonly pauseMs: number
-  private readonly breakOnWord: boolean
-  private readonly maxEdits: number
+  private pauseMs = 1000
+  private breakOnWord = true
+  private maxEdits = 100
   private readonly now: () => number
 
   private readonly maxLeafOption: number
 
   constructor(text = '', { coalesce = {}, maxLeaf = DEFAULT_MAX_LEAF, now = Date.now }: HistoryOptions = {}) {
     this.maxLeafOption = maxLeaf
-    this.pauseMs = coalesce.pauseMs ?? 1000
-    this.breakOnWord = coalesce.breakOnWord ?? true
-    this.maxEdits = coalesce.maxEdits ?? 100
+    this.configure(coalesce)
     this.now = now
     const t = now()
     this.add({
@@ -156,6 +154,13 @@ export class History {
     }
     h.headId = head
     return h
+  }
+
+  /** Changes how keystrokes are grouped from now on. Options left out stay as they are. */
+  configure({ pauseMs = this.pauseMs, breakOnWord = this.breakOnWord, maxEdits = this.maxEdits }: CoalesceOptions): void {
+    this.pauseMs = pauseMs
+    this.breakOnWord = breakOnWord
+    this.maxEdits = maxEdits
   }
 
   /** Leaf size of every rope in this history. */

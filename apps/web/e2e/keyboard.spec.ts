@@ -1,0 +1,48 @@
+import { expect, test } from '@playwright/test'
+import { body, map, openSample, saved, text } from './helpers.ts'
+
+test('write, go back, branch and return, by keyboard alone', async ({ page }) => {
+  await page.goto('/app')
+  await page.getByRole('link', { name: 'Harbour, late' }).focus()
+  await page.keyboard.press('Enter')
+  await saved(page)
+  await expect(body(page)).toBeFocused()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' Then home.')
+  await page.keyboard.press('Control+z')
+  await page.keyboard.press('Alt+,')
+  await page.keyboard.press('Alt+,')
+  await page.keyboard.press('Alt+.')
+  await page.keyboard.type('New ')
+  await expect(page.getByTestId('where')).toContainText('Branch 4')
+  await page.keyboard.press('Alt+k')
+  await page.keyboard.type('Try two')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('where')).toContainText('Try two')
+  await expect(body(page)).toBeFocused()
+})
+
+test('the palette finds and runs commands, then gives the text its focus back', async ({ page }) => {
+  await openSample(page)
+  await page.keyboard.press('Control+k')
+  const palette = page.getByRole('dialog', { name: 'Commands' })
+  await expect(palette.getByRole('option')).toHaveCount(9) // redo, forward and latest have nowhere to go
+  await page.keyboard.type('back one')
+  await page.keyboard.press('Enter')
+  await expect(palette).toHaveCount(0)
+  await expect(map(page)).toHaveAttribute('aria-valuenow', '11')
+  await expect(body(page)).toBeFocused()
+
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('zzz')
+  await expect(page.getByText('No command matches.')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(body(page)).toBeFocused()
+  const before = await text(page)
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('rename this')
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Branch name')).toBeFocused()
+  await page.keyboard.press('Escape')
+  expect(await text(page)).toBe(before)
+})
