@@ -164,6 +164,7 @@ export class DocSession {
 
   /** Call after every change to the history: an edit, a jump, a bookmark or a name. */
   changed(): void {
+    if (this.view.phase !== 'ready') return this.set({ revision: this.view.revision + 1 })
     if (!this.dirty) this.dirtySince = performance.now()
     this.dirty = true
     const { save } = this.view
