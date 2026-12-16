@@ -167,23 +167,23 @@ The benchmark checks that both methods give identical counts for every version.
 
 ## Phase 5, part 1: the editor in a real browser
 
-**Setup:** same machine, installed Chrome, production build. `cd apps/web && npx playwright test speed --workers=1` imports a 1 MB document with 7,600 versions on 199 lines, then records every task on the page's main thread. Ranges are from 3 runs. A frame at 60 fps lasts 16.7 ms.
+**Setup:** same machine, installed Chrome, production build. `cd apps/web && npx playwright test speed --workers=1` imports a 1 MB document with 7,600 versions on 199 lines, then records every task on the page's main thread. Ranges are from 4 runs, each checked to have really moved through history. A frame at 60 fps lasts 16.7 ms.
 
 | | Longest single task on the page |
 |---|---:|
-| Typing 56 keystrokes, map open | **7.8–13.5 ms** |
-| Dragging through history, neighbouring versions | **3.7–4.5 ms** |
-| Opening the document | 16.5–26.9 ms |
-| Jumps between distant versions, whole history on the map | 20.9–48.7 ms |
+| Typing 56 keystrokes, map open | **7.7–13.5 ms** |
+| Dragging through history, neighbouring versions | **3.3–5.3 ms** |
+| Opening the document | 17.8–31.1 ms |
+| Jumps between distant versions, whole history on the map | 37.0–52.4 ms |
 
 | Opening | Time |
 |---|---:|
-| Text can be read | 2.1–2.2 s |
-| Text can be edited | 2.6–2.7 s |
+| Text can be read | 2.1–2.4 s |
+| Text can be edited | 2.7–3.0 s |
 
 **Takeaways:**
 
-- **Typing and dragging meet the target** of no task over 16 ms.
+- **Typing and dragging meet the target** of no task over 16 ms in all 4 runs. One of 4 earlier runs had a single 22.6 ms step while typing, so an occasional dropped frame is possible.
 - **Opening never blocks the page for 50 ms,** because validation runs in a worker and the history is rebuilt in short slices.
 - **The early text helps less than planned for very long histories:** it arrives only about 0.5 s before editing unlocks, because reading the records from IndexedDB takes most of the time. Storing the newest text separately would fix this, at the cost of writing it on every save.
-- **A distant jump can miss one or two frames.** That is the diff plus the editor redrawing.
+- **A distant jump can miss two or three frames.** That is the diff plus the editor redrawing.

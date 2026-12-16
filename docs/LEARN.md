@@ -433,7 +433,7 @@ Every keystroke and every step of a drag would wait for a message round trip. En
 Version ids are consecutive numbers, so two writers would both create version 100. The first tab takes a Web Lock. The second finds it taken, opens read-only, and can take over once the first closes, after loading the newest version.
 
 **4. How do you draw thousands of versions smoothly?**
-Only what is on screen is drawn, and stops closer than 10 px are merged. The groups are fixed blocks of ids whose size depends only on the zoom. In Chrome, with 7,600 versions, the longest task while dragging was 4.5 ms.
+Only what is on screen is drawn, and stops closer than 10 px are merged. The groups are fixed blocks of ids whose size depends only on the zoom. In Chrome, with 7,600 versions, the longest task while dragging was 5.3 ms.
 
 **5. What if saving fails?**
 Nothing is marked as saved until the worker confirms it, so the next attempt includes everything. Retries wait 2, 4, 8 and up to 60 seconds. The page says so, offers a copy to download, and warns before the tab closes. Going back to the document list doesn't lose anything either: the document stays open in the background until it is saved.

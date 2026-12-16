@@ -70,24 +70,35 @@ test('a 1 MB document with 7,600 versions stays quick', async ({ page, browser }
   }))
   await saved(page)
 
+  // The map scrolls to the current row, so aim at what is on screen now.
+  const shown = async () => Number(await map(page).getAttribute('aria-valuenow'))
+  const seen = new Set<number>()
+  const current = (await map(page).locator('circle[r="11"]').boundingBox())!
+  const row = current.y + current.height / 2
   const b = (await map(page).boundingBox())!
   report('dragging', await tasks(browser, page, async () => {
-    await page.mouse.move(b.x + b.width - 40, b.y + 34)
+    await page.mouse.move(b.x + b.width - 40, row)
     await page.mouse.down()
     for (let i = 0; i < 90; i++) {
-      await page.mouse.move(b.x + b.width - 40 - i * 8, b.y + 34)
+      await page.mouse.move(b.x + b.width - 40 - i * 8, row)
       await page.waitForTimeout(16)
+      if (i % 10 === 0) seen.add(await shown())
     }
     await page.mouse.up()
   }))
 
+  expect(seen.size).toBeGreaterThan(4) // the drag really travelled
+
   await page.getByRole('button', { name: 'Show the whole history' }).click()
+  const jumps = new Set<number>()
   report('distant jumps', await tasks(browser, page, async () => {
     for (const x of [0.1, 0.9, 0.3, 0.7, 0.05, 0.6]) {
-      await page.mouse.click(b.x + b.width * x, b.y + 34)
+      await page.mouse.click(b.x + b.width * x, row)
       await page.waitForTimeout(250)
+      jumps.add(await shown())
     }
   }))
+  expect(jumps.size).toBeGreaterThan(3)
   console.log(JSON.stringify(results, null, 1))
   writeFileSync('test-results/speed.json', JSON.stringify(results, null, 2))
 })
