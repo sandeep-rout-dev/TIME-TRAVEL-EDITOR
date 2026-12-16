@@ -1,11 +1,12 @@
 /** Brings another branch into the current one. Nothing is written to the history until the last button. */
 import { type History, type MergePlan, planMerge, type Resolution } from '@rootline/core'
 import { ArrowDown, ArrowUp, Check, X } from 'lucide-react'
-import { type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { lineColour } from '../map/LineMap.tsx'
 import { Button, cx, pressed, Tip } from '../ui/index.tsx'
 import { KEYS, keysFor } from './commands.ts'
-import { Piece, type Stepper } from './Compare.tsx'
+import { Line, type Stepper } from './Compare.tsx'
+import { useBatches } from './useBatches.ts'
 import { openFold } from './compare.ts'
 import { type Mergeable, mergeBlocks, type MergeBlock } from './merge.ts'
 
@@ -32,30 +33,46 @@ export function Merge({ history: h, revision, branches, theirs, onTheirs, choice
   const blocks = opened?.of === result ? opened.blocks : result
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => box.current!.focus(), [])
+  const { limit, end, ensure } = useBatches(box, blocks.length, result)
+  /** Own texts, kept while other choices are tried. */
+  const own = useRef(new Map<string, string>())
 
   const conflicts = plan?.conflicts.length ?? 0
   const chosen = (theirs !== null && choices.get(theirs)) || []
   const left = (plan?.conflicts ?? []).filter((_, i) => (chosen[i] ?? null) === null).length
-  const choose = (i: number, r: Resolution) => onChoices(new Map(choices).set(theirs!, plan!.conflicts.map((_, n) => (n === i ? r : chosen[n] ?? null))))
+  const choose = (i: number, r: Resolution) => {
+    if (typeof r === 'object') own.current.set(`${theirs}:${i}`, r.text)
+    onChoices(new Map(choices).set(theirs!, plan!.conflicts.map((_, n) => (n === i ? r : chosen[n] ?? null))))
+  }
 
   const now = useRef(-1)
+  const [visiting, visit] = useState<{ conflict: number } | null>(null)
+  useEffect(() => {
+    const el = visiting && box.current!.querySelector<HTMLElement>(`[data-conflict="${visiting.conflict}"]`)
+    el?.scrollIntoView({ block: 'center' })
+    el?.focus({ preventScroll: true })
+  }, [visiting])
   const go = (by: 1 | -1) => {
     if (conflicts === 0) return
     now.current = now.current === -1 ? (by === 1 ? 0 : conflicts - 1) : (now.current + by + conflicts) % conflicts
-    const el = box.current!.querySelector<HTMLElement>(`[data-conflict="${now.current}"]`)
-    el?.scrollIntoView({ block: 'center' })
-    el?.focus({ preventScroll: true })
+    ensure(blocks.findIndex((b) => b.kind === 'conflict' && b.index === now.current))
+    visit({ conflict: now.current })
   }
   useImperativeHandle(stepper, () => ({ go }))
   useEffect(() => { now.current = -1 }, [plan])
 
   const branchesHere = h.children(ours).some((c) => h.parent(c) === ours)
   const replace = (i: number, by: MergeBlock[]) => setOpened({ of: result, blocks: blocks.toSpliced(i, 1, ...by) })
-  const openGap = (i: number, from: number) => {
-    const b = blocks[i]!
-    if (b.kind !== 'row') return
+  const openGap = (from: number) => {
+    const i = blocks.findIndex((b) => b.kind === 'row' && b.cells[0]!.some((p) => p.kind === 'gap' && p.from === from))
+    const b = blocks[i]
+    if (b?.kind !== 'row') return
     replace(i, [{ ...b, cells: b.cells.map((c) => c!.map((p) => (p.kind === 'gap' && p.from === from ? { kind: 'same', text: h.version(ours).rope.slice(p.from, p.to) } : p))) }])
   }
+
+  const latestGap = useRef(openGap)
+  latestGap.current = openGap
+  const onGap = useCallback((from: number) => latestGap.current(from), [])
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-sheet">
@@ -82,15 +99,16 @@ export function Merge({ history: h, revision, branches, theirs, onTheirs, choice
         <div className="mx-auto max-w-[62ch]">
           {!plan && <p className="py-10 text-center text-soft">{h.lines().length === 1 ? 'There is no other branch to merge. Going back and typing starts one.' : `Everything in the other branches is already in ${into}.`}</p>}
           {plan && conflicts === 0 && plan.takeTheirs.length === 0 && <p className="py-10 text-center text-soft">Both branches have the same text already. Merging only joins them on the map.</p>}
-          {blocks.map((x, i) => (x.kind === 'fold' ? (
+          {blocks.slice(0, limit).map((x, i) => (x.kind === 'fold' ? (
             <div key={`${x.from}:fold`} className="my-3 flex items-center gap-3 text-[15px] text-soft before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
               <button type="button" className="rounded-control px-2 hover:bg-bg" onClick={() => replace(i, openFold(h.text(ours), x, 1))}>Show {x.paragraphs} unchanged paragraphs</button>
             </div>
           ) : x.kind === 'row' ? (
-            <div key={i} className="break-words whitespace-pre-wrap">{x.cells[0]!.map((p, n) => <Piece key={n} part={p} now={-1} onGap={(from) => openGap(i, from)} />)}</div>
+            <Line key={i} parts={x.cells[0]!} onGap={onGap} />
           ) : (
-            <ConflictCard key={`${theirs}:${x.index}`} h={h} plan={plan!} index={x.index} choice={chosen[x.index] ?? null} onChoose={(r) => choose(x.index, r)} />
+            <ConflictCard key={`${theirs}:${x.index}`} h={h} plan={plan!} index={x.index} choice={chosen[x.index] ?? null} mine={own.current.get(`${theirs}:${x.index}`)} onChoose={(r) => choose(x.index, r)} />
           )))}
+          <div ref={end} />
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t border-line px-3 py-2">
@@ -104,7 +122,7 @@ export function Merge({ history: h, revision, branches, theirs, onTheirs, choice
   )
 }
 
-function ConflictCard({ h, plan, index, choice, onChoose }: { h: History; plan: MergePlan; index: number; choice: Resolution | null; onChoose(r: Resolution): void }) {
+function ConflictCard({ h, plan, index, choice, mine, onChoose }: { h: History; plan: MergePlan; index: number; choice: Resolution | null; /** What the writer wrote here earlier. */ mine: string | undefined; onChoose(r: Resolution): void }) {
   const { base, ours, theirs } = plan.conflicts[index]!
   const own = typeof choice === 'object' && choice !== null ? choice.text : null
   const side = (text: string, version: number, kept: boolean) => {
@@ -132,8 +150,14 @@ function ConflictCard({ h, plan, index, choice, onChoose }: { h: History; plan: 
         {option('ours', `Keep ${h.lineName(h.lineOf(plan.ours))}`)}
         {option('theirs', `Keep ${h.lineName(h.lineOf(plan.theirs))}`)}
         {option('both', 'Keep both')}
-        <Button aria-pressed={own !== null} className={pressed} onClick={() => { if (own === null) onChoose({ text: ours + theirs }) }}>{own !== null && <Check size={15} />}Write my own</Button>
+        <Button aria-pressed={own !== null} className={pressed} onClick={() => { if (own === null) onChoose({ text: mine ?? ours + theirs }) }}>{own !== null && <Check size={15} />}Write my own</Button>
       </div>
+      {choice === 'both' && (
+        <div className="border-l-4 border-ink py-0.5 pl-3">
+          <div className="text-sm font-semibold">Together</div>
+          <div data-testid="joined" className="break-words whitespace-pre-wrap">{(ours + theirs).replace(/^\n+|\n+$/g, '')}</div>
+        </div>
+      )}
       {own !== null && (
         <textarea
           aria-label={`Your own text for conflict ${index + 1}`} value={own} autoFocus onChange={(e) => onChoose({ text: e.target.value })}

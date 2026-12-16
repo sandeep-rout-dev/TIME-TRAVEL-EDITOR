@@ -51,7 +51,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   merge: async (page) => {
     await openSample(page)
     await page.getByRole('button', { name: 'Merge a branch' }).click()
-    await page.getByRole('button', { name: 'Keep Shorter ending' }).click()
+    await page.getByRole('button', { name: 'Keep both' }).click()
   },
   'merge-own': async (page) => {
     await openSample(page)

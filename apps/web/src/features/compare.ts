@@ -93,9 +93,10 @@ export function compareBlocks(h: History, a: number, b: number, by: 'word' | 'ch
   const raw = diff(h, a, b, { granularity: by })
   const changes = by === 'word' ? readable(h, a, raw) : raw
   const blocks: Block[] = []
-  if (changes.length === 0) return { changes: 0, blocks }
   const before = h.text(a)
   const after = h.text(b)
+  // In very repetitive text, two routes to the same words can still give a diff.
+  if (changes.length === 0 || before === after) return { changes: 0, blocks }
   const unchanged = (from: number, to: number) => {
     const parts = same(after, from, to)
     blocks.push(row(layout === 'side' ? [parts, parts] : [parts]))

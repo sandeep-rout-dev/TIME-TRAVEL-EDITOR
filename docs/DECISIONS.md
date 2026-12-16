@@ -67,3 +67,5 @@
 | 63 | Preview and merge share one list of steps (`mergeSteps`) | Build the preview separately | They cannot disagree |
 | 64 | The branch one is on is never offered for merging | Offer its newest version | Merging a line into its own past only copies it; *Back to latest* does that better |
 | 65 | While comparing, the map appears even if it is kept hidden | Ask the user to open it | Versions are picked on the map, and on phones it starts hidden |
+| 66 | *Keep both* joins the two texts as they are and shows the result in the conflict | Add a space between words | The preview stays exact, and the writer sees a glued word and can write their own |
+| 67 | A page that fails to draw is replaced by a message with a way back | Let React remove it | A blank page looks like lost writing, though saving continues |

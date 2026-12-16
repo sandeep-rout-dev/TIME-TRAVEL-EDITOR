@@ -521,6 +521,7 @@ Each leaf of the rope stores runs: "12 characters from version 8, then 5 from ve
 - Planning this part exposed the merge problem above, before any screen existed. It had passed every earlier test, because each result was correct, only badly placed.
 - The first compare screen showed the word salad. No test could have called that wrong; looking at the screen did.
 - `lastIndexOf` treats a negative start as 0, which made a loop endless when a text began with a blank line. A property test hit it at once.
+- An independent review found 12 problems. The worst: editing while a search was open could blank the whole page, because the list looked for a phrase that the last key press had just removed. No writing was lost. Now a missing match is expected, and a page that fails to draw says so and offers a way back. The review's 337,000 random histories found no lost or wrongly merged text.
 - 24 bugs were planted on purpose. 20 were caught at first; after new tests, all 24 are.
 
 ### Trade-offs we rejected

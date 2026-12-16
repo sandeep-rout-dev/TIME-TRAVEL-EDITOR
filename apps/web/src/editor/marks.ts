@@ -112,7 +112,8 @@ export function ageMarks(source: Source, colour: (line: number) => string, on: (
     }
     update(u: ViewUpdate) {
       const moved = this.shown !== source.shown
-      if (u.docChanged) this.pointer = null
+      // Writing and moving the caret take over from a mouse that only rests there.
+      if (u.docChanged || u.selectionSet) this.pointer = null
       if (u.docChanged || u.viewportChanged || moved) this.decorations = build(u.view)
       if (u.docChanged || u.selectionSet || moved) this.later()
       this.shown = source.shown

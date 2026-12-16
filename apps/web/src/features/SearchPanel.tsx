@@ -61,6 +61,7 @@ export function SearchPanel({ history: h, revision, initial, onFound, onGo, onCl
 
   /** Up and down move through the box and the list, like one column. */
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return // the keys belong to the input method
     if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.altKey || e.ctrlKey || e.metaKey) return
     const all = [input.current!, ...(list.current?.querySelectorAll<HTMLElement>('button') ?? [])]
     const i = all.indexOf(document.activeElement as HTMLElement)
@@ -76,7 +77,7 @@ export function SearchPanel({ history: h, revision, initial, onFound, onGo, onCl
         <input
           ref={input} type="search" role="searchbox" aria-label="Search through time" placeholder="A word or phrase" value={query} maxLength={LONGEST} autoFocus
           onChange={(e) => setQuery(e.target.value)} className="h-9 w-full min-w-0 rounded-control border border-control bg-sheet px-3 [&::-webkit-search-cancel-button]:hidden"
-          onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}
+          onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); onClose() } }}
         />
         <Tip text="Match case"><Button kind="quiet" icon aria-label="Match case" aria-pressed={caseSensitive} className="shrink-0 aria-pressed:bg-ink aria-pressed:text-bg" onClick={() => setCase(!caseSensitive)}><CaseSensitive size={19} /></Button></Tip>
         <Tip text="Close (Esc)"><Button kind="quiet" icon className="shrink-0" aria-label="Close search" onClick={onClose}><X size={17} /></Button></Tip>
@@ -103,7 +104,9 @@ function Entry({ h, event: e, query, caseSensitive, chosen, onGo }: { h: History
   const line = h.lineOf(e.version)
   // Only the newest version's text can still change.
   const place = useMemo(() => placeOfEvent(h, e, query, caseSensitive), [h, v.rope, e.kind, query, caseSensitive])
-  const [before, match, after] = useMemo(() => snippet(h, place, query.length), [h, place, query.length])
+  const words = useMemo(() => place && snippet(h, place, query.length), [h, place, query.length])
+  if (!place || !words) return null // gone a moment ago; the search is about to catch up
+  const [before, match, after] = words
   const gone = e.kind === 'disappeared'
   return (
     <li className="border-b border-line">

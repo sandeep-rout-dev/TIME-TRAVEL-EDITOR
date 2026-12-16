@@ -29,10 +29,11 @@ export function runSearch(h: History, query: string, caseSensitive: boolean, on:
 export interface Place { from: number; to: number; source: number; at: number }
 
 /**
+ * Null if the match is no longer there: the newest version may have changed since the search.
  * An appearance is found in its own version, a disappearance in the one before. Only the
  * text near the changes is searched, since that is where the match came or went.
  */
-export function placeOfEvent(h: History, { version, kind }: TimeEvent, query: string, caseSensitive: boolean): Place {
+export function placeOfEvent(h: History, { version, kind }: TimeEvent, query: string, caseSensitive: boolean): Place | null {
   const parent = h.parent(version)
   const appeared = kind === 'appeared'
   const source = appeared ? version : parent!
@@ -49,8 +50,8 @@ export function placeOfEvent(h: History, { version, kind }: TimeEvent, query: st
     const gone = Math.min(at, c.aFrom) + c.bFrom - c.aFrom
     return { from: gone, to: gone, source, at }
   }
-  const at = first(0, rope.length)!
-  return { from: at, to: at + query.length, source, at }
+  const at = first(0, rope.length)
+  return at === null ? null : { from: at, to: at + query.length, source, at }
 }
 
 const AROUND = 40

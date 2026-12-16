@@ -50,6 +50,10 @@ function Open({ session }: { session: DocSession }) {
   const [oops, setOops] = useState('')
   const [mode, setMode] = useState<Mode>('write')
   const [ends, setEnds] = useState<Ends>({ a: 0, b: 0, active: 'a' })
+  const endsRef = useRef(ends)
+  endsRef.current = ends
+  /** Where both ends were when a drag on the map began. */
+  const beforeDrag = useRef<Ends | null>(null)
   const stepper = useRef<Stepper | null>(null)
   const [found, setFound] = useState<Found | null>(null)
   const searchBox = useRef<SearchBox | null>(null)
@@ -57,7 +61,7 @@ function Open({ session }: { session: DocSession }) {
   /** The version to merge, and the choices made so far for each branch. Kept here so that leaving can ask first. */
   const [theirs, setTheirs] = useState<number | null>(null)
   const [choices, setChoices] = useState<Choices>(new Map())
-  const [leaving, setLeaving] = useState<{ to: Mode } | null>(null)
+  const [leaving, setLeaving] = useState<{ to: Mode | 'documents' } | null>(null)
   const [word, setWord] = useState<Written | null>(null)
   const { phase, save } = view
   const open = phase === 'ready' || phase === 'locked'
@@ -75,8 +79,9 @@ function Open({ session }: { session: DocSession }) {
 
   useEffect(() => { document.title = title ? `${title} · Rootline` : 'Rootline' }, [title])
 
+  const halfMerged = mode === 'merge' && [...choices.values()].some((c) => c.some((r) => r !== null))
   const start = (m: Mode, sure = false) => {
-    if (mode === 'merge' && !sure && [...choices.values()].some((c) => c.some((r) => r !== null))) return setLeaving({ to: m })
+    if (!sure && halfMerged) return setLeaving({ to: m })
     if (m === 'write') {
       lend(false)
       return setMode(m)
@@ -91,6 +96,7 @@ function Open({ session }: { session: DocSession }) {
       searchFor.current = text
     }
     link?.cancelPreview()
+    beforeDrag.current = null
     if (m === 'compare') setEnds(startingEnds(h, h.head.id))
     lend(m === 'compare')
     setMode(m)
@@ -111,19 +117,20 @@ function Open({ session }: { session: DocSession }) {
 
   /** While comparing, the map moves the chosen end and leaves the document alone. */
   const compareTarget = useMemo(() => {
-    let before: Ends | null = null
-    const move = (v: number) => setEnds((e) => {
-      before ??= e
-      return { ...e, [e.active]: v }
-    })
+    const move = (v: number) => setEnds((e) => ({ ...e, [e.active]: v }))
     return {
-      preview: move,
-      land: (v: number) => { move(v); before = null },
-      cancelPreview: () => setEnds((e) => {
-        const back = before ?? e
-        before = null
-        return back
-      }),
+      preview: (v: number) => {
+        beforeDrag.current ??= endsRef.current
+        move(v)
+      },
+      land: (v: number) => {
+        beforeDrag.current = null
+        move(v)
+      },
+      cancelPreview: () => {
+        if (beforeDrag.current) setEnds(beforeDrag.current)
+        beforeDrag.current = null
+      },
       focus: () => {},
     }
   }, [])
@@ -153,7 +160,7 @@ function Open({ session }: { session: DocSession }) {
   }, [link, query, matchCase, ages])
   const onMap = mode === 'compare' ? ends[ends.active] : shown
 
-  const leave = () => go('/app')
+  const leave = () => (halfMerged ? setLeaving({ to: 'documents' }) : go('/app'))
   const saveText = () => download(`${title}.txt`, h.text(onMap), 'text/plain;charset=utf-8')
   /** From the page's own history, so it is complete even when saving is the problem. */
   const saveFile = async () => download(`${title}.rootline`, await gzip(exportHistory(h, title)))
@@ -204,7 +211,7 @@ function Open({ session }: { session: DocSession }) {
         e.preventDefault()
         return setPalette((p) => !p)
       }
-      const field = e.target instanceof HTMLInputElement
+      const field = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
       if (document.querySelector('[role=dialog]')) return
       const c = latest.current.find((x) => x.keys && matches(e, x.keys))
       if (!c || (field && (c.id === 'undo' || c.id === 'redo'))) return
@@ -372,11 +379,14 @@ function Open({ session }: { session: DocSession }) {
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <Dialog
         open={leaving !== null} onClose={() => setLeaving(null)} title="Stop merging?" description="What you chose for the conflicts will be lost. The document stays as it is."
-        onCloseAutoFocus={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault()
+          if (mode === 'merge') document.querySelector<HTMLElement>('[aria-label="Merge result"]')?.focus()
+        }}
       >
         <div className="mt-4 flex justify-end gap-2">
           <Button onClick={() => setLeaving(null)}>Keep merging</Button>
-          <Button kind="primary" onClick={() => { const { to } = leaving!; setLeaving(null); start(to, true) }}>Stop</Button>
+          <Button kind="primary" onClick={() => { const { to } = leaving!; setLeaving(null); if (to === 'documents') go('/app'); else start(to, true) }}>Stop</Button>
         </div>
       </Dialog>
       {asking?.what === 'line' && (
@@ -423,7 +433,10 @@ function Title({ title, disabled, onRename }: { title: string; disabled: boolean
       aria-label="Document title" value={text} disabled={disabled} onChange={(e) => setText(e.target.value)} onBlur={done}
       onKeyDown={(e) => {
         if (e.key === 'Enter') e.currentTarget.blur()
-        if (e.key === 'Escape') setText(title)
+        if (e.key === 'Escape') {
+          e.preventDefault() // it belongs to this field, not to what is open below
+          setText(title)
+        }
       }}
       className="h-9 min-w-16 max-w-[40vw] truncate rounded-control px-2 font-semibold field-sizing-content hover:bg-bg focus:bg-bg"
     />

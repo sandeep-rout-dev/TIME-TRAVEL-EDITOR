@@ -1,16 +1,15 @@
 /** Two versions next to each other, with what changed marked. The map moves whichever end is chosen. */
 import type { History } from '@rootline/core'
 import { ArrowDown, ArrowLeftRight, ArrowUp, X } from 'lucide-react'
-import { type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { memo, type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { lineColour, when } from '../map/LineMap.tsx'
 import { Button, Choice, cx, Tip, useWide } from '../ui/index.tsx'
 import { KEYS, keysFor } from './commands.ts'
+import { useBatches } from './useBatches.ts'
 import { type Block, compareBlocks, type Ends, type Layout, openFold, type Part } from './compare.ts'
 
 /** Moves between changes or conflicts; filled in by the screen that is open. */
 export interface Stepper { go(by: 1 | -1): void }
-
-const BATCH = 200
 
 export function Compare({ history: h, revision, ends, onEnds, onClose, stepper }: {
   history: History; revision: number; ends: Ends; onEnds(e: Ends): void; onClose(): void; stepper: RefObject<Stepper | null>
@@ -23,12 +22,11 @@ export function Compare({ history: h, revision, ends, onEnds, onClose, stepper }
   const result = useMemo(() => compareBlocks(h, a, b, by, layout), [h, revision, a, b, by, layout])
   // What the reader has opened, and where they are, belong to one comparison only.
   const [opened, setOpened] = useState<{ of: typeof result; blocks: Block[] } | null>(null)
-  const [place, setPlace] = useState<{ of: typeof result; change: number; limit: number } | null>(null)
+  const [place, setPlace] = useState<{ of: typeof result; change: number } | null>(null)
   const blocks = opened?.of === result ? opened.blocks : result.blocks
   const change = place?.of === result ? place.change : -1
-  const limit = place?.of === result ? place.limit : BATCH
   const box = useRef<HTMLDivElement>(null)
-  const end = useRef<HTMLDivElement>(null)
+  const { limit, end, ensure } = useBatches(box, blocks.length, result)
 
   useEffect(() => box.current!.focus(), [])
 
@@ -36,23 +34,13 @@ export function Compare({ history: h, revision, ends, onEnds, onClose, stepper }
     if (result.changes === 0) return
     const next = change === -1 ? (step === 1 ? 0 : result.changes - 1) : (change + step + result.changes) % result.changes
     const row = blocks.findLastIndex((x) => x.kind === 'row' && x.change !== null && x.change <= next)
-    setPlace({ of: result, change: next, limit: Math.max(limit, row + BATCH) })
+    ensure(row)
+    setPlace({ of: result, change: next })
   }
   useImperativeHandle(stepper, () => ({ go }))
   useEffect(() => {
     if (change >= 0) box.current!.querySelector('.this-change')?.scrollIntoView({ block: 'center' })
   }, [result, change])
-
-  const more = () => setPlace({ of: result, change, limit: limit + BATCH })
-  const moreRef = useRef(more)
-  moreRef.current = more
-  const hasMore = blocks.length > limit
-  useEffect(() => {
-    if (!hasMore) return
-    const o = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) moreRef.current() }, { root: box.current, rootMargin: '600px' })
-    o.observe(end.current!)
-    return () => o.disconnect()
-  }, [hasMore, limit, result])
 
   const open = (i: number, replacement: Block[]) => setOpened({ of: result, blocks: blocks.toSpliced(i, 1, ...replacement) })
   const openGap = (i: number, from: number) => {
@@ -116,6 +104,11 @@ export function Compare({ history: h, revision, ends, onEnds, onClose, stepper }
     </div>
   )
 }
+
+/** Inline text. Remembered, so that typing next to a long text does not draw all of it again. */
+export const Line = memo(function Line({ parts, onGap }: { parts: readonly Part[]; onGap(from: number): void }) {
+  return <div className="break-words whitespace-pre-wrap">{parts.map((p, n) => <Piece key={n} part={p} now={-1} onGap={onGap} />)}</div>
+})
 
 export function Piece({ part: p, now, onGap }: { part: Part; now: number; onGap(from: number): void }) {
   if (p.kind === 'same') return p.text

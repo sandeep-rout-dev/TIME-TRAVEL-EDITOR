@@ -78,7 +78,10 @@ test('with everything opened, each side spells its version', () => {
   fc.assert(fc.property(scenario.map((x) => play(x)), frac, frac, fc.constantFrom('word' as const, 'char' as const), (h, x, y, by) => {
     const [a, b] = [Math.floor(x * h.size), Math.floor(y * h.size)]
     const [ta, tb] = [h.text(a), h.text(b)]
-    if (a === b || ta === tb) return
+    if (ta === tb) {
+      expect(compareBlocks(h, a, b, by, 'side')).toEqual({ changes: 0, blocks: [] })
+      return
+    }
     const spell = (view: 'side' | 'inline', pick: (b: Extract<Block, { kind: 'row' }>) => Part[] | null | undefined, skip: string) =>
       compareBlocks(h, a, b, by, view).blocks.map((blk) => (blk.kind === 'fold' ? tb.slice(blk.from, blk.to)
         : (pick(blk) ?? []).filter((p) => p.kind !== skip).map((p) => (p.kind === 'gap' ? tb.slice(p.from, p.to) : p.text)).join(''))).join('')

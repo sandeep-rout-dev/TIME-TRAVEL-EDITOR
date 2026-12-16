@@ -19,7 +19,7 @@ describe('where an event happened', () => {
     expect(placeOfEvent(h, gone!, 'cat', true)).toEqual({ from: 0, to: 0, source: 1, at: 12 })
   })
   test('the list shows a few words around it', () => {
-    const p = placeOfEvent(h, first!, 'cat', true)
+    const p = placeOfEvent(h, first!, 'cat', true)!
     expect(snippet(h, p, 3)).toEqual(['I saw a ', 'cat', ' today. A cat!'])
   })
   test('long surroundings are cut at words', () => {
@@ -31,7 +31,7 @@ describe('where an event happened', () => {
   test('holds for any history', () => {
     fc.assert(fc.property(scenario.map((s) => play(s)), fc.constantFrom('a', 'AB', 'b a'), fc.boolean(), (g, q, cs) => {
       for (const e of timeSearch(g, q, { caseSensitive: cs }).events) {
-        const p = placeOfEvent(g, e, q, cs)
+        const p = placeOfEvent(g, e, q, cs)!
         expect(findAll(g.text(p.source), q, { caseSensitive: cs })).toContain(p.at)
         expect(p.source).toBe(e.kind === 'appeared' ? e.version : g.parent(e.version))
         if (e.kind === 'appeared') expect([p.from, p.to]).toEqual([p.at, p.at + q.length])
@@ -65,4 +65,10 @@ describe('running between frames', () => {
     await vi.runAllTimersAsync()
     expect(on).not.toHaveBeenCalled()
   })
+})
+
+test('a match that is no longer there has no place', () => {
+  const h = new History('cat', { now: () => 0 })
+  h.insert(0, 'x')
+  expect(placeOfEvent(h, { version: 1, kind: 'appeared', count: 1 }, 'dog', true)).toBeNull()
 })
