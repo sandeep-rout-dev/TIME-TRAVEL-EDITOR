@@ -90,6 +90,14 @@ export function ageMarks(source: Source, colour: (line: number) => string, on: (
     const at = Math.min(pos, word.to - 1)
     return { word: state.sliceDoc(word.from, Math.min(word.to, word.from + 40)), version: source.history.version(source.shown).rope.originAt(at) }
   }
+  /** The caret, or the end of the word before it if only spaces and punctuation lie between. */
+  const beforeCaret = ({ state }: EditorView): number => {
+    const { head } = state.selection.main
+    if (state.wordAt(head)) return head
+    const line = state.doc.lineAt(head)
+    const start = Math.max(line.from, head - 40)
+    return start + state.sliceDoc(start, head).replace(/[^\p{L}\p{M}\p{N}_]+$/u, '').length
+  }
   return ViewPlugin.fromClass(class {
     decorations: DecorationSet
     private shown = source.shown
@@ -120,7 +128,7 @@ export function ageMarks(source: Source, colour: (line: number) => string, on: (
         const { view, pointer } = this
         if (source.history.version(source.shown).rope.length !== view.state.doc.length) return
         const under = pointer && view.posAtCoords(pointer)
-        const w = (under !== null ? written(view, under) : null) ?? written(view, view.state.selection.main.head)
+        const w = (under !== null ? written(view, under) : null) ?? written(view, beforeCaret(view))
         const key = w ? `${w.version} ${w.word}` : ''
         if (key === this.last) return
         this.last = key

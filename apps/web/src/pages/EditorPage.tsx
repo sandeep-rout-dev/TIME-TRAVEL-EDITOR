@@ -293,7 +293,7 @@ function Open({ session }: { session: DocSession }) {
       </main>
 
       {ages && mode !== 'compare' && (
-        <div data-testid="word" className="flex h-11 shrink-0 items-center gap-x-3 border-t border-line bg-sheet px-4">
+        <section aria-label="Age of a word" data-testid="word" className="flex h-11 shrink-0 items-center gap-x-3 border-t border-line bg-sheet px-4">
           {word && word.version < h.size ? (
             <>
               <span className="min-w-0 truncate"><strong className="font-semibold">“{word.word}”</strong>{' '}
@@ -302,7 +302,7 @@ function Open({ session }: { session: DocSession }) {
               <Button className="ml-auto shrink-0" disabled={word.version === shown} onClick={() => { link?.land(word.version); link?.focus() }}>Go to it</Button>
             </>
           ) : <span className="truncate text-soft">Point at a word to see when it was written.</span>}
-        </div>
+        </section>
       )}
 
       {mapOpen && (
