@@ -14,7 +14,7 @@
  */
 import type { History } from '../history.ts'
 import { History as HistoryClass } from '../history.ts'
-import { exportHistory, HistoryWriter, importHistory, loadHistory, type LoadReport, type SaveBatch } from './codec.ts'
+import { exportHistory, headText, HistoryWriter, importHistory, loadHistory, type LoadReport, type SaveBatch } from './codec.ts'
 
 export interface DocMeta {
   id: string
@@ -44,6 +44,13 @@ export interface SaveStats {
 }
 
 const DB_VERSION = 1
+
+export class MissingDocumentError extends RangeError {
+  override name = 'MissingDocumentError'
+  constructor(id: string) {
+    super(`no document ${id}`)
+  }
+}
 
 const done = <T>(req: IDBRequest<T>) => new Promise<T>((ok, fail) => {
   req.onsuccess = () => ok(req.result)
@@ -102,14 +109,17 @@ export class DocumentStore {
     return { id, history }
   }
 
-  async load(id: string): Promise<{ history: History; report: LoadReport; meta: DocMeta }> {
+  /** `onText` gets the current text, not yet validated, as soon as it has been read. */
+  async load(id: string, onText?: (text: string, meta: DocMeta) => void): Promise<{ history: History; report: LoadReport; meta: DocMeta }> {
     const tx = this.db.transaction(['docs', 'nodes', 'versions'])
     const [meta, nodes, versions] = await Promise.all([
       done(tx.objectStore('docs').get(id) as IDBRequest<DocMeta | undefined>),
       done(tx.objectStore('nodes').getAll(range(id))),
       done(tx.objectStore('versions').getAll(range(id))),
     ])
-    if (!meta) throw new RangeError(`no document ${id}`)
+    if (!meta) throw new MissingDocumentError(id)
+    const text = onText && headText({ nodes, versions, head: meta.head })
+    if (typeof text === 'string') onText!(text, meta)
     const { history, writer, report } = loadHistory({ nodes: nodes.map(strip), versions: versions.map(strip), head: meta.head, maxLeaf: meta.maxLeaf, lineNames: meta.lineNames })
     if (report.dropped > 0) await this.quarantine(id, report.kept, versions, nodes)
     this.writers.set(history, writer)
@@ -127,6 +137,16 @@ export class DocumentStore {
     tx.objectStore('quarantine').add({ doc: id, at: this.now(), versions: dropped, nodes })
     tx.objectStore('versions').delete(IDBKeyRange.bound([id, kept], [id, Infinity]))
     await finished(tx)
+  }
+
+  /** Everything stored for a document, as it is: the last resort when it cannot be opened. */
+  async rawRecords(id: string): Promise<{ nodes: unknown[]; versions: unknown[] }> {
+    const tx = this.db.transaction(['nodes', 'versions'])
+    const [nodes, versions] = await Promise.all([
+      done(tx.objectStore('nodes').getAll(range(id))),
+      done(tx.objectStore('versions').getAll(range(id))),
+    ])
+    return { nodes: nodes.map(strip), versions: versions.map(strip) }
   }
 
   /** Records set aside by recoveries of this document, newest last. */
@@ -211,7 +231,7 @@ export class DocumentStore {
     else {
       const get = docs.get(id) as IDBRequest<DocMeta | undefined>
       get.onsuccess = () => attempt(() => {
-        if (!get.result) throw new RangeError(`no document ${id}`)
+        if (!get.result) throw new MissingDocumentError(id)
         putAll(get.result)
       })
     }
@@ -233,7 +253,7 @@ export class DocumentStore {
       docs.put({ ...get.result, title })
     }
     await finished(tx)
-    if (!found) throw new RangeError(`no document ${id}`)
+    if (!found) throw new MissingDocumentError(id)
   }
 
   async remove(id: string): Promise<void> {

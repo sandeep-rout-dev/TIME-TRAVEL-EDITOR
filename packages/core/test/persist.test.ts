@@ -3,8 +3,8 @@ import fc from 'fast-check'
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { describe, expect, test, vi } from 'vitest'
 import {
-  CorruptDocumentError, diff, DocumentStore, hash53, exportHistory, gunzip, gzip, History, HistoryWriter,
-  importHistory, loadHistory, type NodeRecord, type SaveBatch, type VersionRecord,
+  CorruptDocumentError, diff, DocumentStore, hash53, exportHistory, gunzip, gzip, headText, History, HistoryWriter,
+  importHistory, loadHistory, MissingDocumentError, type NodeRecord, type SaveBatch, type VersionRecord,
 } from '../src/index.ts'
 import { nodeSet } from './invariants.ts'
 import { frac, pick, play, scenario } from './scenario.ts'
@@ -444,4 +444,46 @@ test('line names are saved with the document, also when nothing else changed', a
   history.nameLine(2, 'Other ending')
   await store.save(id, history)
   expect([...(await store.load(id)).history.lineNames]).toEqual([[2, 'Other ending']])
+})
+
+describe('what the website needs from loading', () => {
+  test('the current text arrives before the rest is validated', async () => {
+    const store = await DocumentStore.open(new IDBFactory(), 'early')
+    const { id, history } = await store.create('t', 'one two three', 4)
+    history.insert(0, 'zero ')
+    await store.save(id, history)
+    const seen: string[] = []
+    const loaded = await store.load(id, (text, meta) => seen.push(`${meta.title}: ${text}`))
+    expect(seen).toEqual(['t: zero one two three'])
+    expect(loaded.history.text()).toBe('zero one two three')
+  })
+
+  test('damage never makes the early text crash or hang', () => {
+    fc.assert(fc.property(scenario, frac, frac, (s, x, y) => {
+      const b = new HistoryWriter(play(s)).collect()
+      expect(headText(b)).toBe(play(s).text(b.head))
+      const branches = b.nodes.filter((n) => n.left !== undefined)
+      if (branches.length === 0) return
+      const broken = branches[Math.floor(x * (branches.length - 0.001))]!
+      broken.left = b.nodes[Math.floor(y * (b.nodes.length - 0.001))]!.id // may point at itself or a parent
+      const text = headText(b)
+      expect(text === null || typeof text === 'string').toBe(true)
+      expect(headText({ ...b, nodes: [] }) ?? '').toBe('')
+      expect(headText({ ...b, head: 999 })).toBe(null)
+    }), { numRuns: 100 })
+  })
+
+  test('a missing document has its own error', async () => {
+    const store = await DocumentStore.open(new IDBFactory(), 'missing')
+    await expect(store.load('nope')).rejects.toBeInstanceOf(MissingDocumentError)
+    await expect(store.rename('nope', 'x')).rejects.toBeInstanceOf(MissingDocumentError)
+  })
+
+  test('raw records can be read without understanding them', async () => {
+    const store = await DocumentStore.open(new IDBFactory(), 'raw')
+    const { id } = await store.create('t', 'hello')
+    const raw = await store.rawRecords(id)
+    expect(raw.versions).toHaveLength(1)
+    expect(raw.nodes).toMatchObject([{ text: 'hello' }])
+  })
 })

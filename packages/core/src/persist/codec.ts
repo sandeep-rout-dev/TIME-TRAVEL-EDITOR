@@ -324,6 +324,27 @@ function readVersion(raw: unknown, id: number, nodes: NodeBuilder, maxLeaf: numb
   return label === undefined ? out : { ...out, label: label as string }
 }
 
+/**
+ * The current text straight from the records, unchecked, so it can be shown while the full
+ * validation runs. Null if it cannot be read.
+ */
+export function headText({ nodes, versions, head }: Pick<LoadInput, 'nodes' | 'versions' | 'head'>): string | null {
+  const version = versions.find((v) => isObj(v) && v.id === head) as Record<string, unknown> | undefined
+  if (!version) return null
+  if (version.root === null) return ''
+  const byId = new Map<unknown, Record<string, unknown>>(nodes.filter(isObj).map((n) => [n.id, n] as const))
+  const parts: string[] = []
+  const todo: unknown[] = [version.root]
+  // A tree uses each node once here, so needing more steps than nodes means a loop.
+  for (let steps = 0; todo.length > 0; steps++) {
+    const n = byId.get(todo.pop())
+    if (!n || steps > byId.size * 2) return null
+    if (typeof n.text === 'string') parts.push(n.text)
+    else todo.push(n.right, n.left)
+  }
+  return parts.join('')
+}
+
 /** Names are only labels, so a bad one is skipped instead of making the document unreadable. */
 export function restoreLineNames(h: History, raw: unknown): void {
   if (!Array.isArray(raw)) return
