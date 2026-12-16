@@ -452,3 +452,80 @@ Nothing is marked as saved until the worker confirms it, so the next attempt inc
 - **Replacing the whole text on a jump:** simpler, but slow for long documents, and it loses the caret and scroll position.
 - **Letting the last tab win:** no waiting, but it silently loses writing.
 - **Drawing the map on a canvas:** faster for huge scenes, but each stop would lose its place for keyboards, screen readers and tests. With grouping, SVG is fast enough.
+
+## Phase 5, part 2: compare, search, word ages, merge
+
+### The idea in simple words
+
+The engine could already compare, search, trace and merge. This part puts those in front of the writer, and each one reads the same history:
+
+- **Compare** shows what changed between any two stops on the map.
+- **Search time** finds when a phrase appeared and when it went away.
+- **Word ages** colours recent words in their branch's colour, fading to plain ink.
+- **Merge** brings a branch in, asking only where both sides wrote in the same place.
+
+### Example: one sentence, two right answers
+
+Start with `It rained.` and add ` We ran.` at the end. A diff can describe that in two ways:
+
+```
+It rained.[ We ran.]      added after the full stop
+It rained[. We ran].      added before the full stop
+```
+
+Both rebuild the right text. But to compare two branches, we diff each with their common ancestor and line the two up. If one branch says "after" and the other "before", the same place looks like two places. In our sample, a merge then asked about a sentence both branches shared, and keeping both wrote it twice.
+
+The fix is to always pick the same answer: **slide every insertion or removal as far right as it can go.** It can move one word right when the word after it equals its own first word. Now both branches describe equal edits equally.
+
+### A correct diff can still be hard to read
+
+Two unrelated sentences share their spaces, so the shortest diff keeps every space and changes every word. The result is a word salad. For reading, two changes are joined when the text between them has no words, or is a word or three and shorter than the changes around it. The engine still uses the exact diff; only the screens use the tidy one.
+
+### Searching between two frames
+
+Searching 7,600 versions takes 45–97 ms in one go, which would drop several frames. But one version takes at most 0.3 ms, because only the text near its edit is searched. So the search works for 4 ms, lets the browser draw, and continues. New versions are picked up the same way, so the results follow your writing.
+
+### Complexity
+
+V = versions, n = document length, k = edits between two versions, c = characters on screen, m = changes found.
+
+| Operation | Time | Why |
+|---|---|---|
+| Compare two versions | O(k log n), plus O(n) to read both texts | The diff skips shared nodes; the texts are needed to find paragraphs |
+| Placing the changes alike | O(m log n) | At most 64 steps per change |
+| Search all versions | O(V · k log n) | Each version costs only its own edit |
+| Search after one key press | O(k log n) | Only the newest version is searched again |
+| Ages of the words on screen | O(log n + runs) | Each leaf stores who wrote each run of characters |
+| Merge preview | O(k log n), plus O(n) to show it | Same steps as the merge itself |
+| Branches that can be merged | O(V) | One backwards pass marks everything already included |
+
+### 5 interview questions
+
+**1. How does your merge decide what is a conflict?**
+It finds the newest version both branches include, and compares each branch with it. A place only one side changed takes that side. The same change on both sides is taken once. Different changes that overlap or touch are a conflict, and the writer decides.
+
+**2. Two different diffs can both be correct. Why did that matter?**
+A cross-branch comparison lines up two diffs made against a common ancestor. When they placed the same kind of insertion differently, shared text looked deleted and added again. I made the placement canonical, always as far right as possible, and compared neighbouring regions from different sides together. On 2,692 random pairs, comparisons longer than necessary fell from 404 to 52.
+
+**3. How do you search thousands of versions without freezing the page?**
+Each version's count is its parent's count plus what its edit added or removed, so only a small window is searched. The work is cut into 4 ms slices between frames. I first planned to run it in a worker, but measuring showed it wasn't needed, and a second copy of the history would have had to be kept in step.
+
+**4. How can the preview of a merge be trusted?**
+The preview and the merge are built from the same list of steps, and a property test checks on random histories that the preview spells exactly what the merge creates. Nothing is written until the last button.
+
+**5. How do you know who wrote each word without storing it per character?**
+Each leaf of the rope stores runs: "12 characters from version 8, then 5 from version 10". Splitting and joining leaves keeps the runs, and merging copies them. Asking for the words on screen walks to those leaves only.
+
+### What testing found
+
+- Planning this part exposed the merge problem above, before any screen existed. It had passed every earlier test, because each result was correct, only badly placed.
+- The first compare screen showed the word salad. No test could have called that wrong; looking at the screen did.
+- `lastIndexOf` treats a negative start as 0, which made a loop endless when a text began with a blank line. A property test hit it at once.
+- 24 bugs were planted on purpose. 20 were caught at first; after new tests, all 24 are.
+
+### Trade-offs we rejected
+
+- **Searching in the worker:** it needs a second copy of the history, kept in step with every key press, to save steps of 0.3 ms.
+- **CodeMirror's merge add-on:** it brings its own diff, which the project's rules forbid.
+- **Aligning two full editors side by side:** long paragraphs wrap differently on each side, so every line needs measured padding. A two-column grid of changed paragraphs lines up by itself.
+- **Conflict markers in the text,** as Git writes them: they would become part of the history and of every word's age.

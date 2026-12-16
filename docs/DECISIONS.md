@@ -58,3 +58,12 @@
 | 54 | Recovering from damage corrects the document's summary in the same transaction | Remove the bad records only | The summary still pointed at a removed version, so the document opened once and never again |
 | 55 | The next node id is stored and never goes down | Highest stored id + 1 | After clean-up the highest ids could be gone, be used again, and then be deleted by a late clean-up |
 | 56 | A worker that stops 3 times without answering is not restarted until the next request | Always restart | A missing script caused hundreds of restarts in seconds |
+| 57 | A pure insertion or removal is placed as far right as it fits, and neighbouring regions from different branches are compared together | Keep whichever placement the diff finds first | Two branches described the same place differently, so a merge could ask about shared text and write it twice |
+| 58 | Screens show a tidied diff (`readable`); merging and the editor use the exact one | One diff for everything | Unrelated sentences share their spaces, which reads as a word salad. Joining changes for a merge would create conflicts that aren't there |
+| 59 | Search runs on the page in slices of 4 ms. Replaces part of the approved design; agreed with the part 2 plan | A second copy of the history in the worker | One version takes at most 0.3 ms. No second copy to keep in step, and unsaved writing is included |
+| 60 | Case is folded one character at a time | `toLowerCase()` on the whole text | Some capitals get longer in lower case (İ), which would shift every later match |
+| 61 | Compare shows changed paragraphs in a grid, with one unchanged paragraph around them and the rest folded | Two full editors side by side | Paragraphs line up without measuring, and a 1 MB document draws only what matters |
+| 62 | Edits are recorded in the engine before CodeMirror draws them | Record them afterwards | Word ages are drawn from the engine's version, so they would lag one key press behind |
+| 63 | Preview and merge share one list of steps (`mergeSteps`) | Build the preview separately | They cannot disagree |
+| 64 | The branch one is on is never offered for merging | Offer its newest version | Merging a line into its own past only copies it; *Back to latest* does that better |
+| 65 | While comparing, the map appears even if it is kept hidden | Ask the user to open it | Versions are picked on the map, and on phones it starts hidden |

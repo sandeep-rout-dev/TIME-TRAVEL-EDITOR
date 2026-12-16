@@ -1,6 +1,6 @@
 # Phase 5 design: the website
 
-**Status:** approved on 16 December 2026. Look: direction A, "Line map", plus word ageing from direction B. Mockup: [phase5-directions.html](phase5-directions.html).
+**Status:** approved on 16 December 2026. Changed on 17 December 2026 with the part 2 plan: search runs on the page instead of in the worker (see section 5). Look: direction A, "Line map", plus word ageing from direction B. Mockup: [phase5-directions.html](phase5-directions.html).
 
 ## 1. Goal
 
@@ -143,6 +143,8 @@ Real figures for the open document (versions, nodes, shared nodes, stored size, 
 - **Sizes:** designed for 1280 px and up, fully supported from 768 px. On phones the reading pages work fully, and the editor works with the map collapsed.
 
 ## 5. How it fits together
+
+> **Changed in part 2:** the worker keeps no copy of the history. Measuring showed that searching takes at most 0.3 ms per version, so the page does it in slices of 4 ms. The worker does storage, import and export.
 
 ```
  page                                             worker

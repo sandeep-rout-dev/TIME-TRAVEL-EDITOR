@@ -187,3 +187,31 @@ The benchmark checks that both methods give identical counts for every version.
 - **Opening never blocks the page for 50 ms,** because validation runs in a worker and the history is rebuilt in short slices.
 - **The early text helps less than planned for very long histories:** it arrives only about 0.5 s before editing unlocks, because reading the records from IndexedDB takes most of the time. Storing the newest text separately would fix this, at the cost of writing it on every save.
 - **A distant jump can miss two or three frames.** That is the diff plus the editor redrawing.
+
+## Phase 5, part 2: compare, search, word ages and merge in a real browser
+
+**Setup:** as for part 1, same document and command. Ranges are from 4 runs in a row. The machine was slower than during part 1: `main`, measured in turn with this branch, showed the same slowdown.
+
+| | Longest single task on the page |
+|---|---:|
+| Typing, word ages on | **7.0–13.6 ms** |
+| Typing, word ages and a search on | **7.5–15.3 ms** |
+| Dragging, word ages on | **5.8–8.1 ms** |
+| Dragging, word ages and a search on | **4.5–7.8 ms** |
+| A first search of all 7,600 versions | 4.3–5.1 ms |
+| Moving one end of a comparison to its neighbour | 6.3–11.0 ms |
+| Moving it to the other end of its line | 7.1–12.1 ms |
+
+Again in these runs, with the new features off: typing 11.3–17.6 ms (one step in 4 runs over 16 ms), dragging 4.7–9.3 ms, opening 23.7–31.0 ms, distant jumps 59.4–72.8 ms, text readable after 3.1–4.2 s.
+
+**In Node,** 1 MB and 7,601 versions with edits scattered over the whole text, 2 runs, other programs open:
+
+| | Median | Worst |
+|---|---:|---:|
+| Compare two random versions, by word (200 pairs) | 11–13 ms | 40–45 ms |
+| Plan a merge (380 pairs of branches) | 18–20 ms | 45–74 ms |
+| Ages of 6,000 characters (500 places, 1 run) | 0.01 ms | 0.2 ms |
+
+**Placing equal insertions alike** did not change these times beyond noise; the earlier code was measured in turn. Of 2,692 random pairs of versions, 404 comparisons were longer than needed before and 52 after. All rebuild the right text.
+
+**Takeaway:** every time feature keeps typing and dragging inside one frame. Comparing two distant versions whose edits are spread over a long text can miss two or three frames.
