@@ -71,6 +71,43 @@ describe('diff', () => {
   })
 })
 
+describe('where an insertion goes when several places fit', () => {
+  test('both branches place it after the full stop, so they conflict instead of crossing', () => {
+    const h = new History('It was slow. We waited.', { now: () => 0 })
+    h.replace(7, 11, 'late'); write(h, h.head.rope.length, ' Mara laughed.')
+    const a = h.head.id
+    h.checkout(0)
+    h.replace(0, 2, 'All'); write(h, h.head.rope.length, ' The boats turned.')
+    expect(planMerge(h, a, h.head.id).conflicts).toMatchObject([{ base: '', ours: ' Mara laughed.', theirs: ' The boats turned.' }])
+  })
+  test('it moves on through unchanged text, and stops where the text differs', () => {
+    const h = new History('one two two three', opts)
+    write(h, 4, 'two ')
+    expect(diff(h, 0, 1)).toEqual([{ aFrom: 12, aTo: 12, bFrom: 12, bTo: 16 }])
+    expect(diff(h, 1, 0)).toEqual([{ aFrom: 12, aTo: 16, bFrom: 12, bTo: 12 }])
+  })
+  test('a change it reaches becomes part of it', () => {
+    const h = new History('ab', { now: () => 0 })
+    h.apply([{ from: 0, to: 0, text: 'a' }, { from: 1, to: 2, text: 'X' }])
+    expect(diff(h, 0, 1, { granularity: 'char' })).toEqual([{ aFrom: 1, aTo: 2, bFrom: 1, bTo: 3 }])
+  })
+  test('it never splits a word', () => {
+    const h = new History('x about', opts)
+    write(h, 2, 'a ')
+    expect(diff(h, 0, 1)).toEqual([{ aFrom: 2, aTo: 2, bFrom: 2, bTo: 4 }])
+  })
+  test('text that both branches share is not reported, even with different text around it', () => {
+    const h = new History('It was slow.', { now: () => 0 })
+    write(h, 12, ' Mara laughed.') // v1
+    h.checkout(0)
+    h.replace(7, 11, 'late'); h.seal() // v2
+    write(h, 12, ' The boats turned. Mara laughed. So I looked.') // v3
+    const [a, b] = [h.text(1), h.text(3)]
+    const kept = diff(h, 1, 3).map((c) => a.slice(c.aFrom, c.aTo))
+    expect([applyChanges(a, b, diff(h, 1, 3)), kept]).toEqual([b, ['slow', '', '']])
+  })
+})
+
 describe('merge', () => {
   const branches = () => {
     const h = new History('alpha beta gamma delta', opts) // v0

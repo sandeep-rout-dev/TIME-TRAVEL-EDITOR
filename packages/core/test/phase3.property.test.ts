@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { applyChanges, diff, myers, planMerge, timeSearch } from '../src/index.ts'
+import { applyChanges, diff, History, myers, planMerge, timeSearch } from '../src/index.ts'
 import { frac, pick, play, scenario } from './scenario.ts'
 
 const runs = { numRuns: 300 }
@@ -30,6 +30,56 @@ test('character diff is never smaller than the true minimum (sanity check on bot
     const ours = size(diff(h, a, b, { granularity: 'char' }))
     const best = size(myers([...h.text(a)], [...h.text(b)])!)
     expect(ours).toBeGreaterThanOrEqual(best)
+  }), runs)
+})
+
+/** Sentences added, removed and merged on branches, which is how people edit prose. */
+const prose = fc.array(fc.tuple(fc.constantFrom('insert', 'insert', 'insert', 'delete', 'jump', 'merge'), frac, frac), { minLength: 3, maxLength: 14 }).map((steps) => {
+  const lines = ['The tide came in.', ' We waited.', ' Mara laughed.', ' The boats turned.', '\n\nWe went home.', ' Nobody spoke.', ' It rained, slowly.']
+  const h = new History(lines.slice(0, 3).join(''), { now: () => 0 })
+  for (const [kind, x, y] of steps) {
+    const text = h.text()
+    const ends = [0, ...[...text.matchAll(/\./g)].map((m) => m.index + 1)]
+    const i = Math.floor(x * (ends.length - 0.001))
+    const other = pick(h, x)
+    if (kind === 'jump') h.checkout(other)
+    else if (kind === 'merge') {
+      if (!h.contains(h.head.id, other)) h.merge(h.head.id, other, planMerge(h, h.head.id, other).conflicts.map(() => 'both'))
+    } else if (kind === 'delete' && i > 0) h.delete(ends[i - 1]!, ends[i]!)
+    else h.insert(ends[i]!, lines[Math.floor(y * (lines.length - 0.001))]!)
+    h.seal()
+  }
+  return h
+})
+
+test('in prose, a diff marks hardly more words than the shortest possible one', () => {
+  const words = (t: string) => t.match(/[\p{L}\p{M}\p{N}_]+|\s+|[^\p{L}\p{M}\p{N}_\s]/gu) ?? []
+  let marked = 0
+  let best = 0
+  fc.assert(fc.property(prose, frac, frac, (h, x, y) => {
+    const [a, b] = [pick(h, x), pick(h, y)]
+    const [ta, tb] = [h.text(a), h.text(b)]
+    const changes = diff(h, a, b)
+    expect(applyChanges(ta, tb, changes)).toBe(tb)
+    for (const c of changes) marked += words(ta.slice(c.aFrom, c.aTo)).length + words(tb.slice(c.bFrom, c.bTo)).length
+    best += myers(words(ta), words(tb))!.reduce((n, c) => n + c.aTo - c.aFrom + c.bTo - c.bFrom, 0)
+  }), { numRuns: 1500, seed: 7 })
+  expect(best).toBeGreaterThan(5000)
+  expect(marked).toBeLessThanOrEqual(best * 1.02)
+})
+
+test('two branches that each add different text at the end always conflict there', () => {
+  fc.assert(fc.property(prose, frac, fc.boolean(), (h, x, early) => {
+    const base = pick(h, x)
+    const add = (text: string) => {
+      h.checkout(base)
+      if (early) h.insert(0, text.length % 2 ? 'Once. ' : 'Later. ')
+      h.insert(h.head.rope.length, text)
+      h.seal()
+      return h.head.id
+    }
+    const [a, b] = [add(' First ending.'), add(' Second one.')]
+    expect(planMerge(h, a, b).conflicts.at(-1)).toMatchObject({ ours: ' First ending.', theirs: ' Second one.' })
   }), runs)
 })
 

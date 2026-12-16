@@ -75,9 +75,14 @@ export function rawAncestorChanges(anc: Rope, desc: Rope, ancId: number, stats?:
 
 // Marks (\p{M}) and zero-width joiners belong to the word: Hindi vowel signs, for example.
 const WORD = /[\p{L}\p{M}\p{N}_\u200c\u200d]+|\s+|[^\p{L}\p{M}\p{N}_\s\u200c\u200d]/gu
+const FIRST = new RegExp(WORD.source, 'u')
 
 function tokenize(text: string, granularity: 'word' | 'char'): string[] {
   return granularity === 'char' ? text.split('') : (text.match(WORD) ?? [])
+}
+
+function firstToken(text: string, granularity: 'word' | 'char'): string {
+  return granularity === 'char' ? text.slice(0, 1) : (text.match(FIRST)?.[0] ?? '')
 }
 
 /** Narrows each change to the words (or characters) that really differ, using Myers. */
@@ -104,11 +109,55 @@ export function refine(a: Rope, b: Rope, raw: readonly Change[], opts: DiffOptio
   return out
 }
 
+/** How far ahead to read when moving a change, so that repetitive text cannot make it slow. */
+const REACH = 400
+const MOST_STEPS = 64
+
+/**
+ * Moves every pure insertion or deletion as far right as it can go with the same result.
+ *
+ * Adding " B." after "A." can be described as " B." after the full stop or as ". B" before
+ * it. Both are correct, but two branches must choose alike, or a comparison of the two takes
+ * the same place for two different ones. A change that reaches the next one joins it.
+ */
+function settle(a: Rope, b: Rope, changes: readonly Change[], granularity: 'word' | 'char'): Change[] {
+  const out: Change[] = [] // from last to first
+  for (const change of changes.toReversed()) {
+    const c = { ...change }
+    const join = () => {
+      const next = out.at(-1)
+      if (!next || next.aFrom > c.aTo) return
+      out.pop()
+      c.aTo = next.aTo
+      c.bTo = next.bTo
+    }
+    for (let steps = 0; steps < MOST_STEPS; steps++) {
+      join()
+      const inserts = c.aFrom === c.aTo
+      if (!inserts && c.bFrom !== c.bTo) break
+      const room = out.at(-1)?.aFrom ?? a.length // the text up to here is the same in both
+      // Most changes cannot move at all, and one character is enough to see it.
+      if (c.aTo >= room || a.charAt(c.aTo) !== (inserts ? b.charAt(c.bFrom) : a.charAt(c.aFrom))) break
+      const own = inserts ? b.slice(c.bFrom, Math.min(c.bTo, c.bFrom + REACH)) : a.slice(c.aFrom, Math.min(c.aTo, c.aFrom + REACH))
+      const next = a.slice(c.aTo, Math.min(room, c.aTo + REACH))
+      const token = firstToken(own, granularity)
+      if (token === '' || token !== firstToken(next, granularity)) break
+      c.aFrom += token.length
+      c.aTo += token.length
+      c.bFrom += token.length
+      c.bTo += token.length
+    }
+    join()
+    out.push(c)
+  }
+  return out.reverse()
+}
+
 /** Exact changes from ancestor version `anc` to descendant `desc`. */
 export function ancestorChanges(h: History, anc: number, desc: number, opts: DiffOptions = {}): Change[] {
   const a = h.version(anc).rope
   const b = h.version(desc).rope
-  return refine(a, b, rawAncestorChanges(a, b, anc, opts.stats), opts)
+  return settle(a, b, refine(a, b, rawAncestorChanges(a, b, anc, opts.stats), opts), opts.granularity ?? 'word')
 }
 
 /** A stretch of the common ancestor that either side changed, located in all three versions. */
@@ -163,18 +212,29 @@ export function regions(h: History, base: number, a: number, b: number, opts: Di
   return out
 }
 
+/** Regions from different sides are compared as one when this few unchanged characters lie between. */
+const NEAR = 64
+
 /** Changes that turn version `a` into version `b`: either direction, any branches. */
 export function diff(h: History, a: number, b: number, opts: DiffOptions = {}): Change[] {
   if (a === b) return []
   const ra = h.version(a).rope
   const rb = h.version(b).rope
-  const out: Change[] = []
+  const near: Region[] = []
   for (const r of regions(h, h.lca(a, b), a, b, opts)) {
-    const c = { aFrom: r.aFrom, aTo: r.aTo, bFrom: r.bFrom, bTo: r.bTo }
-    // A one-sided region is already refined; a region both sides touched needs another pass.
-    out.push(...(r.inA && r.inB ? refine(ra, rb, [c], opts) : [c]))
+    const last = near.at(-1)
+    // Text that both sides added can sit in neighbouring regions. Together, it is recognised.
+    if (last && r.lFrom - last.lTo <= NEAR && (last.inA !== r.inA || last.inB !== r.inB)) {
+      Object.assign(last, { lTo: r.lTo, aTo: r.aTo, bTo: r.bTo, inA: last.inA || r.inA, inB: last.inB || r.inB })
+    } else near.push(r)
   }
-  return out.filter((c) => c.aTo > c.aFrom || c.bTo > c.bFrom)
+  const out: Change[] = []
+  for (const { aFrom, aTo, bFrom, bTo, inA, inB } of near) {
+    const c = { aFrom, aTo, bFrom, bTo }
+    // A one-sided region is already refined; a region both sides touched needs another pass.
+    out.push(...(inA && inB ? refine(ra, rb, [c], opts) : [c]))
+  }
+  return settle(ra, rb, out.filter((c) => c.aTo > c.aFrom || c.bTo > c.bFrom), opts.granularity ?? 'word')
 }
 
 /** Applies changes from `diff(h, a, b)` to text a, taking inserted text from text b. */

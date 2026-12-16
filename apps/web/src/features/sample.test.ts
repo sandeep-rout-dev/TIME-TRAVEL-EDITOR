@@ -1,3 +1,4 @@
+import { planMerge } from '@rootline/core'
 import { expect, test } from 'vitest'
 import { layoutMap } from '../map/layout.ts'
 import { buildSample } from './sample.ts'
@@ -14,4 +15,12 @@ test('the sample shows every kind of history', () => {
     + '“You always do that,” she said. “You wait for it to be over before you look.”\n\nSo I looked.')
   for (let i = 1; i < h.size; i++) expect(h.version(i).createdAt).toBeGreaterThan(h.version(i - 1).createdAt)
   expect(h.head.createdAt).toBeLessThanOrEqual(now)
+})
+
+test('merging the other ending leaves the sentence both endings share alone', () => {
+  const h = buildSample()
+  const { conflicts } = planMerge(h, h.head.id, 10)
+  expect(conflicts).toHaveLength(1)
+  expect(conflicts[0]).toMatchObject({ base: '', theirs: '\n\nWe went home barefoot.' })
+  expect(h.text(h.merge(h.head.id, 10, ['both']).id).split('Then Mara laughed')).toHaveLength(2)
 })
