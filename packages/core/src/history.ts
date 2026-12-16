@@ -10,7 +10,7 @@
  * changes again.
  */
 import { DEFAULT_MAX_LEAF, Rope } from './rope.ts'
-import { planMerge, type Resolution } from './merge.ts'
+import { mergeSteps, planMerge, type Resolution } from './merge.ts'
 
 export interface BlameSpan {
   from: number
@@ -540,18 +540,13 @@ export class History {
     this.seal()
     const id = this.versions.length
     const b = this.version(theirs).rope
-    type Step = { aFrom: number; aTo: number; bFrom: number; bTo: number; text?: string }
-    const steps: Step[] = [...plan.takeTheirs]
-    plan.conflicts.forEach((c, i) => {
-      const r = resolutions[i]!
-      if (r === 'theirs') steps.push(c)
-      else if (r === 'both') steps.push({ aFrom: c.aTo, aTo: c.aTo, bFrom: c.bFrom, bTo: c.bTo })
-      else if (r !== 'ours') steps.push({ aFrom: c.aFrom, aTo: c.aTo, bFrom: 0, bTo: 0, text: r.text })
-    })
-    // Apply right to left so earlier offsets in ours stay valid.
     let rope = this.version(ours).rope
-    for (const s of steps.sort((x, y) => y.aFrom - x.aFrom)) {
-      rope = s.text === undefined ? rope.replaceFrom(s.aFrom, s.aTo, b, s.bFrom, s.bTo, id) : rope.replace(s.aFrom, s.aTo, s.text, id)
+    // Right to left, so earlier offsets in ours stay valid.
+    for (const s of mergeSteps(plan).toReversed()) {
+      const r = s.conflict === undefined ? 'theirs' : resolutions[s.conflict]!
+      if (r === 'theirs') rope = rope.replaceFrom(s.aFrom, s.aTo, b, s.bFrom, s.bTo, id)
+      else if (r === 'both') rope = rope.replaceFrom(s.aTo, s.aTo, b, s.bFrom, s.bTo, id)
+      else if (r !== 'ours') rope = rope.replace(s.aFrom, s.aTo, r.text, id)
     }
     const time = this.now()
     this.add({

@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { applyChanges, diff, History, myers, planMerge, timeSearch } from '../src/index.ts'
+import { applyChanges, diff, History, mergePieces, myers, planMerge, type Resolution, timeSearch } from '../src/index.ts'
 import { frac, pick, play, scenario } from './scenario.ts'
 
 const runs = { numRuns: 300 }
@@ -71,6 +71,7 @@ test('in prose, a diff marks hardly more words than the shortest possible one', 
 test('two branches that each add different text at the end always conflict there', () => {
   fc.assert(fc.property(prose, frac, fc.boolean(), (h, x, early) => {
     const base = pick(h, x)
+    if (h.text(base) === '') return // both additions are then one conflict with the start
     const add = (text: string) => {
       h.checkout(base)
       if (early) h.insert(0, text.length % 2 ? 'Once. ' : 'Later. ')
@@ -80,7 +81,7 @@ test('two branches that each add different text at the end always conflict there
     }
     const [a, b] = [add(' First ending.'), add(' Second one.')]
     expect(planMerge(h, a, b).conflicts.at(-1)).toMatchObject({ ours: ' First ending.', theirs: ' Second one.' })
-  }), runs)
+  }), { numRuns: 1500 })
 })
 
 test('a clean merge equals applying both sides\' changes to the base', () => {
@@ -110,6 +111,20 @@ test('a clean merge equals applying both sides\' changes to the base', () => {
       prev = p
     }
     expect(h.text(m.id)).toBe(out + base.slice(i))
+  }), runs)
+})
+
+test('the merge preview spells exactly what the merge will make', () => {
+  fc.assert(fc.property(fc.oneof(prose, scenario.map(play)), frac, frac, fc.array(fc.constantFrom<Resolution>('ours', 'theirs', 'both', { text: 'mine' }, { text: '' }), { minLength: 40, maxLength: 40 }), (h, x, y, choices) => {
+    const [a, b] = [pick(h, x), pick(h, y)]
+    if (h.contains(a, b)) return
+    const plan = planMerge(h, a, b)
+    const chosen = plan.conflicts.map((_, i) => choices[i % 40]!)
+    const open = mergePieces(h, plan, chosen.map(() => null))
+    expect(open.filter((p) => p.text === null).map((p) => p.conflict)).toEqual(chosen.map((_, i) => i))
+    const pieces = mergePieces(h, plan, chosen)
+    for (const p of pieces) expect(p.kind === 'same' ? p.text : null).toBe(p.kind === 'same' ? h.text(a).slice(p.aFrom, p.aTo) : null)
+    expect(pieces.map((p) => p.text).join('')).toBe(h.text(h.merge(a, b, chosen).id))
   }), runs)
 })
 

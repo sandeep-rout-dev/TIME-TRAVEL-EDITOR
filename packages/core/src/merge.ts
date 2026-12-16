@@ -50,3 +50,56 @@ export function planMerge(h: History, ours: number, theirs: number): MergePlan {
   }
   return plan
 }
+
+interface Step {
+  aFrom: number
+  aTo: number
+  bFrom: number
+  bTo: number
+  /** Index into `plan.conflicts`, if this is one. */
+  conflict?: number
+}
+
+/** Everything a merge changes in ours, from left to right. */
+export function mergeSteps(plan: MergePlan): Step[] {
+  const pick = ({ aFrom, aTo, bFrom, bTo }: Step) => ({ aFrom, aTo, bFrom, bTo })
+  return [...plan.takeTheirs.map(pick), ...plan.conflicts.map((c, conflict) => ({ ...pick(c), conflict }))].sort((x, y) => x.aFrom - y.aFrom)
+}
+
+/** A stretch of the merged text, and the range of ours it stands for. */
+export interface MergePiece {
+  aFrom: number
+  aTo: number
+  /** Index into `plan.conflicts`, if this is one. */
+  conflict?: number
+  /** Already in ours, brought in by theirs (an empty text is a removal), or a conflict. */
+  kind: 'same' | 'theirs' | 'conflict'
+  /** Null while its conflict is open. */
+  text: string | null
+}
+
+/**
+ * The text a merge would produce, piece by piece, without changing the history. Conflicts
+ * whose resolution is null are left open.
+ */
+export function mergePieces(h: History, plan: MergePlan, resolutions: readonly (Resolution | null)[]): MergePiece[] {
+  const a = h.version(plan.ours).rope
+  const b = h.version(plan.theirs).rope
+  const out: MergePiece[] = []
+  let at = 0
+  const same = (to: number) => {
+    if (to > at) out.push({ kind: 'same', aFrom: at, aTo: to, text: a.slice(at, to) })
+  }
+  for (const { aFrom, aTo, bFrom, bTo, conflict } of mergeSteps(plan)) {
+    same(aFrom)
+    if (conflict === undefined) out.push({ kind: 'theirs', aFrom, aTo, text: b.slice(bFrom, bTo) })
+    else {
+      const { ours, theirs } = plan.conflicts[conflict]!
+      const r = resolutions[conflict] ?? null
+      out.push({ aFrom, aTo, conflict, kind: 'conflict', text: r === null ? null : r === 'ours' ? ours : r === 'theirs' ? theirs : r === 'both' ? ours + theirs : r.text })
+    }
+    at = aTo
+  }
+  same(a.length)
+  return out
+}
