@@ -23,7 +23,7 @@ test('versions are described by what was done', () => {
   expect(said()).toBe('Changed 3 places')
   const main = h.head.id
   h.checkout(1)
-  h.insert(0, 'X ')
+  h.insert(17, 'X ') // away from Main's changes, so the merge has no conflict
   h.nameLine(h.head.id, 'Mara laughs')
   h.merge(main, h.head.id)
   expect(said()).toBe('Merged Mara laughs into Main')
