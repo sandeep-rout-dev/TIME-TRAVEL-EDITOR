@@ -156,3 +156,42 @@ describe('pruning', () => {
     expectSame(end.history, page.history)
   })
 })
+
+describe('found by review', () => {
+  test('node ids are never reused, so a late prune cannot delete newer writing', async () => {
+    const { store, id } = await stored('abcdef')
+    const h = (await store.load(id)).history
+    // Backspacing to nothing, saved at each step, leaves unused nodes with the highest ids.
+    for (let n = 6; n > 0; n--) { h.delete(n - 1, n); await store.save(id, h) }
+    expect([h.size, h.text()]).toEqual([2, ''])
+    const one = await store.load(id)
+    const two = await store.load(id)
+    await store.prune(id, one.history)
+    const three = await store.load(id)
+    const page = assemble(store.snapshot(three.history), 4, 5)
+    page.history.insert(0, 'precious writing that must survive')
+    const b = page.writer.collect()
+    await store.writeBatch(id, b, info(page.history))
+    await store.prune(id, two.history)
+    const end = await store.load(id)
+    expect(end.report.dropped).toBe(0)
+    expectSame(end.history, page.history)
+  })
+
+  test('after damage, the stored summary matches what was kept', async () => {
+    const { store, id, loaded } = await stored()
+    loaded.history.insert(0, 'a ')
+    loaded.history.insert(0, 'b ')
+    await store.save(id, loaded.history)
+    const tx = (store as unknown as { db: IDBDatabase }).db.transaction('versions', 'readwrite')
+    tx.objectStore('versions').put({ doc: id, id: 2, parents: 'broken' })
+    await new Promise((ok) => { tx.oncomplete = ok })
+    const seen: unknown[] = []
+    await store.load(id, (text, meta) => seen.push(text, meta.maxLeaf))
+    expect(seen).toEqual([null, 4]) // called even when the text cannot be read
+    expect((await store.list())[0]).toMatchObject({ head: 1, versions: 2 })
+    expect(await store.asideCount(id)).toBe(1)
+    await store.load(id, (text) => seen.push(text))
+    expect(seen.at(-1)).toBe('a the quick brown fox')
+  })
+})

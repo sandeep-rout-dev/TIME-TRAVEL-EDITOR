@@ -66,6 +66,8 @@ const finished = (tx: IDBTransaction) => new Promise<void>((ok, fail) => {
 const range = (doc: string) => IDBKeyRange.bound([doc, -Infinity], [doc, Infinity])
 const strip = <T extends { doc?: string }>({ doc: _d, ...rest }: T) => rest
 
+const startOf = ({ head: { rope } }: History) => rope.slice(0, Math.min(120, rope.length))
+
 export class DocumentStore {
   /**
    * One writer per History object, so saves are incremental. Keyed by the object, not the
@@ -109,8 +111,11 @@ export class DocumentStore {
     return { id, history }
   }
 
-  /** `onText` gets the current text, not yet validated, as soon as it has been read. */
-  async load(id: string, onText?: (text: string, meta: DocMeta) => void): Promise<{ history: History; report: LoadReport; meta: DocMeta }> {
+  /**
+   * `onText` is always called before validation starts. It gets the current text, not yet
+   * validated, or null if that cannot be read.
+   */
+  async load(id: string, onText?: (text: string | null, meta: DocMeta) => void): Promise<{ history: History; report: LoadReport; meta: DocMeta }> {
     const tx = this.db.transaction(['docs', 'nodes', 'versions'])
     const [meta, nodes, versions] = await Promise.all([
       done(tx.objectStore('docs').get(id) as IDBRequest<DocMeta | undefined>),
@@ -118,10 +123,9 @@ export class DocumentStore {
       done(tx.objectStore('versions').getAll(range(id))),
     ])
     if (!meta) throw new MissingDocumentError(id)
-    const text = onText && headText({ nodes, versions, head: meta.head })
-    if (typeof text === 'string') onText!(text, meta)
-    const { history, writer, report } = loadHistory({ nodes: nodes.map(strip), versions: versions.map(strip), head: meta.head, maxLeaf: meta.maxLeaf, lineNames: meta.lineNames })
-    if (report.dropped > 0) await this.quarantine(id, report.kept, versions, nodes)
+    onText?.(headText({ nodes, versions, head: meta.head }), meta)
+    const { history, writer, report } = loadHistory({ nodes: nodes.map(strip), versions: versions.map(strip), head: meta.head, maxLeaf: meta.maxLeaf, lineNames: meta.lineNames, nextNodeId: meta.nextNodeId })
+    if (report.dropped > 0) await this.quarantine(id, history, versions, nodes)
     this.writers.set(history, writer)
     return { history, report, meta }
   }
@@ -129,13 +133,20 @@ export class DocumentStore {
   /**
    * After a damaged load, version ids from `kept` on will be reused by new edits, so the old
    * records must go, or they would reappear under the wrong parents. They are first copied,
-   * with the node records, into the quarantine store, so nothing is destroyed silently.
+   * with the node records, into the quarantine store, so nothing is destroyed silently. The
+   * document's summary is corrected too: its head may be one of the versions that went.
    */
-  private async quarantine(id: string, kept: number, versions: unknown[], nodes: unknown[]): Promise<void> {
+  private async quarantine(id: string, history: History, versions: unknown[], nodes: unknown[]): Promise<void> {
+    const kept = history.size
     const dropped = versions.filter((v) => !(typeof v === 'object' && v !== null && (v as { id?: unknown }).id !== undefined && Number((v as { id: unknown }).id) < kept))
-    const tx = this.db.transaction(['quarantine', 'versions'], 'readwrite')
+    const tx = this.db.transaction(['docs', 'quarantine', 'versions'], 'readwrite')
     tx.objectStore('quarantine').add({ doc: id, at: this.now(), versions: dropped, nodes })
     tx.objectStore('versions').delete(IDBKeyRange.bound([id, kept], [id, Infinity]))
+    const docs = tx.objectStore('docs')
+    const get = docs.get(id) as IDBRequest<DocMeta | undefined>
+    get.onsuccess = () => {
+      if (get.result) docs.put({ ...get.result, head: history.head.id, versions: kept, preview: startOf(history) })
+    }
     await finished(tx)
   }
 
@@ -147,6 +158,11 @@ export class DocumentStore {
       done(tx.objectStore('versions').getAll(range(id))),
     ])
     return { nodes: nodes.map(strip), versions: versions.map(strip) }
+  }
+
+  /** How many recoveries of this document have set records aside. */
+  asideCount(id: string): Promise<number> {
+    return done(this.db.transaction('quarantine').objectStore('quarantine').index('doc').count(id))
   }
 
   /** Records set aside by recoveries of this document, newest last. */
@@ -168,8 +184,7 @@ export class DocumentStore {
         writer = new HistoryWriter(history, { nodes: new Map(), nextNodeId: meta.nextNodeId, versionsStored: false })
         this.writers.set(history, writer)
       }
-      const head = history.head.rope
-      const info = { size: history.size, maxLeaf: history.maxLeaf, preview: head.slice(0, Math.min(120, head.length)) }
+      const info = { size: history.size, maxLeaf: history.maxLeaf, preview: startOf(history) }
       return { writer, batch: writer.collect(), info }
     })
     writer.confirm(batch)

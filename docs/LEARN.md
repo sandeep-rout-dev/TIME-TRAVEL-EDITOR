@@ -436,13 +436,14 @@ Version ids are consecutive numbers, so two writers would both create version 10
 Only what is on screen is drawn, and stops closer than 10 px are merged. The groups are fixed blocks of ids whose size depends only on the zoom. In Chrome, with 7,600 versions, the longest task while dragging was 4.5 ms.
 
 **5. What if saving fails?**
-Nothing is marked as saved until the worker confirms it, so the next attempt includes everything. Retries wait 2, 4, 8 and up to 60 seconds. The page says so, offers a copy to download, and warns before closing.
+Nothing is marked as saved until the worker confirms it, so the next attempt includes everything. Retries wait 2, 4, 8 and up to 60 seconds. The page says so, offers a copy to download, and warns before the tab closes. Going back to the document list doesn't lose anything either: the document stays open in the background until it is saved.
 
 ### What testing found
 
 - A stop on a nearby line could grab the pointer during a drag, and the page moved under the pointer when the text got shorter. Both were seen in the mockup and designed out.
 - Two short branches sharing a row could land on the same spot when zoomed out. A property test found it.
 - The text was meant to appear before the history had loaded, but didn't. Measuring the opening time exposed it.
+- An independent review found 12 more problems, 11 of them reproduced by running the app. The worst: a damaged document could be recovered once and then never opened again, because its summary still pointed at a removed version. Each one now has a test that failed before its fix.
 - 25 bugs were planted on purpose. 19 were caught at first; after new tests, all 25 are.
 
 ### Trade-offs we rejected

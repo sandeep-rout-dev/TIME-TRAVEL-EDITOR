@@ -139,7 +139,7 @@ test('a document deleted in another tab can be kept', async ({ page, context }) 
   expect(await text(page)).toBe('precious words')
 })
 
-test('a failed save says so, keeps trying, and asks before leaving', async ({ page }) => {
+test('a failed save says so and can be retried', async ({ page }) => {
   // Make the worker's writes fail until told otherwise.
   await page.route('**/worker-*.js', async (route) => {
     const r = await route.fetch()
@@ -155,9 +155,6 @@ test('a failed save says so, keeps trying, and asks before leaving', async ({ pa
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download a copy' }).click()
   expect((await download).suggestedFilename()).toBe('Untitled.txt')
-  await page.getByRole('button', { name: 'All documents' }).click()
-  await expect(page.getByRole('dialog')).toContainText('it will be lost')
-  await page.getByRole('button', { name: 'Stay' }).click()
   await broken(false)
   await page.getByRole('button', { name: 'Retry' }).click()
   await expect(status(page)).toHaveText('Saved on this device')

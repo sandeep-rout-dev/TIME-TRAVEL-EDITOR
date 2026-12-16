@@ -1,5 +1,5 @@
 /** The worker's side of the protocol. Free of worker globals, so tests can run it directly. */
-import { CorruptDocumentError, type DocumentStore, gunzip, gzip, type History } from '@rootline/core'
+import { CorruptDocumentError, type DocumentStore, exportHistory, gunzip, gzip, type History } from '@rootline/core'
 import type { FromWorker, OpenResult, Requests, ToWorker } from './protocol.ts'
 
 const PIECE = 2000
@@ -26,14 +26,17 @@ function decode(bytes: Uint8Array): string {
   return text
 }
 
-export function createHost(store: Promise<DocumentStore>, post: (m: FromWorker, transfer?: Transferable[]) => void) {
+export function createHost(store: Promise<DocumentStore>, post: (m: FromWorker) => void) {
   const requests: Requests = {
     list: async () => (await store).list(),
     create: async (title, text = '') => (await (await store).create(title, normalizeLines(text))).id,
     rename: async (id, title) => (await store).rename(id, title),
     remove: async (id) => (await store).remove(id),
     write: async (id, batch, info) => (await store).writeBatch(id, batch, info),
-    exportFile: async (id) => gzip(await (await store).exportJson(id)),
+    async exportFile(id) {
+      const { history, meta, report } = await (await store).load(id)
+      return { file: await gzip(exportHistory(history, meta.title)), dropped: report.dropped }
+    },
     async importFile(name, bytes) {
       const s = await store
       const file = await readFile(name, bytes)
@@ -56,7 +59,7 @@ export function createHost(store: Promise<DocumentStore>, post: (m: FromWorker, 
       for (let i = 0; i < records.length; i += PIECE) post({ n, piece, data: records.slice(i, i + PIECE) })
     }
     pruneLater(s, id, history)
-    return { meta, head, nextNodeId, lineNames, report }
+    return { meta, head, nextNodeId, lineNames, report, aside: await s.asideCount(id) }
   }
 
   /** Cleaning up after the last visit can wait until this one has settled. */
@@ -69,7 +72,7 @@ export function createHost(store: Promise<DocumentStore>, post: (m: FromWorker, 
       const value = op === 'open'
         ? await open(n, args[0] as string)
         : await (requests[op] as (...a: unknown[]) => Promise<unknown>)(...args)
-      post({ n, ok: true, value }, value instanceof Uint8Array ? [value.buffer] : [])
+      post({ n, ok: true, value })
     } catch (e) {
       const { name, message } = e instanceof Error || e instanceof DOMException ? e : new Error(String(e))
       post({ n, ok: false, error: { name, message } })

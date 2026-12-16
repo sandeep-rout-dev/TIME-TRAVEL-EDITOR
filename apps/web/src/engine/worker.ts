@@ -10,5 +10,5 @@ const store = (async () => {
 })()
 store.catch(() => { /* each request reports it */ })
 
-const handle = createHost(store, (m, transfer = []) => postMessage(m, { transfer }))
+const handle = createHost(store, (m) => postMessage(m))
 addEventListener('message', (e) => { void handle(e.data) })

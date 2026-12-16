@@ -6,15 +6,20 @@ type WorkerLike = Pick<Worker, 'postMessage' | 'terminate'> & {
   onerror: ((e: ErrorEvent) => void) | null
 }
 
+/** A worker that stops this often without ever answering cannot be started at all. */
+const HOPELESS = 3
+
 export function connect(start: () => WorkerLike): Storage {
   const waiting = new Map<number, { resolve(v: unknown): void; reject(e: Error): void; on: OpenPieces | undefined }>()
   const restarts = new Set<() => void>()
   let next = 0
-  let worker = launch()
+  let silentStops = 0
+  let worker: WorkerLike | null = launch()
 
   function launch(): WorkerLike {
     const w = start()
     w.onmessage = ({ data }) => {
+      silentStops = 0
       const call = waiting.get(data.n)
       if (!call) return
       if ('piece' in data) {
@@ -30,6 +35,13 @@ export function connect(start: () => WorkerLike): Storage {
       w.terminate()
       const lost = [...waiting.values()]
       waiting.clear()
+      if (++silentStops >= HOPELESS) {
+        // Restarting in a loop would never end. The next request tries once more.
+        worker = null
+        const blocked = Object.assign(new Error('its storage worker could not start'), { name: 'StorageBlockedError' })
+        for (const call of lost) call.reject(blocked)
+        return
+      }
       worker = launch()
       for (const call of lost) call.reject(new Error('storage stopped and was restarted'))
       for (const fn of restarts) fn()
@@ -40,6 +52,7 @@ export function connect(start: () => WorkerLike): Storage {
   const call = <T>(op: Op, args: unknown[], on?: OpenPieces) => new Promise<T>((resolve, reject) => {
     const n = next++
     waiting.set(n, { resolve: resolve as (v: unknown) => void, reject, on })
+    worker ??= launch()
     worker.postMessage({ n, op, args } satisfies ToWorker)
   })
 

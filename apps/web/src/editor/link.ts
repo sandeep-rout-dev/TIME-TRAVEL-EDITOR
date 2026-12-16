@@ -52,6 +52,9 @@ export class EditorLink {
   private readonly onShown: (id: number) => void
   private readonly access = new Compartment()
   private composition = 0
+  private gone = false
+  /** What to do once the word being composed is finished. Only the newest request counts. */
+  private pending: (() => void) | null = null
 
   constructor(parent: HTMLElement, session: DocSession, on: { shown(id: number): void }) {
     this.session = session
@@ -153,6 +156,8 @@ export class EditorLink {
   }
 
   destroy(): void {
+    this.pending = null
+    this.gone = true
     this.view.destroy()
   }
 
@@ -177,12 +182,17 @@ export class EditorLink {
    */
   private settled(act: () => void): void {
     const { view } = this
+    if (this.gone) return
+    if (this.pending) {
+      this.pending = act
+      return
+    }
     if (!view.composing && !view.compositionStarted) return act()
-    let ran = false
+    this.pending = act
     const run = () => {
-      if (ran) return
-      ran = true
-      act()
+      const newest = this.pending
+      this.pending = null
+      newest?.()
     }
     // CodeMirror reads the final text shortly after the event.
     view.contentDOM.addEventListener('compositionend', () => setTimeout(run, 80), { once: true })

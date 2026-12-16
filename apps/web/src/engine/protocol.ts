@@ -2,8 +2,8 @@
 import type { BatchInfo, DocMeta, LoadReport, NodeRecord, SaveBatch, VersionRecord } from '@rootline/core'
 
 export interface OpenPieces {
-  /** The current text, before anything is validated. */
-  text(head: string, meta: DocMeta): void
+  /** Always first: the current text before anything is validated, or null if it cannot be read. */
+  text(head: string | null, meta: DocMeta): void
   nodes(records: NodeRecord[]): void
   versions(records: VersionRecord[]): void
 }
@@ -14,6 +14,8 @@ export interface OpenResult {
   nextNodeId: number
   lineNames: [number, string][]
   report: LoadReport
+  /** How many times damaged versions of this document have been set aside. */
+  aside: number
 }
 
 /** Plain requests: arguments in, one answer out. */
@@ -23,8 +25,8 @@ export interface Requests {
   rename(id: string, title: string): Promise<void>
   remove(id: string): Promise<void>
   write(id: string, batch: SaveBatch, info: BatchInfo): Promise<void>
-  /** The whole history, compressed. */
-  exportFile(id: string): Promise<Uint8Array>
+  /** The whole history, compressed. `dropped`: damaged versions left out. */
+  exportFile(id: string): Promise<{ file: Uint8Array; dropped: number }>
   /** A history file, compressed or not, or a plain text file. `dropped`: damaged versions left out. */
   importFile(name: string, bytes: Uint8Array): Promise<{ id: string; dropped: number }>
   /** Records set aside after damage, or everything stored if the document cannot be opened. JSON. */

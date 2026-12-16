@@ -37,7 +37,7 @@ describe('saving', () => {
         on.text('start', { title: 'T' } as never)
         on.nodes(structuredClone(stored.nodes))
         on.versions(structuredClone(stored.versions))
-        return { meta: { title: 'T' } as never, head: 0, nextNodeId: stored.nextNodeId, lineNames: [], report: { kept: 1, dropped: 0, problem: null } }
+        return { meta: { title: 'T' } as never, head: 0, nextNodeId: stored.nextNodeId, lineNames: [], aside: 0, report: { kept: 1, dropped: 0, problem: null } }
       },
       write(_id, batch) { writes.push(batch); return next() },
       onRestart(fn) { restarted = fn; return () => {} },
@@ -260,6 +260,32 @@ describe('with real storage', () => {
     await ready(c)
     expect([c.history.size, c.history.text(), c.history.text(0)]).toEqual([2, 'kept start', 'start'])
     await c.close()
+  })
+
+  test('leaving with unsaved writing keeps the session until it is saved', async () => {
+    const { storage } = joined()
+    const id = await storage.create('Essay', 'start')
+    const p = page()
+    const s = DocSession.open(storage, id, { page: p })
+    await ready(s)
+    const write = storage.write
+    storage.write = async () => { throw new Error('full') }
+    s.history.insert(0, 'kept ')
+    s.changed()
+    await s.close()
+    let ended = false
+    void s.ended.then(() => { ended = true })
+    await new Promise((ok) => setTimeout(ok, 20))
+    expect([ended, s.getView().save, p.leaving()]).toEqual([false, 'failed', true])
+    s.resume()
+    await s.flush() // the attempt that asking about closing started
+    storage.write = write
+    await s.retry()
+    await new Promise((ok) => setTimeout(ok, 20))
+    expect([ended, s.getView().save]).toEqual([false, 'saved']) // the user came back
+    await s.close()
+    await s.ended
+    expect((await storage.list())[0]!.preview).toBe('kept start')
   })
 
   test('a worker that stops while opening is asked again', async () => {

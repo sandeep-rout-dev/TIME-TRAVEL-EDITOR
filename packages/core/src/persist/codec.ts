@@ -61,6 +61,8 @@ export interface LoadInput {
   maxLeaf: number
   /** Missing in documents saved before lines had names. */
   lineNames?: unknown
+  /** First id never used, if known. Unused nodes may be gone, so the records alone cannot tell. */
+  nextNodeId?: number
 }
 
 export interface LoadReport {
@@ -384,7 +386,7 @@ export function loadHistory(input: LoadInput): { history: History; writer: Histo
   const known = new Map<Node, { id: number; hash: number }>()
   for (const [id, n] of nodes.built) known.set(n, { id, hash: nodes.hashes.get(id)! })
   // Versions after a damaged one are still in storage; new versions will overwrite them.
-  const writer = new HistoryWriter(history, { nodes: known, nextNodeId: nodes.maxId + 1, versionsStored: true })
+  const writer = new HistoryWriter(history, { nodes: known, nextNodeId: Math.max(isInt(input.nextNodeId) ? input.nextNodeId : 0, nodes.maxId + 1), versionsStored: true })
   return { history, writer, report: { kept: kept.length, dropped: Math.max(0, stored - kept.length), problem } }
 }
 

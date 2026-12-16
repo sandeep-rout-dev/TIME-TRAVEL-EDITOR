@@ -16,6 +16,8 @@ export interface SessionView {
   previewText: string
   save: SaveState
   report: LoadReport | null
+  /** How many times damaged versions have been set aside, now or earlier. */
+  aside: number
   /** Why the document could not be opened or saved. */
   problem: string
   /** While locked: the other window has closed, so this one may take over. */
@@ -48,7 +50,7 @@ export class DocSession {
   private readonly coalesce: CoalesceOptions
   private readonly listeners = new Set<() => void>()
   private readonly end = new AbortController()
-  private view: SessionView = { phase: 'loading', meta: null, previewText: '', save: 'saved', report: null, problem: '', available: false, revision: 0 }
+  private view: SessionView = { phase: 'loading', meta: null, previewText: '', save: 'saved', report: null, aside: 0, problem: '', available: false, revision: 0 }
   private writer: HistoryWriter | null = null
   private releaseLock: () => void = () => {}
   private dirty = false
@@ -56,6 +58,11 @@ export class DocSession {
   private timer: ReturnType<typeof setTimeout> | undefined
   private writing: Promise<void> | null = null
   private failures = 0
+  /** The user has left; end as soon as everything is saved. */
+  private leaving = false
+  private finished: () => void = () => {}
+  /** Resolves when the session has let go of the document. */
+  readonly ended = new Promise<void>((ok) => { this.finished = ok })
 
   private constructor(storage: Storage, id: string, page: Page, coalesce: CoalesceOptions) {
     this.coalesce = coalesce
@@ -134,19 +141,18 @@ export class DocSession {
       const r = await this.storage.open(this.id, {
         text: (previewText, meta) => {
           pieces = new HistoryAssembler(meta.maxLeaf)
-          this.set({ previewText, meta })
+          this.set({ previewText: previewText ?? '', meta })
         },
         nodes: (n) => build(n, (a, x) => a.addNodes(x)),
         versions: (v) => build(v, (a, x) => a.putVersions(x)),
       })
-      pieces ??= new HistoryAssembler(r.meta.maxLeaf)
       await busy
       if (this.end.signal.aborted) return
-      const done = pieces.finish(r.head, r.nextNodeId, r.lineNames)
+      const done = pieces!.finish(r.head, r.nextNodeId, r.lineNames)
       done.history.configure(this.coalesce)
       this.history = done.history
       this.writer = done.writer
-      this.set({ phase: then, meta: r.meta, report: r.report, previewText: '', save: 'saved', revision: this.view.revision + 1 })
+      this.set({ phase: then, meta: r.meta, report: r.report, aside: r.aside, previewText: '', save: 'saved', revision: this.view.revision + 1 })
     } catch (e) {
       if (this.end.signal.aborted) return
       const problem = e instanceof Error ? e.message : String(e)
@@ -213,6 +219,7 @@ export class DocSession {
       }
     }
     this.set({ save: 'saved', problem: '' })
+    if (this.leaving) this.finish()
   }
 
   async rename(title: string): Promise<void> {
@@ -223,15 +230,37 @@ export class DocSession {
   /** Stores the whole history as a new document and returns its id. */
   async saveAsCopy(title: string): Promise<string> {
     const id = await storeNew(this.storage, title, this.history)
-    if (this.view.save === 'deleted') this.dirty = false // the work is safe now
+    if (this.view.save === 'deleted') this.discard() // the work is safe now
     return id
   }
 
+  /**
+   * Call when the user leaves. With everything saved, the session ends. Otherwise it stays
+   * alive, holding the document and trying to save, until it succeeds or `discard` is called.
+   */
   async close(): Promise<void> {
     if (this.end.signal.aborted) return
+    this.leaving = true
     await this.flush()
+    if (this.leaving && !this.dirty) this.finish()
+  }
+
+  /** The user has come back before the session ended. */
+  resume(): void {
+    this.leaving = false
+  }
+
+  /** Ends the session, giving up anything unsaved. */
+  discard(): void {
+    this.dirty = false
+    this.finish()
+  }
+
+  private finish(): void {
+    if (this.end.signal.aborted) return
     clearTimeout(this.timer)
     this.end.abort()
     this.releaseLock()
+    this.finished()
   }
 }

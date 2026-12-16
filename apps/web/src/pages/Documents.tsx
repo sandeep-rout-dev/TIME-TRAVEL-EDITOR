@@ -3,6 +3,7 @@ import { Ellipsis, Plus, Settings as Gear, Upload } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { download, plural, storage, storeNew } from '../engine/app.ts'
+import { onDocumentsChanged, useUnsaved } from '../engine/open.ts'
 import { buildSample, SAMPLE_TITLE } from '../features/sample.ts'
 import { SettingsDialog } from '../features/Settings.tsx'
 import { when } from '../map/LineMap.tsx'
@@ -34,6 +35,7 @@ export function Documents() {
   const [atRisk, setAtRisk] = useState(false)
   const file = useRef<HTMLInputElement>(null)
   const [, go] = useLocation()
+  const unsaved = useUnsaved()
 
   const refresh = useCallback(async () => {
     try {
@@ -49,8 +51,12 @@ export function Documents() {
     void refresh()
     const again = () => { if (document.visibilityState === 'visible') void refresh() }
     document.addEventListener('visibilitychange', again)
+    const stop = onDocumentsChanged(() => void refresh())
     void navigator.storage?.persist?.().then((kept) => setAtRisk(!kept && !recall(WARNED)))
-    return () => document.removeEventListener('visibilitychange', again)
+    return () => {
+      document.removeEventListener('visibilitychange', again)
+      stop()
+    }
   }, [refresh])
 
   /** Runs an action and says so if it fails. */
@@ -90,6 +96,19 @@ export function Documents() {
         </div>
 
         <div className="mt-6 grid gap-3 [&>[role]]:rounded-panel [&>[role]]:border">
+          {unsaved.map((u) => (
+            <Notice
+              key={u.id} tone="problem"
+              actions={u.save === 'deleted' ? <>
+                <Button onClick={() => void attempt('Could not keep it', async () => { await u.session.saveAsCopy(`${u.title} (copy)`) })}>Keep it as a new document</Button>
+                <Button onClick={() => u.session.discard()}>Discard</Button>
+              </> : <Link href={`/app/${u.id}`} className="inline-flex h-9 items-center rounded-control border border-control bg-sheet px-3 hover:bg-bg">Open it</Link>}
+            >
+              {u.save === 'deleted'
+                ? <>“{u.title}” was deleted in another tab, but has writing that isn’t saved anywhere else.</>
+                : <>“{u.title}” has writing that could not be saved ({u.problem}). Rootline will keep trying while this tab is open.</>}
+            </Notice>
+          ))}
           {note && <Notice tone={note.bad ? 'problem' : 'info'} actions={<Button onClick={() => setNote(null)}>Dismiss</Button>}>{note.text}</Notice>}
           {atRisk && docs && (
             <Notice actions={<Button onClick={() => { remember(WARNED); setAtRisk(false) }}>Got it</Button>}>
@@ -124,7 +143,11 @@ export function Documents() {
                 <div className="relative">
                   <Menu trigger={<Button kind="quiet" icon aria-label={`Options for ${d.title}`}><Ellipsis size={18} /></Button>}>
                     <MenuItem onSelect={() => ask({ what: 'rename', doc: d })}>Rename</MenuItem>
-                    <MenuItem onSelect={() => void attempt('Could not download it', async () => download(`${d.title}.rootline`, await storage().exportFile(d.id)))}>Download the whole history</MenuItem>
+                    <MenuItem onSelect={() => void attempt('Could not download it', async () => {
+                      const { file: data, dropped } = await storage().exportFile(d.id)
+                      download(`${d.title}.rootline`, data)
+                      if (dropped > 0) setNote({ bad: true, text: `The download of “${d.title}” is missing ${plural(dropped, 'damaged version')} that could not be read. Open the document to download what was set aside.` })
+                    })}>Download the whole history</MenuItem>
                     <MenuItem className="text-danger" onSelect={() => ask({ what: 'delete', doc: d })}>Delete</MenuItem>
                   </Menu>
                 </div>

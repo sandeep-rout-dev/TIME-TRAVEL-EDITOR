@@ -3,8 +3,10 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useS
 import { Link, useLocation } from 'wouter'
 import { Editor } from '../editor/Editor.tsx'
 import type { EditorLink } from '../editor/link.ts'
+import { exportHistory, gzip } from '@rootline/core'
 import { download, plural, storage } from '../engine/app.ts'
-import { DocSession, type SessionView } from '../engine/session.ts'
+import { enter, leave as leaveDocument } from '../engine/open.ts'
+import type { DocSession, SessionView } from '../engine/session.ts'
 import { type Command, KEYS, keysFor, matches } from '../features/commands.ts'
 import { Palette } from '../features/Palette.tsx'
 import { SettingsDialog } from '../features/Settings.tsx'
@@ -17,14 +19,14 @@ const NARROW = 768
 export function EditorPage({ id }: { id: string }) {
   const [session, setSession] = useState<DocSession | null>(null)
   useEffect(() => {
-    const s = DocSession.open(storage(), id, { coalesce: { pauseMs: getSettings().pause * 1000 } })
+    const s = enter(id, getSettings().pause * 1000)
     setSession(s)
-    return () => { void s.close() }
+    return () => leaveDocument(s)
   }, [id])
   return session && session.id === id ? <Open key={id} session={session} /> : null
 }
 
-type Asking = { what: 'line'; line: number } | { what: 'bookmark'; version: number } | { what: 'leave' } | null
+type Asking = { what: 'line'; line: number } | { what: 'bookmark'; version: number } | null
 
 function Open({ session }: { session: DocSession }) {
   const view = useSyncExternalStore(session.subscribe, session.getView)
@@ -36,6 +38,7 @@ function Open({ session }: { session: DocSession }) {
   const [palette, setPalette] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [damageSeen, setDamageSeen] = useState(false)
+  const [oops, setOops] = useState('')
   const { phase, save } = view
   const open = phase === 'ready' || phase === 'locked'
   const writable = phase === 'ready'
@@ -49,22 +52,22 @@ function Open({ session }: { session: DocSession }) {
     preview: (v: number) => link?.preview(v),
     land: (v: number) => link?.land(v),
     cancelPreview: () => link?.cancelPreview(),
+    focus: () => link?.focus(),
   }), [link])
 
-  const leave = () => {
-    if (save === 'failed' || save === 'deleted') ask({ what: 'leave' })
-    else go('/app')
-  }
+  const leave = () => go('/app')
   const saveText = () => download(`${title}.txt`, h.text(shown), 'text/plain;charset=utf-8')
-  const saveFile = async () => {
-    await session.flush()
-    download(`${title}.rootline`, await storage().exportFile(session.id))
-  }
+  /** From the page's own history, so it is complete even when saving is the problem. */
+  const saveFile = async () => download(`${title}.rootline`, await gzip(exportHistory(h, title)))
+  const saveAside = async () => download(`${title} set aside.json`, await storage().rescued(session.id), 'application/json')
   /** Leaves out storage, for when storage is the problem. */
   const saveCopy = () => download(`${title}.txt`, h.text(), 'text/plain;charset=utf-8')
   const keepCopy = async () => {
-    const copy = await session.saveAsCopy(`${title} (copy)`)
-    go(`/app/${copy}`)
+    try {
+      go(`/app/${await session.saveAsCopy(`${title} (copy)`)}`)
+    } catch (e) {
+      setOops(`Could not keep it: ${e instanceof Error ? e.message : e}`)
+    }
   }
 
   const commands: Command[] = [
@@ -120,7 +123,7 @@ function Open({ session }: { session: DocSession }) {
     )
   }
   if (phase === 'blocked') {
-    return <Stuck title="Rootline can’t reach its storage" actions={<Button onClick={() => location.reload()}>Try again</Button>}>Your browser may be blocking storage for this site, or the disk may be full. ({view.problem})</Stuck>
+    return <Stuck title="Rootline can’t reach its storage" actions={<><Button onClick={() => location.reload()}>Try again</Button><Button onClick={async () => download('document-data.json', await storage().rescued(session.id), 'application/json')}>Download its raw data</Button></>}>Your browser may be blocking storage for this site, or the disk may be full. ({view.problem})</Stuck>
   }
 
   const old = writable && shown === h.head.id && h.children(shown).some((c) => h.parent(c) === shown)
@@ -135,6 +138,7 @@ function Open({ session }: { session: DocSession }) {
           <Menu trigger={<Button kind="quiet" icon aria-label="Download" title="Download" disabled={!open}><Download size={17} /></Button>}>
             <MenuItem onSelect={saveText}>This version as text</MenuItem>
             <MenuItem onSelect={() => void saveFile()}>The whole history</MenuItem>
+            {view.aside > 0 && <MenuItem onSelect={() => void saveAside()}>Versions set aside as damaged</MenuItem>}
           </Menu>
           <Tip text={mapOpen ? 'Hide the map' : 'Show the map'}><Button kind="quiet" icon aria-label="Map" aria-pressed={mapOpen} onClick={() => changeSettings({ mapOpen: !mapOpen })}><PanelBottom size={17} /></Button></Tip>
           <Tip text="Settings"><Button kind="quiet" icon aria-label="Settings" onClick={() => setSettingsOpen(true)}><Gear size={17} /></Button></Tip>
@@ -151,7 +155,7 @@ function Open({ session }: { session: DocSession }) {
         <Notice
           tone="problem"
           actions={<>
-            <Button onClick={async () => download(`${title} set aside.json`, await storage().rescued(session.id), 'application/json')}>Download them</Button>
+            <Button onClick={() => void saveAside()}>Download them</Button>
             <Button onClick={() => setDamageSeen(true)}>Dismiss</Button>
           </>}
         >
@@ -165,7 +169,7 @@ function Open({ session }: { session: DocSession }) {
       )}
       {save === 'deleted' && (
         <Notice tone="problem" actions={<Button onClick={() => void keepCopy()}>Keep it as a new document</Button>}>
-          This document was deleted in another tab. What you see here is no longer saved.
+          This document was deleted in another tab. What you see here is no longer saved. {oops && <strong className="font-semibold">{oops}</strong>}
         </Notice>
       )}
 
@@ -212,13 +216,6 @@ function Open({ session }: { session: DocSession }) {
           }}
         />
       )}
-      <Dialog open={asking?.what === 'leave'} onClose={() => ask(null)} title="Leave without saving?" description="Your latest writing is not saved. If you leave now, it will be lost.">
-        <div className="mt-5 flex justify-end gap-2">
-          <Button onClick={saveCopy}>Download a copy</Button>
-          <Button onClick={() => ask(null)}>Stay</Button>
-          <Button kind="danger" onClick={() => go('/app')}>Leave</Button>
-        </div>
-      </Dialog>
     </div>
   )
 }
@@ -227,11 +224,17 @@ const STATUS: Record<SessionView['save'], string> = { saving: 'Saving', saved: '
 
 function Title({ title, disabled, onRename }: { title: string; disabled: boolean; onRename(t: string): Promise<void> }) {
   const [text, setText] = useState(title)
+  const sent = useRef(title)
   const done = () => {
     const t = text.trim()
-    if (!t || t === title) return setText(title)
-    onRename(t).catch(() => setText(title))
+    if (!t || t === sent.current) return setText(sent.current)
+    sent.current = t
+    onRename(t).catch(() => { sent.current = title; setText(title) })
   }
+  // Going back in the browser removes the field without a blur event.
+  const finish = useRef(done)
+  finish.current = done
+  useEffect(() => () => finish.current(), [])
   return (
     <input
       aria-label="Document title" value={text} disabled={disabled} onChange={(e) => setText(e.target.value)} onBlur={done}

@@ -54,3 +54,7 @@
 | 50 | While dragging, distance down counts four times as much as distance across | Nearest stop | The pointer stays on its line instead of jumping to a neighbour |
 | 51 | Failed saves are retried after 2, 4, 8 … 60 s, with everything still unsaved included | Retry at once; give up | Safe with a full disk, and recovers by itself |
 | 52 | Interface controls are written by hand in the shadcn/ui style on Radix | Generate them with its command-line tool | The tool adds its own colour system beside ours |
+| 53 | Leaving a document with unsaved writing keeps its session alive: it holds the lock, keeps retrying, and the document list says so with a way back | Ask before leaving | A dialog can't cover the browser's Back button, where writing was lost without a word |
+| 54 | Recovering from damage corrects the document's summary in the same transaction | Remove the bad records only | The summary still pointed at a removed version, so the document opened once and never again |
+| 55 | The next node id is stored and never goes down | Highest stored id + 1 | After clean-up the highest ids could be gone, be used again, and then be deleted by a late clean-up |
+| 56 | A worker that stops 3 times without answering is not restarted until the next request | Always restart | A missing script caused hundreds of restarts in seconds |

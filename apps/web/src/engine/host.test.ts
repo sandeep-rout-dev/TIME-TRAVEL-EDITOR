@@ -11,7 +11,7 @@ async function openAll(storage: ReturnType<typeof joined>['storage'], id: string
   let text = ''
   const a = new HistoryAssembler(256)
   const on: OpenPieces = {
-    text(t) { text = t; order.push('text') },
+    text(t) { text = t ?? ''; order.push('text') },
     nodes(r) { a.addNodes(r); order.push(`nodes ${r.length}`) },
     versions(r) { a.putVersions(r); order.push(`versions ${r.length}`) },
   }
@@ -55,7 +55,8 @@ test('errors arrive with their name and message', async () => {
 test('a history file comes back as an equal document, and a text file becomes a new one', async () => {
   const { storage } = joined()
   const id = await storage.create('Essay', 'words')
-  const file = await storage.exportFile(id)
+  const { file, dropped } = await storage.exportFile(id)
+  expect(dropped).toBe(0)
   expect(importHistory(await gunzip(file)).title).toBe('Essay')
   for (const [name, bytes] of [['a.rootline', file], ['a.json', utf8(await gunzip(file))]] as const) {
     const copy = await storage.importFile(name, bytes)
@@ -103,4 +104,14 @@ test('when the worker stops, waiting requests fail, listeners hear of it and new
   await expect(lost).rejects.toThrow('restarted')
   expect([restarts, workers.length]).toEqual([1, 2])
   expect(await storage.list()).toMatchObject([{ id }])
+})
+
+test('a worker that never answers is given up on, and the next request tries again', async () => {
+  const { storage, crash, workers } = joined()
+  const lost = [storage.list()]
+  for (let i = 0; i < 3; i++) crash()
+  await expect(lost[0]).rejects.toThrow('restarted')
+  expect(workers.length).toBe(3)
+  expect(await storage.list()).toEqual([])
+  expect(workers.length).toBe(4)
 })

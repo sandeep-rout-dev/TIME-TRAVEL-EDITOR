@@ -12,7 +12,7 @@ const EDGE = 28
 const CLOSEST = 60
 const COLOURS = 6
 
-export interface MapTarget { preview(id: number): void; land(id: number): void; cancelPreview(): void }
+export interface MapTarget { preview(id: number): void; land(id: number): void; cancelPreview(): void; focus(): void }
 
 export const lineColour = (h: History, line: number) => `var(--line-${(h.lines().indexOf(line) % COLOURS) + 1})`
 
@@ -71,12 +71,19 @@ export function LineMap({ history: h, revision, shown, target, actions }: {
     return () => o.disconnect()
   }, [])
 
-  const reveal = useCallback((id: number) => setView((v) => {
-    const c = clamp(v, now.current.layout.h.size)
-    const x = xOf(c, id)
-    if (x >= EDGE && x <= c.width - EDGE) return v
-    return { ...c, from: id - (x < EDGE ? EDGE : c.width - EDGE) / c.pxPerVersion }
-  }), [])
+  const reveal = useCallback((id: number) => {
+    const { h: current, rowOf } = now.current.layout
+    const el = box.current!
+    const y = rowY(rowOf.get(current.lineOf(id))!)
+    if (y < el.scrollTop + TOP) el.scrollTop = y - TOP
+    else if (y > el.scrollTop + el.clientHeight - 18) el.scrollTop = y - el.clientHeight + 18
+    setView((v) => {
+      const c = clamp(v, current.size)
+      const x = xOf(c, id)
+      if (x >= EDGE && x <= c.width - EDGE) return v
+      return { ...c, from: id - (x < EDGE ? EDGE : c.width - EDGE) / c.pxPerVersion }
+    })
+  }, [])
 
   useEffect(() => { if (follow.current) reveal(h.head.id) }, [h, revision, reveal])
 
@@ -100,10 +107,13 @@ export function LineMap({ history: h, revision, shown, target, actions }: {
   useEffect(() => {
     const el = svg.current!
     const onWheel = (e: WheelEvent) => {
-      e.preventDefault()
       setHover(null)
+      const across = e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)
+      // With more rows than fit, the plain wheel scrolls them; Ctrl and the wheel still zooms.
+      if (!across && !e.ctrlKey && box.current!.scrollHeight > box.current!.clientHeight + 1) return
+      e.preventDefault()
       const sideways = e.shiftKey ? e.deltaY || e.deltaX : e.deltaX
-      if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) look((v) => ({ ...v, from: v.from + sideways / v.pxPerVersion }))
+      if (across) look((v) => ({ ...v, from: v.from + sideways / v.pxPerVersion }))
       else zoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), e.clientX - el.getBoundingClientRect().left)
     }
     el.addEventListener('wheel', onWheel, { passive: false })
@@ -112,7 +122,7 @@ export function LineMap({ history: h, revision, shown, target, actions }: {
 
   // ------------------------------------------------------------ dragging
 
-  const drag = useRef<{ x: number; y: number; frame: number; id: number | null } | null>(null)
+  const drag = useRef<{ clientX: number; clientY: number; frame: number; id: number | null } | null>(null)
   const fingers = useRef(new Map<number, { x: number; y: number }>())
   const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const targetRef = useRef(target)
@@ -138,9 +148,13 @@ export function LineMap({ history: h, revision, shown, target, actions }: {
     const d = drag.current
     if (!d) return
     const { width } = now.current.view
-    const pull = d.x < EDGE ? d.x - EDGE : d.x > width - EDGE ? d.x - (width - EDGE) : 0
+    const p = at(d)
+    const pull = p.x < EDGE ? p.x - EDGE : p.x > width - EDGE ? p.x - (width - EDGE) : 0
     if (pull) look((v) => ({ ...v, from: v.from + pull / 2 / v.pxPerVersion }))
-    const id = find(d)
+    const b = box.current!.getBoundingClientRect()
+    if (d.clientY < b.top + 8) box.current!.scrollTop -= 6
+    else if (d.clientY > b.bottom - 8) box.current!.scrollTop += 6
+    const id = find(p)
     if (id !== null && id !== d.id) {
       d.id = id
       targetRef.current.preview(id)
@@ -159,8 +173,7 @@ export function LineMap({ history: h, revision, shown, target, actions }: {
     return () => {
       removeEventListener('keydown', onKey, true)
       clearTimeout(hoverTimer.current)
-      if (drag.current) cancelAnimationFrame(drag.current.frame)
-      drag.current = null
+      endDrag('cancel')
     }
   }, [endDrag])
 
@@ -172,7 +185,7 @@ export function LineMap({ history: h, revision, shown, target, actions }: {
     clearTimeout(hoverTimer.current)
     setHover(null)
     if (fingers.current.size > 1) return endDrag('cancel') // a pinch, not a drag
-    drag.current = { ...p, frame: 0, id: null }
+    drag.current = { clientX: e.clientX, clientY: e.clientY, frame: 0, id: null }
     tick()
   }
   const onMove = (e: ReactPointerEvent<SVGSVGElement>) => {
@@ -186,8 +199,8 @@ export function LineMap({ history: h, revision, shown, target, actions }: {
       return
     }
     if (drag.current) {
-      drag.current.x = p.x
-      drag.current.y = p.y
+      drag.current.clientX = e.clientX
+      drag.current.clientY = e.clientY
       return
     }
     clearTimeout(hoverTimer.current)
@@ -203,10 +216,11 @@ export function LineMap({ history: h, revision, shown, target, actions }: {
   const onUp = (e: ReactPointerEvent<SVGSVGElement>) => {
     fingers.current.delete(e.pointerId)
     if (!drag.current) return
-    Object.assign(drag.current, at(e))
-    const id = find(drag.current)
+    const id = find(at(e))
     if (id !== null) drag.current.id = id
     endDrag('land')
+    // So that typing works straight away. On a touch screen this would open the keyboard.
+    if (e.pointerType === 'mouse') target.focus()
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -268,7 +282,7 @@ export function LineMap({ history: h, revision, shown, target, actions }: {
         <svg
           ref={svg} width="100%" height={height} tabIndex={0} role="slider" aria-label="History" aria-orientation="horizontal"
           aria-valuemin={0} aria-valuemax={size - 1} aria-valuenow={shown} aria-valuetext={`Version ${shown}, ${v.label ?? summary}, ${line}`}
-          className="block min-h-full cursor-grab touch-none select-none active:cursor-grabbing -outline-offset-2"
+          className="block min-h-full cursor-grab touch-pan-y select-none active:cursor-grabbing -outline-offset-2"
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
           onPointerCancel={(e) => { fingers.current.delete(e.pointerId); endDrag('cancel') }}
           onPointerLeave={() => { clearTimeout(hoverTimer.current); setHover(null) }}
