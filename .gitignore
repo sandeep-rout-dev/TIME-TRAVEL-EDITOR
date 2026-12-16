@@ -15,3 +15,7 @@ coverage/
 .cache/
 .DS_Store
 Thumbs.db
+
+# browser test output
+test-results/
+playwright-report/
