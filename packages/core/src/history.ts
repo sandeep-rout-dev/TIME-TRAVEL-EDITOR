@@ -112,6 +112,10 @@ export class History {
   private readonly preferred: number[] = []
   /** Binary lifting: jumps[id][k] is the ancestor 2^k levels above id. */
   private readonly jumps: Int32Array[] = []
+  /** The line (branch, as a map draws it) of each version, named by the line's first version. */
+  private readonly lineIds: number[] = []
+  private readonly starts: number[] = []
+  private readonly names = new Map<number, string>()
   private headId = 0
   private open: Open | null = null
   private readonly pauseMs: number
@@ -144,6 +148,8 @@ export class History {
     h.childLists.length = 0
     h.preferred.length = 0
     h.jumps.length = 0
+    h.lineIds.length = 0
+    h.starts.length = 0
     for (const v of versions) {
       const parent = v.parents[0]
       h.add({ ...v, sealed: true, depth: parent === undefined ? 0 : h.versions[parent]!.depth + 1 })
@@ -434,6 +440,42 @@ export class History {
     return 0
   }
 
+  // ------------------------------------------------------------ lines
+
+  /**
+   * The line a version is on, as the id of that line's first version; 0 is the main line.
+   * A version's first child continues its line and later children start new ones, so a
+   * version never changes line. A merge is a child only of the version it was merged into.
+   */
+  lineOf(id: number): number {
+    this.version(id)
+    return this.lineIds[id]!
+  }
+
+  /** All lines, oldest first. */
+  lines(): readonly number[] {
+    return this.starts
+  }
+
+  /** Names the user gave. See `lineName` for what to show. */
+  get lineNames(): ReadonlyMap<number, string> {
+    return this.names
+  }
+
+  lineName(line: number): string {
+    const i = this.starts.indexOf(line)
+    if (i === -1) throw new RangeError(`no line ${line}`)
+    return this.names.get(line) ?? (i === 0 ? 'Main' : `Branch ${i + 1}`)
+  }
+
+  /** An empty name brings the default one back. */
+  nameLine(line: number, name: string): void {
+    if (!this.starts.includes(line)) throw new RangeError(`no line ${line}`)
+    const n = name.trim()
+    if (n) this.names.set(line, n)
+    else this.names.delete(line)
+  }
+
   // ------------------------------------------------------------ bookmarks
 
   bookmark(id: number, label: string): Version {
@@ -460,6 +502,9 @@ export class History {
     this.versions.push(Object.freeze(v))
     this.childLists.push([])
     const parent = v.parents[0]
+    const startsLine = parent === undefined || this.childLists[parent]!.some((c) => this.versions[c]!.parents[0] === parent)
+    this.lineIds.push(startsLine ? v.id : this.lineIds[parent]!)
+    if (startsLine) this.starts.push(v.id)
     const jumps: number[] = []
     for (const p of v.parents) this.childLists[p]!.push(v.id)
     if (parent !== undefined) {
