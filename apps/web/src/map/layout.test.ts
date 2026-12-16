@@ -1,7 +1,7 @@
 import { History } from '@rootline/core'
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { layoutMap, pick, step, stopsIn, type View } from './layout.ts'
+import { layoutMap, litIn, pick, step, stopsIn, type View } from './layout.ts'
 import { frac, histories, longHistory } from './testing.ts'
 
 const NONE: ReadonlySet<number> = new Set()
@@ -151,4 +151,10 @@ test('7,600 versions on 200 lines are laid out fast enough for every keystroke',
   for (const pxPerVersion of [0.15, 2, 40]) {
     expect(median(() => stopsIn(l, { from: 1000, pxPerVersion, width: 1200 }, NONE))).toBeLessThan(2)
   }
+})
+
+test('a stop is lit when any of its versions is', () => {
+  const stop = { line: 0, row: 0, x: 0, versions: [4, 5, 6] }
+  expect(litIn(stop, (v) => v === 5)).toBe(true)
+  expect(litIn(stop, (v) => v === 7)).toBe(false)
 })

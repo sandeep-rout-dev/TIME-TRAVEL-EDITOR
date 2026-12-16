@@ -17,15 +17,21 @@ export const KEYS = {
   forward: { pc: 'Alt .', mac: 'Ctrl .' },
   bookmark: { pc: 'Alt K', mac: 'Ctrl Shift K' },
   map: { pc: 'Alt M', mac: 'Ctrl M' },
+  compare: { pc: 'Alt C', mac: 'Ctrl C' },
+  search: { pc: 'Ctrl Shift F', mac: '⌘ Shift F' },
+  ages: { pc: 'Alt B', mac: 'Ctrl B' },
+  previous: { pc: 'Alt ArrowUp', mac: 'Ctrl Shift ArrowUp' },
+  next: { pc: 'Alt ArrowDown', mac: 'Ctrl Shift ArrowDown' },
 } satisfies Record<string, Keys>
 
 export const isMac = typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform)
-export const keysFor = (k: Keys, mac = isMac) => (mac ? k.mac : k.pc)
+/** The keys as the interface writes them. */
+export const keysFor = (k: Keys, mac = isMac) => (mac ? k.mac : k.pc).replace('ArrowUp', '↑').replace('ArrowDown', '↓')
 
 type KeyEvent = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>
 
 export function matches(e: KeyEvent, keys: Keys, mac = isMac): boolean {
-  const parts = keysFor(keys, mac).split(' ')
+  const parts = (mac ? keys.mac : keys.pc).split(' ')
   const key = parts.pop()!.toLowerCase()
   const want = (m: string) => parts.includes(m)
   if (e.ctrlKey !== want('Ctrl') || e.altKey !== want('Alt') || e.shiftKey !== want('Shift') || e.metaKey !== want('⌘')) return false

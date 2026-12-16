@@ -109,6 +109,9 @@ export function stopsIn(l: MapLayout, view: View, keep: ReadonlySet<number>): St
   return stops
 }
 
+/** Whether a stop holds a version that `lit` picks out. */
+export const litIn = (stop: Stop, lit: (version: number) => boolean) => stop.versions.some(lit)
+
 /**
  * The version under the pointer, where `y` is measured from the middle of the top row.
  * Distance down counts four times as much, so a drag stays on its line.

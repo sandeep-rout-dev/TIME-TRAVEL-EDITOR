@@ -23,6 +23,20 @@ function contrast(a: string, b: string): number {
   return (hi! + 0.05) / (lo! + 0.05)
 }
 
+/** What the browser makes of `color-mix(in srgb, a percent%, b)`. */
+const mix = (a: string, b: string, percent: number) => `#${[1, 3, 5].map((i) => {
+  const [x, y] = [a, b].map((hex) => parseInt(hex.slice(i, i + 2), 16)) as [number, number]
+  return Math.round((x * percent + y * (100 - percent)) / 100).toString(16).padStart(2, '0')
+}).join('')}`
+const AGES = [...css.matchAll(/\.age-(\d) \{ color: color-mix\(in srgb, var\(--age\) (\d+)%, var\(--ink\)\); \}/g)].map((m) => Number(m[2]))
+
+test('word ages have five steps, from the line colour towards plain ink', () => {
+  expect(AGES).toHaveLength(5)
+  expect(AGES[0]).toBe(100)
+  expect([...AGES].sort((a, b) => b - a)).toEqual(AGES)
+  expect(AGES[4]).toBeGreaterThan(0)
+})
+
 const LINES = [1, 2, 3, 4, 5, 6].map((n) => `line-${n}`)
 
 describe.each(['light', 'dark'])('%s theme', (name) => {
@@ -30,8 +44,11 @@ describe.each(['light', 'dark'])('%s theme', (name) => {
   test.each(['ink', 'soft', ...LINES].flatMap((c) => ['bg', 'sheet'].map((on) => [c, on] as const)))('%s on %s', (c, on) => {
     expect(contrast(t[c]!, t[on]!)).toBeGreaterThanOrEqual(4.5)
   })
-  test.each([['on', 'line-1'], ['ink', 'add'], ['ink', 'del']])('%s on %s', (c, on) => {
+  test.each([['on', 'line-1'], ['ink', 'add'], ['ink', 'del'], ['ink', 'find']])('%s on %s', (c, on) => {
     expect(contrast(t[c]!, t[on]!)).toBeGreaterThanOrEqual(4.5)
+  })
+  test.each(LINES)('words in %s stay readable at every age', (line) => {
+    for (const percent of AGES) expect(contrast(mix(t[line]!, t['ink']!, percent), t['sheet']!)).toBeGreaterThanOrEqual(4.5)
   })
   test('control borders stand out', () => {
     for (const on of ['bg', 'sheet']) expect(contrast(t['control']!, t[on]!)).toBeGreaterThanOrEqual(3)

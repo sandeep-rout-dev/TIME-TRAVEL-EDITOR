@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { KEYS, type Keys, matches } from './commands.ts'
+import { KEYS, type Keys, keysFor, matches } from './commands.ts'
 import { parseSettings } from './settings.ts'
 
 const press = (key: string, code: string, mods = '') => ({
@@ -22,6 +22,12 @@ describe('shortcuts', () => {
     expect(matches(press(',', 'Comma', 'a'), KEYS.back, false)).toBe(true)
   })
 
+  test('arrow keys are written as arrows', () => {
+    expect(keysFor(KEYS.next, false)).toBe('Alt ↓')
+    expect(matches(press('ArrowDown', 'ArrowDown', 'a'), KEYS.next, false)).toBe(true)
+    expect(matches(press('ArrowDown', 'ArrowDown'), KEYS.next, false)).toBe(false)
+  })
+
   test('work on other layouts', () => {
     expect(matches(press('ya', 'KeyZ', 'c'), KEYS.undo, false)).toBe(true)
     expect(matches(press('य', 'KeyZ', 'c'), KEYS.undo, false)).toBe(true)
@@ -33,8 +39,8 @@ describe('shortcuts', () => {
 
 describe('settings', () => {
   test('damaged or out-of-range values fall back to the defaults', () => {
-    const d = { textSize: 19, pause: 1, mapHeight: 200, mapOpen: null }
-    for (const raw of [null, '', '{', 'null', '7', '{"textSize":99,"pause":"x","mapHeight":-1,"mapOpen":3}']) expect(parseSettings(raw)).toEqual(d)
-    expect(parseSettings('{"textSize":16,"mapOpen":false}')).toEqual({ ...d, textSize: 16, mapOpen: false })
+    const d = { textSize: 19, pause: 1, mapHeight: 200, mapOpen: null, ages: false }
+    for (const raw of [null, '', '{', 'null', '7', '{"textSize":99,"pause":"x","mapHeight":-1,"mapOpen":3,"ages":1}']) expect(parseSettings(raw)).toEqual(d)
+    expect(parseSettings('{"textSize":16,"mapOpen":false,"ages":true}')).toEqual({ ...d, textSize: 16, mapOpen: false, ages: true })
   })
 })

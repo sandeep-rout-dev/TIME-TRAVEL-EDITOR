@@ -4,7 +4,7 @@ import { Maximize2, Minus, Plus } from 'lucide-react'
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Tip } from '../ui/index.tsx'
 import { describeVersion } from './describe.ts'
-import { layoutMap, type MapLayout, pick, step, stopsIn, type View, xOf } from './layout.ts'
+import { layoutMap, litIn, type MapLayout, pick, step, stopsIn, type View, xOf } from './layout.ts'
 
 const ROW = 42
 const TOP = 34
@@ -13,6 +13,14 @@ const CLOSEST = 60
 const COLOURS = 6
 
 export interface MapTarget { preview(id: number): void; land(id: number): void; cancelPreview(): void; focus(): void }
+
+export interface MapMarks {
+  /** Versions to light up. The other stops fade. */
+  lit?: ((version: number) => boolean) | undefined
+  /** Short names for stops, such as A and B while comparing. */
+  tags?: ReadonlyMap<number, string> | undefined
+}
+const NO_TAGS: ReadonlyMap<number, string> = new Map()
 
 export const lineColour = (h: History, line: number) => `var(--line-${(h.lines().indexOf(line) % COLOURS) + 1})`
 
@@ -37,14 +45,16 @@ function linkPath(x1: number, y1: number, x2: number, y2: number, merge: boolean
   return merge ? `M${x1} ${y1}H${x2 - bend}L${x2} ${y2}` : `M${x1} ${y1}L${x1 + bend} ${y2}H${x2}`
 }
 
-export function LineMap({ history: h, revision, shown, target, actions }: {
+export function LineMap({ history: h, revision, shown, target, actions, marks }: {
   history: History
   /** Changes whenever the history does. */
   revision: number
   shown: number
   target: MapTarget
   actions?: ReactNode
+  marks?: MapMarks | undefined
 }) {
+  const { lit, tags = NO_TAGS } = marks ?? {}
   const box = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
   const layout: MapLayout = useMemo(() => layoutMap(h), [h, revision])
@@ -57,7 +67,7 @@ export function LineMap({ history: h, revision, shown, target, actions }: {
   const follow = useRef(true)
   const [hover, setHover] = useState<{ id: number; x: number; y: number; count: number } | null>(null)
 
-  const keep = useMemo(() => new Set([shown, h.head.id, ...h.bookmarks().map((b) => b.id)]), [h, revision, shown])
+  const keep = useMemo(() => new Set([shown, h.head.id, ...h.bookmarks().map((b) => b.id), ...tags.keys()]), [h, revision, shown, tags])
   const stops = view.width > 0 ? stopsIn(layout, view, keep) : []
   const stopsRef = useRef(stops)
   stopsRef.current = stops
@@ -305,8 +315,12 @@ export function LineMap({ history: h, revision, shown, target, actions }: {
             const merge = s.versions.length === 1 && h.version(id).parents.length > 1
             const label = s.versions.length === 1 ? h.version(id).label : undefined
             const y = rowY(s.row)
+            const on = lit && litIn(s, lit)
+            const tag = s.versions.length === 1 ? tags.get(id) : undefined
+            const r = current ? 11 : merge ? 8 : s.versions.length > 1 ? 4 : 5.5
             return (
               <g key={`${s.row}:${id}`}>
+                {on && <circle data-lit cx={s.x} cy={y} r={r + 5} fill="var(--find)" stroke="var(--ink)" strokeWidth={1.5} />}
                 {label !== undefined && (
                   <g>
                     <path d={`M${s.x} ${y}V${y - 24}h9l-3 4 3 4h-9`} fill="var(--ink)" stroke="var(--ink)" strokeWidth={1.5} strokeLinejoin="round" />
@@ -314,10 +328,16 @@ export function LineMap({ history: h, revision, shown, target, actions }: {
                   </g>
                 )}
                 <circle
-                  cx={s.x} cy={y} r={current ? 11 : merge ? 8 : s.versions.length > 1 ? 4 : 5.5}
+                  cx={s.x} cy={y} r={r} opacity={lit && !on && !current ? 0.45 : 1}
                   fill={current || s.versions.length > 1 ? 'var(--ink)' : 'var(--sheet)'} stroke={current ? 'var(--sheet)' : 'var(--ink)'} strokeWidth={2.5}
                 />
                 {current && id < 1000 && <text x={s.x} y={y + 3.5} textAnchor="middle" className="font-mono text-[10px]" fill="var(--bg)">{id}</text>}
+                {tag !== undefined && (
+                  <g data-tag={tag}>
+                    <rect x={s.x - 7 - tag.length * 3.5} y={y + 13} width={14 + tag.length * 7} height={18} rx={5} fill="var(--ink)" />
+                    <text x={s.x} y={y + 26.5} textAnchor="middle" className="text-[12px] font-semibold" fill="var(--bg)">{tag}</text>
+                  </g>
+                )}
               </g>
             )
           })}
