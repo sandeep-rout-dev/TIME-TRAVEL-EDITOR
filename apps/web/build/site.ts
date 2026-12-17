@@ -2,7 +2,7 @@
  * The site has two entry points. Reading pages (the start page and the docs) are drawn to HTML
  * at build time, so they show at once and work without JavaScript. Everything else is the app.
  */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { type Connect, createServer, type Plugin } from 'vite'
@@ -39,7 +39,7 @@ export function site(): Plugin {
     configurePreviewServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = pathOf(req.url!)
-        if (isPage(req, path)) sendPage(out, path, res)
+        if (isPage(req, path)) sendPage(out, path, req, res)
         else next()
       })
     },
@@ -48,6 +48,8 @@ export function site(): Plugin {
       async handler() {
         if (this.meta.watchMode || this.environment?.name === 'ssr') return
         const template = readFileSync(resolve(out, 'index.html'), 'utf8')
+        // Asked for with the page, so the text rarely has to change its shape.
+        const font = readdirSync(resolve(out, 'assets')).find((f) => f.startsWith('overpass-latin-wght'))!
         const server = await createServer({ configFile: false, root, plugins: [react()], appType: 'custom', logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] } })
         try {
           const { paths, draw } = await server.ssrLoadModule('/src/render.tsx') as typeof import('../src/render.tsx')
@@ -58,6 +60,7 @@ export function site(): Plugin {
             writeFileSync(file, template
               .replace(/<title>.*<\/title>/, () => `<title>${escape(title)}</title>`)
               .replace(/(<meta name="description" content=")[^"]*/, (_, start: string) => start + escape(description))
+              .replace('</title>', () => `</title>\n    <link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin />`)
               .replace('<div id="root"></div>', () => `<div id="root">${html}</div>`))
           }
           listForOffline(out)

@@ -1,4 +1,5 @@
 // The two entry points: reading pages drawn at build time, and the app.
+import { gzipSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
 
 const READING = ['/', '/docs', '/docs/algorithms', '/docs/benchmarks']
@@ -63,4 +64,18 @@ test('the app links back to the start page', async ({ page }) => {
   await expect(page).toHaveURL(/\/$/)
   await page.getByRole('link', { name: 'Open the app' }).first().click()
   await expect(page.getByRole('heading', { name: 'Documents' })).toBeVisible()
+})
+
+test('the first load of the start page is small', async ({ page }) => {
+  const sizes: Record<string, number> = {}
+  const reading: Promise<void>[] = []
+  page.on('response', (r) => {
+    reading.push(r.body().then((b) => { sizes[new URL(r.url()).pathname] = /\.(woff2|png)$/.test(r.url()) ? b.length : gzipSync(b).length }))
+  })
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await Promise.all(reading)
+  const total = Object.values(sizes).reduce((a, b) => a + b, 0)
+  expect(total, JSON.stringify(sizes)).toBeLessThan(150_000)
+  console.log(`first load: ${(total / 1000).toFixed(1)} KB`, JSON.stringify(sizes))
 })

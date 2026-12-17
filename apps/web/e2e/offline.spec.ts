@@ -16,7 +16,7 @@ const test = base.extend<{ site: Site }>({
     cpSync('dist', dir, { recursive: true })
     const serve = serveSite(dir)
     let delay = 0
-    const server: Server = createServer((req, res) => { setTimeout(() => serve(req, res), req.url!.startsWith('/app') ? delay : 0) })
+    const server: Server = createServer((req, res) => { setTimeout(() => { if (!res.destroyed) serve(req, res) }, req.url!.startsWith('/app') ? delay : 0) })
     await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
     const { port } = server.address() as AddressInfo
     let builds = 1

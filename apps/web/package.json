@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "lighthouse": "vite build && node build/lighthouse.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -21,6 +22,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "fake-indexeddb": "^6.2.9",
     "fast-check": "^4.11.0",
+    "lighthouse": "^13.9.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
@@ -35,7 +37,6 @@
     "@rootline/core": "^0.1.0",
     "cmdk": "^1.1.1",
     "lucide-react": "^1.93.0",
-    "motion": "^15.0.3",
     "radix-ui": "^1.8.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
