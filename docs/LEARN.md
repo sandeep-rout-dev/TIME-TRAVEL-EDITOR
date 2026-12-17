@@ -530,3 +530,87 @@ Each leaf of the rope stores runs: "12 characters from version 8, then 5 from ve
 - **CodeMirror's merge add-on:** it brings its own diff, which the project's rules forbid.
 - **Aligning two full editors side by side:** long paragraphs wrap differently on each side, so every line needs measured padding. A two-column grid of changed paragraphs lines up by itself.
 - **Conflict markers in the text,** as Git writes them: they would become part of the history and of every word's age.
+
+## Phase 5, part 3: the public pages
+
+### The idea in simple words
+
+This part is the front door: a start page where the headline itself travels back through its drafts, a page that shows the real tree of your document, the docs, and an app that opens without a connection.
+
+Two ideas carry it:
+
+- **Pages that are read and an app that is used are different things.** Reading pages are turned into HTML when the site is built, so they appear at once. The app is loaded only when someone needs it.
+- **A picture must be true.** "Under the hood" draws the actual nodes of your document, not an illustration.
+
+### Example: what the first visit downloads
+
+Before this part, every page loaded the whole program:
+
+```
+before   one file of script, 229 KB compressed
+after    start page: 145.5 KB in all, of which script 80 KB, fonts 53 KB, page and styles 12 KB
+         the editor: only when the visitor reaches the live demo
+```
+
+The page's HTML already contains the text. Script arrives later and attaches itself to what is there, which is called **hydration**.
+
+### Drawing two trees as one
+
+Two versions share most of their nodes, so drawing two separate trees would hide the point. The picture places version A's tree on the left. From version B it adds only the nodes A does not have, on the right, with lines reaching back to the shared ones.
+
+A 1 MB document has about 8,000 nodes per version, far too many to draw. So the picture opens nodes from the top, **differing ones first**, until the space is full, and folds the rest into a number. The new path is therefore the last thing to disappear.
+
+A short text has the opposite problem: up to 256 characters is a single node. The *magnified* view rebuilds the same versions with the same operations, in pieces of 16 characters. The page always says which view is shown.
+
+### How a site works without a connection
+
+A **service worker** is a script the browser keeps running between the page and the network. Ours stores every file of one build, and answers like this:
+
+| Request | Answer |
+|---|---|
+| A page | The network, or the stored page if it takes longer than 2 seconds |
+| A built file | The store. Its name contains a hash of its content, so it can never be out of date |
+| Anything else | Left to the browser |
+
+The hard part is updating. If a new build took over at once, an open tab could lose files it still needs. So a new build waits until the writer agrees, everything is saved first, and the files of the build before are kept for other tabs.
+
+### Complexity
+
+N = nodes in the whole history, T = nodes in two trees, d = nodes drawn.
+
+| Operation | Time | Why |
+|---|---|---|
+| Counting all nodes | O(N) | Each version's walk stops at nodes already counted |
+| Magnifying | O(V · k log n) | Every version's edits are applied again |
+| Laying out two trees | O(T) once, then O(d) per try | The sets of nodes are remembered, because nodes never change |
+| Answering a request offline | O(1) | A lookup in the set of stored files |
+
+### 5 interview questions
+
+**1. Why draw pages to HTML at build time instead of in the browser?**
+The text shows before any script has run, so it is faster, works without JavaScript, and can be read by search engines. The pages are the same for everyone, so drawing them once, when building, costs nothing later.
+
+**2. What is hydration, and what can go wrong?**
+The browser attaches React to HTML that already exists. The first drawing in the browser must match that HTML exactly. Anything that depends on the visitor, such as the window's width or the time, has to wait until after it.
+
+**3. How do you update an offline app safely?**
+The new service worker installs next to the old one and waits. The page says an update is ready. On *Reload* it saves everything, and only if that worked does the new worker take over. A test removes the stored document first and checks that the reload is refused.
+
+**4. Why can built files be served from the store for ever, but pages not?**
+A built file's name includes a hash of its content: different content, different name. A page's address stays the same while its content changes, so the network is asked first.
+
+**5. How do you make sure the website's claims are true?**
+Every figure sits in one file. A test looks each one up in the benchmarks, and another scans the text of every page for anything that looks like a measurement.
+
+### What testing found
+
+- The first tree picture was wider than the page, so the new version was cut off. Seeing it led to folding just enough to fit.
+- The check for unmeasured numbers accepted "2 ms" because "1.2 ms" contains it. A planted bug exposed that; now whole figures must match.
+- Lighthouse showed a small jump of the text when the font arrived. Asking for the font together with the page removed it.
+
+### Trade-offs we rejected
+
+- **A framework for static sites:** it would bring its own router and build for four pages. About 70 lines of build code do it.
+- **An animation library:** the headline and the diagram need a timer and one CSS animation.
+- **An example tree that always looks good:** easier to lay out, but it would not be the reader's own data.
+- **Letting an update take over at once:** simpler, but it can break other open tabs.

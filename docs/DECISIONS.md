@@ -69,3 +69,13 @@
 | 65 | While comparing, the map appears even if it is kept hidden | Ask the user to open it | Versions are picked on the map, and on phones it starts hidden |
 | 66 | *Keep both* joins the two texts as they are and shows the result in the conflict | Add a space between words | The preview stays exact, and the writer sees a glued word and can write their own |
 | 67 | A page that fails to draw is replaced by a message with a way back | Let React remove it | A blank page looks like lost writing, though saving continues |
+| 68 | Two entry points: reading pages are drawn to HTML by the build, the app loads separately | One application for everything | The start page shows at once and works without JavaScript. It no longer loads the editor |
+| 69 | Our own small build step for these pages | A static site framework | Four pages don't need a second router and build system |
+| 70 | CSS instead of an animation library; `motion` removed | Framer Motion, as first suggested | One timer and one animation. It would have added to every first visit |
+| 71 | The live demo is the real editor and engine, kept in memory until *Keep this* | A recorded or simplified demo | What the visitor tries is what they get |
+| 72 | Under the hood shows real nodes, and a *magnified* rebuild for short texts, always labelled | A made-up example tree | A short text is a single node, so there would be nothing to see; but an example would not be true |
+| 73 | The tree folds until it fits, hiding shared parts before new ones | A fixed depth; scrolling | The new path is the point of the picture |
+| 74 | Reading a document does not need its lock (`readDocument`) | Open it like the editor does | Looking under the hood must not stop another tab from writing |
+| 75 | Service worker written by hand: pages from the network first, built files from the store | A library | About 60 lines, and its rules are plain functions with tests |
+| 76 | An update waits for the writer, saves first, and is refused while something is unsaved | Take over at once | Nothing may cost writing |
+| 77 | The files of the previous build are kept until the next update | Delete them at once | Another open tab may still need them |

@@ -47,7 +47,8 @@ test('pointing, dragging, keys and touch all travel, and stop the automatic run'
 })
 
 test('nothing below the headline moves when the draft changes', async ({ page }) => {
-  for (const width of [360, 768, 1280]) {
+  // Between these widths the drafts need different numbers of lines.
+  for (const width of [320, 360, 440, 520, 600, 680, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/')
     await page.evaluate(() => document.fonts.ready)

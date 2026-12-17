@@ -92,6 +92,7 @@ test('an update waits for permission, then saves and reloads', async ({ page, si
   await check(page)
   await expect(notice(page)).toBeVisible()
   expect(await build(page)).toBe('1') // nothing happens by itself
+  expect(await page.evaluate(async () => (await navigator.serviceWorker.ready).waiting?.state)).toBe('installed')
   await body(page).click()
   await page.keyboard.press('Control+End')
   await page.keyboard.type(' Just now.')
