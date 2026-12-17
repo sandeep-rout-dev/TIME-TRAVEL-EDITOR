@@ -3,7 +3,7 @@ import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { play, scenario } from '../../../../packages/core/test/scenario.ts'
 import { buildSample } from '../features/sample.ts'
-import { shownTree } from './tree.ts'
+import { fitLimit, shownTree } from './tree.ts'
 
 const all = (n: Node | null, into = new Set<Node>()): Set<Node> => {
   if (n) {
@@ -73,6 +73,16 @@ describe('the picture of two trees', () => {
     const t = shownTree(m.version(3).rope, m.version(4).rope, { limit: 60 })
     expect(t.fresh).toBeGreaterThan(1)
     expect(t.shared).toBeGreaterThan(5)
+  })
+
+  test('folds just enough to fit the space', () => {
+    const m = magnify(buildSample(), 16)
+    const [a, b] = [m.version(11).rope, m.version(12).rope]
+    const columns = [30, 14, 8].map((c) => shownTree(a, b, { limit: fitLimit(a, b, c) }).columns)
+    expect(columns[0]).toBeLessThanOrEqual(30)
+    expect(columns[1]).toBeLessThanOrEqual(14)
+    expect(columns[1]).toBeGreaterThan(9) // not more than needed
+    expect(shownTree(a, b, { limit: fitLimit(a, b, 1) }).nodes.length).toBeGreaterThanOrEqual(8) // too narrow for any picture: it scrolls
   })
 
   test('empty texts have no tree', () => {

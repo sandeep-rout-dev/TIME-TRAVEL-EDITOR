@@ -1,17 +1,16 @@
 /** Real figures for one stored document, and the trees of two of its versions. */
 import { Census, type DocMeta, type History, magnify, type Node } from '@rootline/core'
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { plural, storage } from '../engine/app.ts'
 import { readDocument } from '../engine/read.ts'
 import { buildSample } from '../features/sample.ts'
-import { STATUS, Tree } from '../hood/Tree.tsx'
-import { shownTree } from '../hood/tree.ts'
+import { COLUMN, EDGE, STATUS, Tree } from '../hood/Tree.tsx'
+import { fitLimit, shownTree } from '../hood/tree.ts'
 import { LineMap } from '../map/LineMap.tsx'
 import { Button, Choice, cx } from '../ui/index.tsx'
 import { Frame } from './Frame.tsx'
 
 const SLICE = 4
-const MOST = 60
 /** Pieces of this size make a tree of a short text. The editor itself uses 256. */
 const SMALL = 16
 /** Rebuilding a longer history in small pieces would take too long for one step. */
@@ -100,7 +99,7 @@ function Inside({ h, doc }: { h: History; doc: DocMeta | null }) {
         <Figure name="Versions" value={n(h.size)} />
         <Figure name="Nodes stored" value={n(census.nodes)} note={`${n(census.references)} if nothing were shared (calculated)`} />
         <Figure name="Characters stored" value={n(census.characters)} note={`${n(census.copies)} in full copies (calculated)`} />
-        <Figure name="Compressed file" value={file ?? (doc ? <Button onClick={() => void measure()}>Measure</Button> : 'Not stored')} note="the whole history, as you would download it" />
+        <Figure name="Compressed file" value={file ?? (doc ? <Button className="my-0.5 font-sans text-[15px]" onClick={() => void measure()}>Measure</Button> : 'Not stored')} note="the whole history, as you would download it" />
       </dl>
       <Trees h={h} />
     </>
@@ -127,7 +126,15 @@ function Trees({ h }: { h: History }) {
   const [opened, setOpened] = useState<ReadonlySet<Node>>(new Set())
   const [chosen, choose] = useState<Node | null>(null)
   const [ra, rb] = [shown.version(a).rope, shown.version(b).rope]
-  const tree = useMemo(() => shownTree(ra, rb, { limit: MOST, opened }), [ra, rb, opened])
+  const box = useRef<HTMLDivElement>(null)
+  const [columns, setColumns] = useState(13)
+  useLayoutEffect(() => {
+    const o = new ResizeObserver(() => setColumns(Math.floor((box.current!.clientWidth - 16 - 2 * EDGE) / COLUMN) + 1))
+    o.observe(box.current!)
+    return () => o.disconnect()
+  }, [])
+  const limit = useMemo(() => fitLimit(ra, rb, columns), [ra, rb, columns])
+  const tree = useMemo(() => shownTree(ra, rb, { limit, opened }), [ra, rb, limit, opened])
   const names = useMemo(() => {
     const m = new Map<Node, string>()
     if (ra.root) m.set(ra.root, `Version ${a}`)
@@ -158,8 +165,8 @@ function Trees({ h }: { h: History }) {
             key={which} type="button" aria-pressed={active === which} onClick={() => setActive(which)}
             className={cx('flex items-center gap-2 rounded-control border bg-sheet px-2 py-1', active === which ? 'border-action outline outline-1 outline-action' : 'border-control hover:bg-bg')}
           >
-            <span className="rounded-[5px] bg-ink px-1.5 font-semibold text-bg">{which.toUpperCase()}</span> Version {which === 'a' ? a : b}
-            {which === 'a' && pinned === null && a !== b && <span className="text-soft">, the one before</span>}
+            <span className="rounded-[5px] bg-ink px-1.5 font-semibold text-bg">{which.toUpperCase()}</span>
+            <span>Version {which === 'a' ? a : b}{which === 'a' && pinned === null && a !== b && <span className="text-soft">, the one before</span>}</span>
           </button>
         ))}
         {pinned !== null && <Button kind="quiet" onClick={() => { pin(null); setActive('b') }}>Follow the one before</Button>}
@@ -173,7 +180,7 @@ function Trees({ h }: { h: History }) {
       <div className="mt-4 h-48 overflow-hidden rounded-t-panel border border-line bg-bg">
         <LineMap history={h} revision={0} shown={active === 'a' ? a : b} target={target} marks={marks} inPage />
       </div>
-      <div className="overflow-x-auto border-x border-line bg-sheet px-2 py-4">
+      <div ref={box} className="overflow-x-auto border-x border-line bg-sheet px-2 py-4">
         {tree.nodes.length > 0
           ? <Tree tree={tree} names={names} chosen={picked ? chosen : null} onChoose={choose} onOpen={(x) => setOpened(new Set([...opened, x]))} />
           : <p className="p-8 text-center text-soft">Both versions are empty, so there are no nodes.</p>}

@@ -4,9 +4,9 @@ import { type KeyboardEvent, useMemo, useRef } from 'react'
 import { cx } from '../ui/index.tsx'
 import type { ShownNode, ShownTree } from './tree.ts'
 
-const COLUMN = 78
+export const COLUMN = 78
 const ROW = 62
-const EDGE = 46
+export const EDGE = 46
 
 const FILL = { shared: 'var(--sheet)', old: 'var(--sheet)', fresh: 'var(--line-1)' }
 const STROKE = { shared: 'var(--ink)', old: 'var(--control)', fresh: 'var(--line-1)' }
@@ -14,7 +14,7 @@ const STROKE = { shared: 'var(--ink)', old: 'var(--control)', fresh: 'var(--line
 /** A leaf's text on one short line. */
 const brief = (text: string) => {
   const t = text.replace(/\n/g, '¶').trim()
-  const cut = Array.from(t).slice(0, 8).join('')
+  const cut = Array.from(t).slice(0, 7).join('')
   return cut.length < t.length ? `${cut}…` : t || '␣'
 }
 

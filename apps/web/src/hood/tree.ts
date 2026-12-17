@@ -27,7 +27,20 @@ export interface ShownTree {
   fresh: number
 }
 
-function collect(root: Node | null): Set<Node> {
+const collected = new WeakMap<Node, Set<Node>>()
+const sizes = new WeakMap<Node, number>()
+
+/** Nodes never change, so this is remembered for as long as they exist. */
+function sizeOf(n: Node): number {
+  let size = sizes.get(n)
+  if (size === undefined) sizes.set(n, (size = n.kind === 'leaf' ? 1 : 1 + sizeOf(n.left) + sizeOf(n.right)))
+  return size
+}
+
+/** Every node of a version's tree. Remembered, because one picture is laid out several times to fit. */
+function collect(root: Node | null): ReadonlySet<Node> {
+  const known = root && collected.get(root)
+  if (known) return known
   const out = new Set<Node>()
   const walk = (n: Node) => {
     out.add(n)
@@ -36,8 +49,25 @@ function collect(root: Node | null): Set<Node> {
       walk(n.right)
     }
   }
-  if (root) walk(root)
+  if (root) {
+    walk(root)
+    collected.set(root, out)
+  }
   return out
+}
+
+/** Nodes under `n` that the first tree does not have. Stops at shared ones: all below them are shared. */
+const freshIn = (n: Node, inA: ReadonlySet<Node>): number =>
+  (inA.has(n) ? 0 : n.kind === 'leaf' ? 1 : 1 + freshIn(n.left, inA) + freshIn(n.right, inA))
+
+const MOST = 60
+const LEAST = 10
+
+/** The most nodes that can be drawn within this many columns. */
+export function fitLimit(a: Rope, b: Rope, columns: number): number {
+  let limit = MOST
+  while (limit > LEAST && shownTree(a, b, { limit }).columns > columns) limit -= 2
+  return limit
 }
 
 /**
@@ -81,11 +111,10 @@ export function shownTree(a: Rope, b: Rope, { limit, opened = new Set() }: { lim
     const below = n.kind === 'branch' && open.has(n) ? [n.left, n.right].filter((c) => !index.has(c)).map(place) : []
     const column = below.length > 0 ? below.reduce((x, y) => x + y, 0) / below.length : start
     if (below.length === 0) next = start + 1
-    const hidden = n.kind === 'branch' && !open.has(n) ? collect(n) : null
     index.set(n, nodes.length)
     nodes.push({
       node: n, column, row: top - n.height, status: status(n),
-      fold: hidden && { nodes: hidden.size, fresh: [...hidden].filter((x) => !inA.has(x)).length },
+      fold: n.kind === 'branch' && !open.has(n) ? { nodes: sizeOf(n), fresh: freshIn(n, inA) } : null,
     })
     return column
   }
