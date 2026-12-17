@@ -1,4 +1,4 @@
-// The theme is first set by the inline script in index.html; this keeps it up to date.
+// The theme is first set by the inline script in index.html and app.html; this keeps it up to date.
 export type Theme = 'system' | 'light' | 'dark'
 
 const KEY = 'rootline:theme'

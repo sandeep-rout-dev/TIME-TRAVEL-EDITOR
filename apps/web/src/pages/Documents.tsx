@@ -79,7 +79,7 @@ export function Documents() {
   return (
     <div className="h-full overflow-y-auto">
       <main className="mx-auto max-w-3xl px-5 py-10">
-        <p className="font-semibold text-action">Rootline</p>
+        <p className="font-semibold text-action"><a href="/" className="hover:underline">Rootline</a></p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <h1 className="mr-auto text-3xl font-semibold tracking-tight">Documents</h1>
           <Button kind="quiet" icon aria-label="Settings" title="Settings" onClick={() => setSettings(true)}><Gear size={17} /></Button>

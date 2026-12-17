@@ -1,0 +1,65 @@
+// The two entry points: reading pages drawn at build time, and the app.
+import { expect, test } from '@playwright/test'
+
+const READING = ['/', '/docs', '/docs/algorithms', '/docs/benchmarks']
+
+test('reading pages are complete without JavaScript', async ({ browser }) => {
+  const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage()
+  const titles = new Set<string>()
+  for (const path of READING) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open the app' }).first()).toBeVisible()
+    expect((await page.getByRole('main').innerText()).length).toBeGreaterThan(100)
+    expect(await page.evaluate(() => getComputedStyle(document.body).color)).not.toBe('rgb(0, 0, 0)') // the theme's colours apply
+    titles.add(await page.title())
+  }
+  expect(titles.size).toBe(READING.length)
+})
+
+test('the app’s addresses never carry the landing page', async ({ request }) => {
+  for (const path of ['/app', '/app/some-id', '/under-the-hood']) {
+    const r = await request.get(path)
+    expect(r.status()).toBe(200)
+    expect(await r.text()).toContain('<div id="root"></div>')
+  }
+})
+
+test('an address that does not exist says so', async ({ page }) => {
+  const r = await page.goto('/nowhere')
+  expect(r!.status()).toBe(404)
+  await expect(page.getByRole('heading', { name: 'There is no page here' })).toBeVisible()
+  await page.getByRole('link', { name: 'Go to the start page' }).click()
+  await expect(page).toHaveURL(/\/$/)
+})
+
+test('both entries start in the right theme, before any script has loaded', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.route('**/*.js', (r) => r.abort())
+  for (const path of ['/', '/app']) {
+    await page.goto(path)
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark')
+  }
+})
+
+test('the landing page starts up without the editor, and nothing complains', async ({ page }) => {
+  const scripts: string[] = []
+  const complaints: string[] = []
+  page.on('response', async (r) => { if (r.url().endsWith('.js')) scripts.push(await r.text().catch(() => '')) })
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') complaints.push(m.text()) })
+  page.on('pageerror', (e) => complaints.push(e.message))
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  expect(scripts.length).toBeGreaterThan(0)
+  for (const s of scripts) expect(s.includes('cm-content') || s.includes('rootline-history')).toBe(false)
+  expect(page.workers()).toEqual([])
+  expect(complaints).toEqual([])
+})
+
+test('the app links back to the start page', async ({ page }) => {
+  await page.goto('/app')
+  await page.getByRole('link', { name: 'Rootline' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await page.getByRole('link', { name: 'Open the app' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Documents' })).toBeVisible()
+})
