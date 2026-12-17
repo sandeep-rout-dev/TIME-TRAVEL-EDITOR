@@ -2,17 +2,19 @@
  * The site has two entry points. Reading pages (the start page and the docs) are drawn to HTML
  * at build time, so they show at once and work without JavaScript. Everything else is the app.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { type Connect, createServer, type Plugin } from 'vite'
+import { isApp } from '../src/offline/pages.ts'
+import { listForOffline } from './offline.ts'
+import { isPage as isAddress, sendPage } from './serve.ts'
 
-const APP = /^\/(app|under-the-hood)(\/|$)/
 const root = resolve(import.meta.dirname, '..')
 
 /** Addresses of pages, not of files or of the development server's own modules. */
 const isPage = (req: Connect.IncomingMessage, path: string) =>
-  (req.method === 'GET' || req.method === 'HEAD') && !/\.[a-z0-9]+$/i.test(path) && !/^\/(@|src|node_modules)/.test(path)
+  (req.method === 'GET' || req.method === 'HEAD') && isAddress(path) && !/^\/(@|src|node_modules)/.test(path)
 
 const pathOf = (url: string) => new URL(url, 'http://site').pathname
 
@@ -24,24 +26,21 @@ export function site(): Plugin {
     name: 'rootline-site',
     config: () => ({
       appType: 'mpa',
-      build: { rolldownOptions: { input: { index: resolve(root, 'index.html'), app: resolve(root, 'app.html') } } },
+      build: { rolldownOptions: { input: { index: resolve(root, 'index.html'), app: resolve(root, 'app.html'), sw: resolve(root, 'src/offline/sw.ts') }, output: { entryFileNames: (c) => (c.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js') } } },
     }),
     configResolved(c) { out = resolve(c.root, c.build.outDir) },
     configureServer(server) {
       server.middlewares.use((req, _res, next) => {
         const path = pathOf(req.url!)
-        if (isPage(req, path)) req.url = APP.test(path) ? '/app.html' : '/index.html'
+        if (isPage(req, path)) req.url = isApp(path) ? '/app.html' : '/index.html'
         next()
       })
     },
     configurePreviewServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = pathOf(req.url!)
-        if (!isPage(req, path)) return next()
-        const file = APP.test(path) ? 'app.html' : `${path.replace(/^\/|\/$/g, '')}/index.html`.replace(/^\//, '')
-        const found = existsSync(resolve(out, file))
-        res.writeHead(found ? 200 : 404, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' })
-        res.end(readFileSync(resolve(out, found ? file : '404.html')))
+        if (isPage(req, path)) sendPage(out, path, res)
+        else next()
       })
     },
     closeBundle: {
@@ -61,6 +60,7 @@ export function site(): Plugin {
               .replace(/(<meta name="description" content=")[^"]*/, (_, start: string) => start + escape(description))
               .replace('<div id="root"></div>', () => `<div id="root">${html}</div>`))
           }
+          listForOffline(out)
         } catch (e) {
           rmSync(resolve(out, 'index.html'), { force: true }) // a half-drawn site must not look like a good build
           throw e

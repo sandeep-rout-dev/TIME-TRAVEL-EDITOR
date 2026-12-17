@@ -1,0 +1,20 @@
+/** The rules of the service worker, as plain functions. */
+import { fileOf } from './pages.ts'
+
+export interface Ask { method: string; url: string; /** A page is being opened, not a file of one. */ page: boolean }
+
+/** `network`: try the network first, and use the stored file if it doesn't answer. */
+export type Answer = { from: 'store' | 'network'; file: string }
+
+/** Null leaves the request to the browser. `files` are the addresses stored with this build. */
+export function answer({ method, url, page }: Ask, origin: string, files: ReadonlySet<string>): Answer | null {
+  const at = new URL(url)
+  if (method !== 'GET' || at.origin !== origin) return null
+  if (page) return { from: 'network', file: fileOf(at.pathname, (f) => files.has(f)) }
+  return files.has(at.pathname) ? { from: 'store', file: at.pathname } : null
+}
+
+/** Stores to delete: all but this build's and the one before, which other tabs may still be using. */
+export function outdated(names: readonly string[], own: string): string[] {
+  return names.filter((n) => n.startsWith('rootline-') && n !== own).slice(0, -1)
+}

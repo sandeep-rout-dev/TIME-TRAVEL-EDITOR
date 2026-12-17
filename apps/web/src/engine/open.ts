@@ -48,6 +48,13 @@ export function leave(session: DocSession): void {
   update()
 }
 
+/** Saves everything still open. True if nothing is left that exists only in this tab. */
+export async function saveAll(): Promise<boolean> {
+  const open = [...sessions.values()].map((s) => s.session)
+  await Promise.all(open.map((s) => s.flush()))
+  return open.every((s) => s.getView().phase !== 'ready' || s.getView().save === 'saved')
+}
+
 /** Documents that were left with writing that could not be saved. */
 export const useUnsaved = () => useSyncExternalStore((fn) => {
   listeners.add(fn)

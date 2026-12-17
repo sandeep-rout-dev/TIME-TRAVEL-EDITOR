@@ -42,7 +42,8 @@ test('both entries start in the right theme, before any script has loaded', asyn
   }
 })
 
-test('the landing page starts up without the editor, and nothing complains', async ({ page }) => {
+test('the landing page starts up without the editor, and nothing complains', async ({ browser, baseURL }) => {
+  const page = await (await browser.newContext({ serviceWorkers: 'allow', ...(baseURL && { baseURL }) })).newPage()
   const scripts: string[] = []
   const complaints: string[] = []
   page.on('response', async (r) => { if (r.url().endsWith('.js')) scripts.push(await r.text().catch(() => '')) })
