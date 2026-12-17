@@ -119,6 +119,24 @@
 .demo .editor .cm-content { padding-block: 28px; }
 .demo .editor .cm-scroller { overflow-y: auto; }
 
+/* The docs pages. */
+.doc h1 { font-size: 2.6rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+.doc .lead { margin-top: 12px; font-size: 1.25rem; color: var(--soft); }
+.doc h2 { margin-top: 2.6rem; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+.doc p { margin-top: 0.9rem; }
+.doc ul { margin-top: 0.9rem; padding-left: 1.2rem; list-style: disc; }
+.doc li { margin-top: 0.5rem; }
+.doc strong { font-weight: 600; }
+.doc pre { margin-top: 1.1rem; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); padding: 18px 20px; font: 15px/1.45 var(--font-mono); }
+.doc .cost { border-left: 4px solid var(--line-1); padding-left: 14px; }
+.doc table { margin-top: 1rem; width: 100%; border-collapse: collapse; }
+.doc th, .doc td { border-top: 1px solid var(--line); padding: 9px 0; text-align: left; font-weight: 400; }
+.doc thead th { border-top: 0; color: var(--soft); font-size: 0.95rem; }
+.doc th + td, .doc th + th { padding-left: 20px; text-align: right; white-space: nowrap; }
+.doc td { font-family: var(--font-mono); font-size: 1rem; }
+.doc .more { margin-top: 2.6rem; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.doc .more a { color: var(--line-1); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+
 /* Text shown outside the editor, at the size chosen for writing. */
 .prose-size { font-size: var(--text-size, 19px); line-height: 1.7; }
 .this-change { outline: 2px solid var(--line-1); outline-offset: 1px; border-radius: 2px; }

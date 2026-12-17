@@ -1,6 +1,131 @@
-import { Frame } from './Frame.tsx'
+import type { ReactNode } from 'react'
+import { cx } from '../ui/basic.tsx'
+import { Frame, SOURCE } from './Frame.tsx'
+import { TABLES } from './numbers.ts'
 
-const Stub = ({ title }: { title: string }) => <Frame><main id="main"><h1>{title}</h1><p>{'This page is being written. '.repeat(6)}</p></main></Frame>
-export const Architecture = () => <Stub title="Architecture" />
-export const Algorithms = () => <Stub title="Algorithms" />
-export const Benchmarks = () => <Stub title="Benchmarks" />
+const PAGES = [['/docs', 'Architecture'], ['/docs/algorithms', 'Algorithms'], ['/docs/benchmarks', 'Benchmarks']] as const
+const file = (path: string) => `${SOURCE}/blob/main/${path}`
+
+function Doc({ at, lead, children }: { at: (typeof PAGES)[number][0]; lead: string; children: ReactNode }) {
+  const title = PAGES.find(([p]) => p === at)![1]
+  return (
+    <Frame>
+      <div className="mx-auto grid max-w-6xl gap-x-14 gap-y-6 px-5 pt-8 lg:grid-cols-[11rem_minmax(0,1fr)]">
+        <nav aria-label="Docs" className="flex flex-wrap gap-x-2 gap-y-1 text-base lg:sticky lg:top-8 lg:flex-col lg:self-start">
+          {PAGES.map(([path, name]) => (
+            <a key={path} href={path} aria-current={path === at ? 'page' : undefined} className={cx('rounded-control px-3 py-1.5', path === at ? 'bg-ink font-semibold text-bg' : 'hover:bg-line/60')}>{name}</a>
+          ))}
+        </nav>
+        <main id="main" className="doc max-w-[68ch] min-w-0 text-lg">
+          <h1>{title}</h1>
+          <p className="lead">{lead}</p>
+          {children}
+        </main>
+      </div>
+    </Frame>
+  )
+}
+
+const Cost = ({ children }: { children: ReactNode }) => <p className="cost"><strong>Cost:</strong> {children}</p>
+
+export function Architecture() {
+  return (
+    <Doc at="/docs" lead="Rootline has one idea at its centre: the engine remembers everything, and the rest of the program only shows or stores what it says.">
+      <h2>The parts</h2>
+      <pre>{`page                                        worker
+editor  ⇄  history engine  ── changes ──▶  browser storage
+  ▲            │          ◀── confirmed ──
+  └─ changes ──┘`}</pre>
+      <ul>
+        <li><strong>The engine</strong> is written from scratch in TypeScript, with no other libraries. It holds every version of the document and answers every question about them.</li>
+        <li><strong>The editor</strong> is CodeMirror, with its own undo switched off. What you type goes to the engine. When you travel, the engine sends back only the difference.</li>
+        <li><strong>The worker</strong> is a second thread. It reads, checks and writes documents, so a long one never freezes the page.</li>
+      </ul>
+
+      <h2>Why each part runs where it does</h2>
+      <p>A page can do one thing at a time. Anything that takes longer than a frame makes typing stutter, so slow work belongs in another thread. But threads talk by messages, and waiting for an answer takes time too.</p>
+      <p>So the living history stays on the page, where a key press takes the engine a few microseconds. Reading and checking a long document takes seconds, so that happens in the worker. It sends the result in pieces, and the page puts them together in steps of at most 8 ms.</p>
+      <p>Searching was planned for the worker as well. Measuring showed that one version takes a fraction of a millisecond, so the page does it in steps of 4 ms between frames. That saves keeping a second copy of the history.</p>
+
+      <h2>Saving</h2>
+      <p>Changes are saved 500 ms after you stop typing, at least every 3 seconds while you type, and when you leave the tab. Only new nodes are written. The page counts something as saved once the worker confirms it, so a failed save loses nothing: the next one includes everything again.</p>
+      <p>Only one tab can write to a document. Others open it read-only and can take over when the first one closes.</p>
+
+      <h2>When something is damaged</h2>
+      <p>Every stored node carries a checksum of its content and of the nodes below it. If a check fails, the document opens with the versions that are intact, and the others are set aside for download instead of being deleted.</p>
+
+      <h2>Your privacy</h2>
+      <p>The site contacts nobody else. Fonts and code come from the site itself, and documents never leave the browser unless you download them.</p>
+      <p className="more"><a href={file('docs/DECISIONS.md')}>Every design decision, with the alternatives</a></p>
+    </Doc>
+  )
+}
+
+export function Algorithms() {
+  return (
+    <Doc at="/docs/algorithms" lead="The methods behind each feature, with a small example and what each one costs. Here n is the length of the text, and k the number of edits between two versions.">
+      <h2>A tree of text that never changes</h2>
+      <p>The text is cut into pieces of up to 256 characters, held by a balanced tree called a <em>rope</em>. Nodes are never modified. An edit makes a new piece and a new path to the top, and points to the old nodes for everything else. This is <em>path copying</em>.</p>
+      <pre>{`version 7          version 8 changes "in" to "back"
+    ●                   ◆
+   ╱ ╲                 ╱ ╲
+  ●   ●               ●   ◆      ● shared   ◆ new
+ ╱╲   ╱╲             ╱╲   ╱╲
+The tide came in   The tide came back`}</pre>
+      <Cost>O(log n) time and new nodes per edit. Opening any version is O(1): it is one pointer.</Cost>
+
+      <h2>Versions and branches</h2>
+      <p>Key presses are grouped into versions by pauses and by words. Versions form a graph: typing at an old version adds another child to it, which is a new branch. To compare two branches, the engine needs their newest common ancestor. Each version remembers its ancestors 1, 2, 4, 8 … steps back, so it can climb in jumps.</p>
+      <Cost>O(log V) to find a common ancestor among V versions.</Cost>
+
+      <h2>Comparing two versions</h2>
+      <p>Every node knows which version made it. Walking down a newer version, any node older than the other version must be shared, so everything under it can be skipped. Only the pieces around the edits are left, and those are compared word by word with Myers’ algorithm.</p>
+      <p>An insertion can often be described in two ways: added after a full stop, or before it. Rootline always chooses the later place. Otherwise two branches could describe the same spot differently, and shared text would look changed.</p>
+      <Cost>O(k log n), instead of O(n) for reading both texts.</Cost>
+
+      <h2>Searching through time</h2>
+      <p>How often does “harbour” occur in version 900? As often as in version 899, plus or minus what happened near the edit between them. So the first version is read in full, and every other only around its edit.</p>
+      <Cost>O(V · k log n) for all versions.</Cost>
+
+      <h2>Merging</h2>
+      <p>Both branches are compared with the newest version they have in common. Where only one changed the text, that change is taken. Where both made the same change, it is taken once. Where they differ, you decide. The preview and the merge are made from the same list of steps, so what you see is what you get.</p>
+      <Cost>O(k log n).</Cost>
+
+      <h2>Word ages</h2>
+      <p>Each piece of text records who wrote it in runs, such as “12 characters by version 8, then 5 by version 10”. Copying text in a merge copies its runs, so a word keeps its origin.</p>
+      <Cost>O(log n + r) for a stretch of text with r runs.</Cost>
+
+      <h2>Finding damage</h2>
+      <p>The checksum of a node covers its text, or the checksums of the two nodes below it. The top one therefore covers a whole version, and one wrong character anywhere changes it. Git and other systems use the same idea, known as a <em>Merkle tree</em>.</p>
+      <Cost>O(1) per new node when saving.</Cost>
+      <p className="more"><a href={file('docs/LEARN.md')}>The full notes</a> <a href="/under-the-hood">See it on your own document</a></p>
+    </Doc>
+  )
+}
+
+export function Benchmarks() {
+  return (
+    <Doc at="/docs/benchmarks" lead="What was measured, how, and where the limits are. Every figure on this site comes from here.">
+      <h2>How</h2>
+      <p>All measurements come from one laptop: AMD Ryzen 7 8840HS, Windows 11, Node 26. The documents are written by simulated writers that type, pause, delete, click elsewhere, and sometimes go back and start a branch. Ranges are from several runs. Times change from run to run, so compare sizes, not decimals.</p>
+      {TABLES.map((t) => (
+        <section key={t.title} aria-label={t.title}>
+          <h2>{t.title}</h2>
+          <p>{t.note}</p>
+          <table>
+            <thead><tr><th scope="col">What</th><th scope="col">Result</th></tr></thead>
+            <tbody>{t.rows.map(([what, value]) => <tr key={what}><th scope="row">{what}</th><td>{value}</td></tr>)}</tbody>
+          </table>
+        </section>
+      ))}
+      <h2>Limits</h2>
+      <ul>
+        <li><strong>Opening a very long history takes a few seconds,</strong> because every node is read and checked.</li>
+        <li><strong>A jump between distant versions can miss a few frames,</strong> and typing or dragging in a document this long drops one now and then.</li>
+        <li><strong>Only Chrome was measured.</strong> Other browsers and phones have not been tested.</li>
+        <li><strong>Full copies were calculated, not built.</strong> A measured comparison with full copies and with lists of changes is planned.</li>
+      </ul>
+      <p className="more"><a href={file('docs/BENCHMARKS.md')}>All results, and how to run them yourself</a></p>
+    </Doc>
+  )
+}
