@@ -217,3 +217,23 @@ Two more runs after the review's fixes stayed under 16 ms with every time featur
 **Placing equal insertions alike** did not change these times beyond noise; the earlier code was measured in turn. Of 2,692 random pairs of versions, 404 comparisons were longer than needed before and 52 after. All rebuild the right text.
 
 **Takeaway:** every time feature kept typing and dragging inside one frame in all 6 runs. Comparing two distant versions whose edits are spread over a long text can miss two or three frames.
+
+## Phase 5, part 3: the start page
+
+**Lighthouse,** built site served from this machine, median of 5 runs: `npm run lighthouse -w @rootline/web`. Lighthouse simulates a slow phone and a fast computer. These are not measurements of a live site.
+
+| | Phone | Computer |
+|---|---:|---:|
+| Performance | **100** (99–100) | **100** |
+| Accessibility | 100 | 100 |
+| Best practices | 100 | 100 |
+| SEO | 100 | 100 |
+| First text visible | 0.76 s | 0.21 s |
+| Largest element visible | 0.76 s | 0.61 s |
+| Layout shift | 0 | 0 |
+
+**First load of the start page:** 145.5 KB compressed (script 80 KB, fonts 53 KB, page, styles and icon 12 KB). The limit in the tests is 150 KB. Before, every page loaded 229 KB of script. The live demo loads the editor later, when a visitor reaches it.
+
+**Under the hood,** in Node: choosing and laying out the trees of two versions of a 1 MB document takes 10.6 ms (median of 43 pairs), 24.4 ms at worst.
+
+**The editor's speed has not changed.** Two runs each, in turn with `main`, longest single task: typing 7.9–12.1 ms on `main` and 10.3–13.8 ms here; dragging 3.7–4.4 and 6.2–6.5 ms; typing with word ages and a search on 5.7–18.4 and 9.1–20.3 ms. One run of each had a step over 16 ms.

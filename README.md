@@ -2,7 +2,7 @@
 
 A text editor where you can revisit, branch and search every moment of your writing, built on a persistent rope written from scratch.
 
-**Status:** Phase 5 of 7, part 2 of 3. The editor works: write, travel through history on the line map, branch, compare any two versions, search through time, see the age of every word, and merge. The public pages come next.
+**Status:** Phase 5 of 7, complete. The website works: write, travel through history on the line map, branch, compare any two versions, search through time, see the age of every word, and merge. It has a start page with a live demo, a page that shows how versions share their nodes, docs, and works offline. Benchmarks against other methods (Phase 6) and deployment (Phase 7) come next.
 
 ```
 npm install
