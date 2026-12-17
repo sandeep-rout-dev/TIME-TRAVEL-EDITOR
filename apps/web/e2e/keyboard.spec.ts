@@ -26,7 +26,7 @@ test('the palette finds and runs commands, then gives the text its focus back', 
   await openSample(page)
   await page.keyboard.press('Control+k')
   const palette = page.getByRole('dialog', { name: 'Commands' })
-  await expect(palette.getByRole('option')).toHaveCount(13) // redo, forward and latest have nowhere to go
+  await expect(palette.getByRole('option')).toHaveCount(14) // redo, forward and latest have nowhere to go
   await page.keyboard.type('back one')
   await page.keyboard.press('Enter')
   await expect(palette).toHaveCount(0)

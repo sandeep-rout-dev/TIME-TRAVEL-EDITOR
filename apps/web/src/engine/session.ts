@@ -2,9 +2,10 @@
  * One open document: loads it in pieces, keeps its History live on the page, saves changes,
  * and makes sure only one window writes to it.
  */
-import { type CoalesceOptions, type DocMeta, History, HistoryAssembler, type HistoryWriter, type LoadReport } from '@rootline/core'
+import { type CoalesceOptions, type DocMeta, History, type HistoryWriter, type LoadReport } from '@rootline/core'
 import { documentInfo, storeNew } from './app.ts'
 import { isError, type Storage } from './protocol.ts'
+import { readDocument } from './read.ts'
 
 export type SaveState = 'saving' | 'saved' | 'failed' | 'deleted'
 export type Phase = 'loading' | 'ready' | 'locked' | 'missing' | 'unreadable' | 'blocked'
@@ -35,11 +36,8 @@ const QUIET = 500
 const LONGEST = 3000
 const FIRST_RETRY = 2000
 const LAST_RETRY = 60_000
-const SLICE = 8
 /** Long enough for the same window to let go of a document it has just closed. */
 const LOCK_PATIENCE = 400
-
-const rest = () => new Promise<void>((ok) => setTimeout(ok, 0))
 
 export class DocSession {
   /** Replaced when the document finishes loading; use it only when ready or locked. */
@@ -120,38 +118,12 @@ export class DocSession {
   }
 
   private async load(then: 'ready' | 'locked', again = true): Promise<void> {
-    let pieces: HistoryAssembler | undefined
-    let busy = Promise.resolve()
-    /** Builds records in short slices, so the page stays responsive however long the document is. */
-    const build = <T>(records: T[], add: (a: HistoryAssembler, r: T[]) => void) => {
-      busy = busy.then(async () => {
-        let since = performance.now()
-        for (let i = 0; i < records.length; i += 100) {
-          add(pieces!, records.slice(i, i + 100))
-          if (performance.now() - since > SLICE) {
-            await rest()
-            since = performance.now()
-          }
-        }
-        await rest()
-      })
-      busy.catch(() => { /* reported below */ })
-    }
     try {
-      const r = await this.storage.open(this.id, {
-        text: (previewText, meta) => {
-          pieces = new HistoryAssembler(meta.maxLeaf)
-          this.set({ previewText: previewText ?? '', meta })
-        },
-        nodes: (n) => build(n, (a, x) => a.addNodes(x)),
-        versions: (v) => build(v, (a, x) => a.putVersions(x)),
-      })
-      await busy
+      const r = await readDocument(this.storage, this.id, (previewText, meta) => this.set({ previewText: previewText ?? '', meta }))
       if (this.end.signal.aborted) return
-      const done = pieces!.finish(r.head, r.nextNodeId, r.lineNames)
-      done.history.configure(this.coalesce)
-      this.history = done.history
-      this.writer = done.writer
+      r.history.configure(this.coalesce)
+      this.history = r.history
+      this.writer = r.writer
       this.set({ phase: then, meta: r.meta, report: r.report, aside: r.aside, previewText: '', save: 'saved', revision: this.view.revision + 1 })
     } catch (e) {
       if (this.end.signal.aborted) return

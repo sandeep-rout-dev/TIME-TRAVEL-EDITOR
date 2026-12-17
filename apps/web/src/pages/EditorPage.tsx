@@ -61,7 +61,7 @@ function Open({ session }: { session: DocSession }) {
   /** The version to merge, and the choices made so far for each branch. Kept here so that leaving can ask first. */
   const [theirs, setTheirs] = useState<number | null>(null)
   const [choices, setChoices] = useState<Choices>(new Map())
-  const [leaving, setLeaving] = useState<{ to: Mode | 'documents' } | null>(null)
+  const [leaving, setLeaving] = useState<{ to: Mode } | { to: 'elsewhere'; address: string } | null>(null)
   const [word, setWord] = useState<Written | null>(null)
   const { phase, save } = view
   const open = phase === 'ready' || phase === 'locked'
@@ -160,7 +160,8 @@ function Open({ session }: { session: DocSession }) {
   }, [link, query, matchCase, ages])
   const onMap = mode === 'compare' ? ends[ends.active] : shown
 
-  const leave = () => (halfMerged ? setLeaving({ to: 'documents' }) : go('/app'))
+  const leaveFor = (address: string) => (halfMerged ? setLeaving({ to: 'elsewhere', address }) : go(address))
+  const leave = () => leaveFor('/app')
   const saveText = () => download(`${title}.txt`, h.text(onMap), 'text/plain;charset=utf-8')
   /** From the page's own history, so it is complete even when saving is the problem. */
   const saveFile = async () => download(`${title}.rootline`, await gzip(exportHistory(h, title)))
@@ -194,6 +195,7 @@ function Open({ session }: { session: DocSession }) {
     { id: 'map', title: mapOpen ? 'Hide the map' : 'Show the map', keys: KEYS.map, enabled: () => true, run: toggleMap },
     { id: 'text', title: 'Download this version as text', enabled: () => open, run: saveText },
     { id: 'file', title: 'Download the whole history', enabled: () => open, run: () => void saveFile() },
+    { id: 'hood', title: 'Look under the hood', enabled: () => open, run: () => leaveFor(`/under-the-hood?doc=${session.id}`) },
     { id: 'settings', title: 'Settings', enabled: () => true, run: () => setSettingsOpen(true) },
     { id: 'documents', title: 'All documents', enabled: () => true, run: leave },
   ]
@@ -386,7 +388,7 @@ function Open({ session }: { session: DocSession }) {
       >
         <div className="mt-4 flex justify-end gap-2">
           <Button onClick={() => setLeaving(null)}>Keep merging</Button>
-          <Button kind="primary" onClick={() => { const { to } = leaving!; setLeaving(null); if (to === 'documents') go('/app'); else start(to, true) }}>Stop</Button>
+          <Button kind="primary" onClick={() => { const next = leaving!; setLeaving(null); if (next.to === 'elsewhere') go(next.address); else start(next.to, true) }}>Stop</Button>
         </div>
       </Dialog>
       {asking?.what === 'line' && (
