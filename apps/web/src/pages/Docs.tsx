@@ -44,8 +44,8 @@ editor  ⇄  history engine  ── changes ──▶  browser storage
 
       <h2>Why each part runs where it does</h2>
       <p>A page can do one thing at a time. Anything that takes longer than a frame makes typing stutter, so slow work belongs in another thread. But threads talk by messages, and waiting for an answer takes time too.</p>
-      <p>So the living history stays on the page, where a key press takes the engine a few microseconds. Reading and checking a long document takes seconds, so that happens in the worker. It sends the result in pieces, and the page puts them together in steps of at most 8 ms.</p>
-      <p>Searching was planned for the worker as well. Measuring showed that one version takes a fraction of a millisecond, so the page does it in steps of 4 ms between frames. That saves keeping a second copy of the history.</p>
+      <p>So the living history stays on the page, where a key press takes the engine a few microseconds. Reading and checking a long document takes seconds, so that happens in the worker. It sends the result in pieces, and the page puts them together in steps of about 8 ms.</p>
+      <p>Searching was planned for the worker as well. Measuring showed that one version takes a fraction of a millisecond, so the page does it in steps of about 4 ms between frames. That saves keeping a second copy of the history.</p>
 
       <h2>Saving</h2>
       <p>Changes are saved 500 ms after you stop typing, at least every 3 seconds while you type, and when you leave the tab. Only new nodes are written. The page counts something as saved once the worker confirms it, so a failed save loses nothing: the next one includes everything again.</p>

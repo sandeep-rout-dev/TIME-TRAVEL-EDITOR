@@ -3,6 +3,7 @@
  * The build puts in the name of the store and the list of files.
  */
 import { answer, outdated } from './answer.ts'
+import { addressOf } from './pages.ts'
 
 /** The few parts of the service worker's world used here. TypeScript's own list clashes with the page's. */
 interface Later extends Event { waitUntil(p: Promise<unknown>): void }
@@ -25,9 +26,25 @@ const known = new Set(FILES)
 const PATIENCE = 2000
 
 self.addEventListener('install', (e) => {
-  // Past the browser's own cache, which could still hold the files of another build.
-  e.waitUntil(caches.open(STORE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))))
+  e.waitUntil((async () => {
+    // Everything is fetched before anything is stored, so a failed download leaves no trace.
+    const files = await Promise.all(FILES.map(download))
+    await caches.delete(STORE) // made anew, so that the order of the stores is their age
+    const store = await caches.open(STORE)
+    await Promise.all(FILES.map((f, i) => store.put(f, files[i]!)))
+  })())
 })
+
+async function download(file: string): Promise<Response> {
+  const page = file.endsWith('.html')
+  // Past the browser's own cache, which could still hold the files of another build.
+  const r = await fetch(page ? addressOf(file) : file, { cache: 'reload' })
+  if (!r.ok && !(file === '/404.html' && r.status === 404)) throw new Error(`${file}: ${r.status}`)
+  return whole(r)
+}
+
+/** The same answer with all of its body here, and no memory of redirects, which pages may not have. */
+const whole = async (r: Response) => new Response(await r.blob(), { status: r.status, statusText: r.statusText, headers: r.headers })
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
@@ -52,6 +69,8 @@ self.addEventListener('fetch', (e) => {
 
 async function fresh(r: Request): Promise<Response> {
   const response = await fetch(r, { signal: AbortSignal.timeout(PATIENCE) })
+  if (response.type === 'opaqueredirect') return response
   if (response.status >= 500) throw new Error('the server has a problem')
-  return response
+  // All of it within the time limit: a page that stops half way is worse than the stored one.
+  return whole(response)
 }

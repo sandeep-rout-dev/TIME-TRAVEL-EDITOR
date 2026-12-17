@@ -13,57 +13,68 @@ import { Frame } from './Frame.tsx'
 const SLICE = 4
 /** Pieces of this size make a tree of a short text. The editor itself uses 256. */
 const SMALL = 16
-/** Rebuilding a longer history in small pieces would take too long for one step. */
+/** Rebuilding more than this in small pieces would take too long for one step. Every version counts, not only the newest. */
 const MAGNIFY = { characters: 20_000, versions: 2000 }
 /** With fewer nodes than this there is little to see as stored. */
 const FEW = 12
 
-/** The document with this id, or the newest one; with none, the sample. */
-async function load(id: string | null): Promise<{ docs: DocMeta[]; doc: DocMeta | null; history: History }> {
-  const docs = await storage().list()
-  const doc = docs.find((d) => d.id === id) ?? docs[0] ?? null
-  return { docs, doc, history: doc ? (await readDocument(storage(), doc.id)).history : buildSample() }
-}
-
 export function UnderTheHood() {
+  /** Null: the newest document, whichever that is. */
   const [id, setId] = useState(() => new URLSearchParams(location.search).get('doc'))
-  const [loaded, setLoaded] = useState<Awaited<ReturnType<typeof load>> | null>(null)
+  const [docs, setDocs] = useState<DocMeta[] | null>(null)
+  const [read, setRead] = useState<{ id: string | null; history: History } | null>(null)
   const [problem, setProblem] = useState('')
-  useEffect(() => { document.title = 'Under the hood · Rootline' }, [])
+  const doc = docs?.find((d) => (id === null ? true : d.id === id)) ?? null
+  const missing = docs !== null && id !== null && !doc
+  const sample = docs?.length === 0 && !missing
+
   useEffect(() => {
+    document.title = 'Under the hood · Rootline'
+    storage().list().then(setDocs, (e) => setProblem(`Your documents could not be listed (${say(e)}).`))
+  }, [])
+  useEffect(() => {
+    if (!docs || missing) return
+    if (!doc) return setRead({ id: null, history: buildSample() })
     let mine = true
-    setLoaded(null)
+    setRead(null)
     setProblem('')
-    load(id).then((x) => { if (mine) setLoaded(x) }, (e) => { if (mine) setProblem(e instanceof Error ? e.message : String(e)) })
+    readDocument(storage(), doc.id).then(
+      ({ history }) => { if (mine) setRead({ id: doc.id, history }) },
+      (e) => { if (mine) setProblem(`This document could not be read (${say(e)}).`) },
+    )
     return () => { mine = false }
-  }, [id])
+  }, [docs, doc?.id, missing])
+  const trouble = missing ? 'That document isn’t on this device. It may have been deleted, or written in another browser.' : problem
 
   return (
     <Frame>
       <main id="main" className="mx-auto max-w-6xl px-5 pt-8">
         <h1 className="text-4xl font-bold tracking-tight">Under the hood</h1>
-        <p className="mt-3 max-w-[65ch] text-lg text-soft">Every version of a document is a tree of small nodes. Versions share the nodes they have in common, which is why keeping all of them takes so little space. These are the real figures and trees of {loaded && !loaded.doc ? 'the sample text' : 'your document'}.</p>
-        {loaded && loaded.docs.length > 0 && (
+        <p className="mt-3 max-w-[65ch] text-lg text-soft">Every version of a document is a tree of small nodes. Versions share the nodes they have in common, which is why keeping all of them takes so little space. These are the real figures and trees of {sample ? 'the sample text' : 'your document'}.</p>
+        {docs && docs.length > 0 && (
           <label className="mt-6 flex flex-wrap items-center gap-3 text-base">
             Document
             <select
-              value={loaded.doc!.id} className="h-10 max-w-full truncate rounded-control border border-control bg-sheet px-2 font-semibold"
+              value={doc?.id ?? ''} className="h-10 max-w-full truncate rounded-control border border-control bg-sheet px-2 font-semibold"
               onChange={(e) => {
                 setId(e.target.value)
                 window.history.replaceState(null, '', `?doc=${e.target.value}`)
               }}
             >
-              {loaded.docs.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
+              {missing && <option value="" disabled>Choose one</option>}
+              {docs.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
             </select>
           </label>
         )}
-        {problem ? <p role="alert" className="mt-8 rounded-panel border border-line bg-del p-5">This document could not be read ({problem}).</p>
-          : !loaded ? <p role="status" className="mt-8 text-soft">Reading the document</p>
-            : <Inside key={loaded.doc?.id ?? 'sample'} h={loaded.history} doc={loaded.doc} />}
+        {trouble ? <p role="alert" className="mt-8 rounded-panel border border-line bg-del p-5">{trouble}</p>
+          : !read ? <p role="status" className="mt-8 text-soft">Reading the document</p>
+            : <Inside key={read.id ?? 'sample'} h={read.history} doc={doc} />}
       </main>
     </Frame>
   )
 }
+
+const say = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 const size = (bytes: number) => (bytes < 1000 ? `${bytes} bytes` : bytes < 999_500 ? `${(bytes / 1000).toFixed(1)} KB` : `${(bytes / 1e6).toFixed(1)} MB`)
 
@@ -115,7 +126,7 @@ const Figure = ({ name, value, note }: { name: string; value: ReactNode; note?: 
 )
 
 function Trees({ h }: { h: History }) {
-  const canMagnify = h.size <= MAGNIFY.versions && h.head.rope.length <= MAGNIFY.characters
+  const canMagnify = useMemo(() => h.size <= MAGNIFY.versions && Array.from({ length: h.size }, (_, v) => v).every((v) => h.version(v).rope.length <= MAGNIFY.characters), [h])
   const [small, setSmall] = useState(() => canMagnify && nodesIn(h.head.rope.root) < FEW)
   const shown = useMemo(() => (small ? magnify(h, SMALL) : h), [h, small])
   const [b, setB] = useState(h.head.id)
@@ -135,6 +146,12 @@ function Trees({ h }: { h: History }) {
   }, [])
   const limit = useMemo(() => fitLimit(ra, rb, columns), [ra, rb, columns])
   const tree = useMemo(() => shownTree(ra, rb, { limit, opened }), [ra, rb, limit, opened])
+  // On a narrow screen the picture scrolls. Start where the news is: at the top of version B.
+  useLayoutEffect(() => {
+    const el = box.current!
+    const top = tree.nodes.find((x) => x.node === rb.root)
+    if (top) el.scrollLeft = EDGE + top.column * COLUMN - el.clientWidth / 2
+  }, [ra, rb, limit])
   const names = useMemo(() => {
     const m = new Map<Node, string>()
     if (ra.root) m.set(ra.root, `Version ${a}`)
@@ -175,7 +192,7 @@ function Trees({ h }: { h: History }) {
       <p className="mt-3 max-w-[75ch] text-soft" data-testid="view">
         {small
           ? `Magnified: the same versions rebuilt in pieces of up to ${SMALL} characters, so there is a tree to look at. The stored document uses pieces of up to ${h.maxLeaf}.`
-          : `As stored: the document’s real nodes, in pieces of up to ${h.maxLeaf} characters.${canMagnify ? '' : ' This document is too long to magnify.'}`}
+          : `As stored: the document’s real nodes, in pieces of up to ${h.maxLeaf} characters.${canMagnify ? '' : ' This document, or an earlier version of it, is too long to magnify.'}`}
       </p>
       <div className="mt-4 h-48 overflow-hidden rounded-t-panel border border-line bg-bg">
         <LineMap history={h} revision={0} shown={active === 'a' ? a : b} target={target} marks={marks} inPage />

@@ -2,14 +2,15 @@
 const HOUR = 3_600_000
 
 /** `waiting`: downloaded, and in use after a reload. `replaced`: another tab has already switched. */
-export type Update = 'none' | 'waiting' | 'replaced'
+export interface Update { kind: 'none' | 'waiting' | 'replaced' }
 
-let state: Update = 'none'
+let state: Update = { kind: 'none' }
 let registration: ServiceWorkerRegistration | undefined
 let asked = false
 const listeners = new Set<() => void>()
-const set = (next: Update) => {
-  state = next
+/** Always a new object, so each update is news even if the one before was put off. */
+const set = (kind: Update['kind']) => {
+  state = { kind }
   for (const fn of listeners) fn()
 }
 
@@ -22,7 +23,7 @@ export function onUpdate(fn: () => void): () => void {
 /** Loads the newer build. Call only when nothing is left to save. */
 export function switchNow(): void {
   asked = true
-  if (state === 'waiting' && registration?.waiting) registration.waiting.postMessage('take over') // then `controllerchange` reloads
+  if (state.kind === 'waiting' && registration?.waiting) registration.waiting.postMessage('take over') // then `controllerchange` reloads
   else location.reload()
 }
 
@@ -41,6 +42,7 @@ export function startOffline(): void {
     } catch {
       return // the site works without it, only not offline
     }
+    if (!registration) return // blocked without an error, as some tools do
     const look = (w: ServiceWorker | null) => {
       const ready = () => { if (w?.state === 'installed' && sw.controller) set('waiting') }
       ready()
@@ -50,11 +52,13 @@ export function startOffline(): void {
     look(registration.installing)
     registration.addEventListener('updatefound', () => look(registration!.installing))
     let last = Date.now()
-    document.addEventListener('visibilitychange', () => {
+    const check = () => {
       if (document.visibilityState !== 'visible' || Date.now() - last < HOUR) return
       last = Date.now()
       void registration!.update().catch(() => { /* offline */ })
-    })
+    }
+    document.addEventListener('visibilitychange', check)
+    setInterval(check, HOUR / 4) // for a tab that stays in view for days
   }
   if (document.readyState === 'complete') void start()
   else addEventListener('load', () => void start())

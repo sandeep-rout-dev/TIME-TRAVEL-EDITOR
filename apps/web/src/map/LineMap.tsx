@@ -2,7 +2,7 @@
 import { diff, type History, readable } from '@rootline/core'
 import { Maximize2, Minus, Plus } from 'lucide-react'
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Button, Tip } from '../ui/index.tsx'
+import { Button, cx, Tip } from '../ui/index.tsx'
 import { describeVersion } from './describe.ts'
 import { layoutMap, litIn, type MapLayout, pick, step, stopsIn, type View, xOf } from './layout.ts'
 
@@ -279,10 +279,10 @@ export function LineMap({ history: h, revision, shown, target, actions, marks, i
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 px-4 pt-1.5">
-        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4" data-testid="where">
-          <span className="font-mono">Version {shown}</span>
-          <strong className="truncate font-semibold">{v.label ?? summary}</strong>
-          <span className="text-soft">{when(v.updatedAt)}, {line}</span>
+        <div className={cx('flex min-w-0 flex-1 items-baseline gap-x-4', inPage ? 'max-sm:gap-x-2 sm:flex-wrap' : 'flex-wrap')} data-testid="where">
+          <span className={cx('font-mono', inPage && 'whitespace-nowrap')}>Version {shown}</span>
+          <strong className={cx('truncate font-semibold', inPage && 'max-sm:hidden')}>{v.label ?? summary}</strong>
+          <span className={cx('text-soft', inPage && 'max-sm:hidden')}>{when(v.updatedAt)}, {line}</span>
         </div>
         <div className="flex items-center">
           {actions}

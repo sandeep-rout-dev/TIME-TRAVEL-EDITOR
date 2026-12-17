@@ -5,7 +5,7 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
-import { type Connect, createServer, type Plugin } from 'vite'
+import { build, type Connect, createServer, type Plugin } from 'vite'
 import { isApp } from '../src/offline/pages.ts'
 import { listForOffline } from './offline.ts'
 import { isPage as isAddress, sendPage } from './serve.ts'
@@ -26,7 +26,7 @@ export function site(): Plugin {
     name: 'rootline-site',
     config: () => ({
       appType: 'mpa',
-      build: { rolldownOptions: { input: { index: resolve(root, 'index.html'), app: resolve(root, 'app.html'), sw: resolve(root, 'src/offline/sw.ts') }, output: { entryFileNames: (c) => (c.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js') } } },
+      build: { rolldownOptions: { input: { index: resolve(root, 'index.html'), app: resolve(root, 'app.html') } } },
     }),
     configResolved(c) { out = resolve(c.root, c.build.outDir) },
     configureServer(server) {
@@ -63,6 +63,11 @@ export function site(): Plugin {
               .replace('</title>', () => `</title>\n    <link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin />`)
               .replace('<div id="root"></div>', () => `<div id="root">${html}</div>`))
           }
+          // On its own: a service worker is one file, and cannot share pieces with the pages.
+          await build({
+            configFile: false, root, publicDir: false, logLevel: 'error',
+            build: { outDir: out, emptyOutDir: false, rolldownOptions: { input: resolve(root, 'src/offline/sw.ts'), output: { format: 'iife', entryFileNames: 'sw.js' } } },
+          })
           listForOffline(out)
         } catch (e) {
           rmSync(resolve(out, 'index.html'), { force: true }) // a half-drawn site must not look like a good build

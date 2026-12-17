@@ -232,7 +232,7 @@ Two more runs after the review's fixes stayed under 16 ms with every time featur
 | Largest element visible | 0.76 s | 0.61 s |
 | Layout shift | 0 | 0 |
 
-**First load of the start page:** 145.5 KB compressed (script 80 KB, fonts 53 KB, page, styles and icon 12 KB). The limit in the tests is 150 KB. Before, every page loaded 229 KB of script. The live demo loads the editor later, when a visitor reaches it.
+**First load of the start page:** 146.0 KB compressed (script 80 KB, fonts 53 KB, page, styles and icon 12 KB). The limit in the tests is 150 KB. Before, every page loaded 229 KB of script. The live demo loads the editor later, when a visitor reaches it.
 
 **Under the hood,** in Node: choosing and laying out the trees of two versions of a 1 MB document takes 10.6 ms (median of 43 pairs), 24.4 ms at worst.
 

@@ -15,6 +15,7 @@ export default function DemoLive() {
   const [link, setLink] = useState<EditorLink | null>(null)
   const [shown, setShown] = useState(session.history.head.id)
   const [problem, setProblem] = useState('')
+  const [keeping, setKeeping] = useState(false)
   const h = session.history
   const target = useMemo(() => ({
     preview: (v: number) => link?.preview(v),
@@ -23,10 +24,13 @@ export default function DemoLive() {
     focus: () => {}, // clicking the map must not scroll the page to the text
   }), [link])
   const keep = async () => {
+    setKeeping(true)
+    setProblem('')
     try {
       location.assign(`/app/${await storeNew(storage(), SAMPLE_TITLE, h)}`)
     } catch (e) {
       setProblem(e instanceof Error ? e.message : String(e))
+      setKeeping(false)
     }
   }
 
@@ -43,7 +47,7 @@ export default function DemoLive() {
       >
         <div className="demo min-h-0 flex-1"><Editor session={session} phase="ready" early="" autoFocus={false} onLink={setLink} onShown={setShown} /></div>
         <div className="h-52 border-t border-line bg-bg">
-          {link && <LineMap history={h} revision={view.revision} shown={shown} target={target} inPage actions={<Button className="mr-2" onClick={() => void keep()}>Keep this</Button>} />}
+          {link && <LineMap history={h} revision={view.revision} shown={shown} target={target} inPage actions={<Button className="mr-2" disabled={keeping} onClick={() => void keep()}>Keep this</Button>} />}
         </div>
         {problem && <p role="alert" className="bg-del px-4 py-2">Could not keep it: {problem}.</p>}
       </div>

@@ -27,7 +27,9 @@ export interface ShownTree {
   fresh: number
 }
 
-const collected = new WeakMap<Node, Set<Node>>()
+/** The sets of the last few trees. One is needed several times while fitting a picture, but each is large. */
+const collected = new Map<Node, Set<Node>>()
+const REMEMBERED = 4
 const sizes = new WeakMap<Node, number>()
 
 /** Nodes never change, so this is remembered for as long as they exist. */
@@ -37,7 +39,7 @@ function sizeOf(n: Node): number {
   return size
 }
 
-/** Every node of a version's tree. Remembered, because one picture is laid out several times to fit. */
+/** Every node of a version's tree. */
 function collect(root: Node | null): ReadonlySet<Node> {
   const known = root && collected.get(root)
   if (known) return known
@@ -52,6 +54,7 @@ function collect(root: Node | null): ReadonlySet<Node> {
   if (root) {
     walk(root)
     collected.set(root, out)
+    if (collected.size > REMEMBERED) collected.delete(collected.keys().next().value!)
   }
   return out
 }

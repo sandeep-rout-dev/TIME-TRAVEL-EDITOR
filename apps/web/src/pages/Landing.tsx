@@ -6,7 +6,7 @@ import { Action, Frame } from './Frame.tsx'
 import { NUMBERS } from './numbers.ts'
 
 const QUESTIONS: [string, ReactNode][] = [
-  ['Where is my writing kept?', <>Your documents are kept in this browser, on this device. There is no account, and nothing you write is sent anywhere. If you clear this site’s data, they are gone, so download the whole history of anything important. The file opens again here or in another browser.</>],
+  ['Where is my writing kept?', <>Your documents are kept in this browser, on this device. There is no account, and nothing you write is sent anywhere. They are gone if you clear this site’s data, and a browser may also clear them when the device runs very low on space. So download the whole history of anything important. The file opens again here or in another browser.</>],
   ['How is this different from undo?', <>In most editors, going back and typing something new throws away what you had undone. Here the old text stays as its own branch, and you can return to it, compare with it or merge it.</>],
   ['How is this different from Git?', <>Git keeps the versions you decide to commit, and compares line by line. Rootline keeps versions while you write, with no commands, and compares by word, which suits prose. Git is built for working together; Rootline is for one writer on one device.</>],
   ['Does it work without a connection?', <>Yes. After your first visit, the whole site is stored in your browser and opens without a connection.</>],

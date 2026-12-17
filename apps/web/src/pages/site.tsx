@@ -1,6 +1,7 @@
 /** The reading pages: the start page and the docs. */
 import type { ComponentType } from 'react'
 import { Algorithms, Architecture, Benchmarks } from './Docs.tsx'
+import { plain } from '../offline/pages.ts'
 import { Action, Frame } from './Frame.tsx'
 import { Landing } from './Landing.tsx'
 
@@ -17,7 +18,7 @@ export const PAGES: Record<string, SitePage> = {
 
 const NOWHERE: SitePage = { title: 'No page here · Rootline', description: ABOUT, Page: Nowhere }
 
-export const pageAt = (path: string): SitePage => PAGES[path.replace(/(.)\/$/, '$1')] ?? NOWHERE
+export const pageAt = (path: string): SitePage => PAGES[plain(path)] ?? NOWHERE
 
 function Nowhere() {
   return (

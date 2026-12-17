@@ -79,3 +79,5 @@
 | 75 | Service worker written by hand: pages from the network first, built files from the store | A library | About 60 lines, and its rules are plain functions with tests |
 | 76 | An update waits for the writer, saves first, and is refused while something is unsaved | Take over at once | Nothing may cost writing |
 | 77 | The files of the previous build are kept until the next update | Delete them at once | Another open tab may still need them |
+| 78 | A build is downloaded completely before anything is stored, and pages are fetched by their public address | `cache.addAll` with file names | Many hosts redirect `.html` addresses, and one refused file would have switched offline support off without a sign |
+| 79 | Work that is in no history yet (a half-finished merge) blocks an update, and leaving the page asks first | Only check that everything is saved | Saving knows nothing about choices that were not merged yet |

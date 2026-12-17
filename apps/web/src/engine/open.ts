@@ -48,6 +48,13 @@ export function leave(session: DocSession): void {
   update()
 }
 
+let unfinished = false
+
+/** Work that is not part of any history yet, such as a merge with some conflicts settled. */
+export const setUnfinished = (yes: boolean) => { unfinished = yes }
+export const isUnfinished = () => unfinished
+addEventListener('beforeunload', (e) => { if (unfinished) e.preventDefault() })
+
 /** Saves everything still open. True if nothing is left that exists only in this tab. */
 export async function saveAll(): Promise<boolean> {
   const open = [...sessions.values()].map((s) => s.session)

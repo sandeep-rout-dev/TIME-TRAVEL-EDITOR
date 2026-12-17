@@ -23,6 +23,26 @@ export function Headline({ children }: { children: ReactNode }) {
     return () => clearTimeout(t)
   }, [at, moving])
 
+  /** Where a finger came down. It may be about to scroll the page, so it chooses nothing yet. */
+  const finger = useRef<{ x: number; y: number; sideways: boolean } | null>(null)
+  const onMove = (e: PointerEvent) => {
+    const f = finger.current
+    if (e.pointerType === 'touch' && f && !f.sideways) {
+      const [dx, dy] = [Math.abs(e.clientX - f.x), Math.abs(e.clientY - f.y)]
+      if (dx < 8 || dx < dy) return
+      f.sideways = true
+    }
+    follow(e)
+  }
+  const onDown = (e: PointerEvent) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    if (e.pointerType === 'touch') finger.current = { x: e.clientX, y: e.clientY, sideways: false }
+    else follow(e)
+  }
+  const onUp = (e: PointerEvent) => {
+    if (finger.current) follow(e) // a tap, or the end of a sideways drag
+    finger.current = null
+  }
   const follow = (e: PointerEvent) => {
     const b = map.current!.getBoundingClientRect()
     const x = ((e.clientX - b.left) / b.width) * 100
@@ -51,7 +71,7 @@ export function Headline({ children }: { children: ReactNode }) {
       <div
         ref={map} role="slider" tabIndex={0} aria-label="Drafts of this headline" aria-valuemin={1} aria-valuemax={DRAFTS.length} aria-valuenow={at + 1} aria-valuetext={`${DRAFTS[at]!.name}: ${DRAFTS[at]!.text}`}
         className="relative mt-8 h-44 cursor-grab touch-pan-y select-none active:cursor-grabbing sm:mt-10 sm:h-52 -outline-offset-2"
-        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); follow(e) }} onPointerMove={follow} onKeyDown={onKeyDown}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { finger.current = null }} onKeyDown={onKeyDown}
       >
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full" fill="none" strokeWidth="11" strokeLinejoin="round">
           <path vectorEffect="non-scaling-stroke" stroke="var(--line-3)" d="M54 68h2l4 24H100" />

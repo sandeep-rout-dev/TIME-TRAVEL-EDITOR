@@ -548,7 +548,7 @@ Before this part, every page loaded the whole program:
 
 ```
 before   one file of script, 229 KB compressed
-after    start page: 145.5 KB in all, of which script 80 KB, fonts 53 KB, page and styles 12 KB
+after    start page: 146 KB in all, of which script 80 KB, fonts 53 KB, page and styles 12 KB
          the editor: only when the visitor reaches the live demo
 ```
 
@@ -604,6 +604,9 @@ Every figure sits in one file. A test looks each one up in the benchmarks, and a
 
 ### What testing found
 
+- An independent review found 15 problems. The worst: if the demo's code could not be loaded, React removed the whole start page. Another: a page that stopped half way through loading stayed blank, because the time limit ended the download after the worker had already handed it over. Each reproducible one has a test that failed before its fix.
+- Fixing one of them broke offline support completely: the service worker and the pages now shared a piece of code, which the build moved to a file of its own, and a service worker can't load that. The offline tests caught it at once.
+- 21 bugs were planted on purpose. 18 were caught at first; after new tests, all 21 are.
 - The first tree picture was wider than the page, so the new version was cut off. Seeing it led to folding just enough to fit.
 - The check for unmeasured numbers accepted "2 ms" because "1.2 ms" contains it. A planted bug exposed that; now whole figures must match.
 - Lighthouse showed a small jump of the text when the font arrived. Asking for the font together with the page removed it.

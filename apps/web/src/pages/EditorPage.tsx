@@ -6,7 +6,7 @@ import type { EditorLink } from '../editor/link.ts'
 import { ageMarks, matchMarks, type Written } from '../editor/marks.ts'
 import { exportHistory, gzip } from '@rootline/core'
 import { download, plural, storage } from '../engine/app.ts'
-import { enter, leave as leaveDocument } from '../engine/open.ts'
+import { enter, leave as leaveDocument, setUnfinished } from '../engine/open.ts'
 import type { DocSession, SessionView } from '../engine/session.ts'
 import { type Command, KEYS, keysFor, matches } from '../features/commands.ts'
 import { Compare, type Stepper } from '../features/Compare.tsx'
@@ -80,6 +80,10 @@ function Open({ session }: { session: DocSession }) {
   useEffect(() => { document.title = title ? `${title} · Rootline` : 'Rootline' }, [title])
 
   const halfMerged = mode === 'merge' && [...choices.values()].some((c) => c.some((r) => r !== null))
+  useEffect(() => {
+    setUnfinished(halfMerged)
+    return () => setUnfinished(false)
+  }, [halfMerged])
   const start = (m: Mode, sure = false) => {
     if (!sure && halfMerged) return setLeaving({ to: m })
     if (m === 'write') {

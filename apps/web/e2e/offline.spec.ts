@@ -8,7 +8,7 @@ import { expect, type Page, test as base } from '@playwright/test'
 import { serveSite } from '../build/serve.ts'
 import { body, text } from './helpers.ts'
 
-interface Site { url: string; down(): Promise<void>; update(): void; /** Changes the app's page only. `slow`: how long it takes to answer. */ edit(marker: string, slow?: number): void }
+interface Site { url: string; down(): Promise<void>; update(): void; /** Changes the app's page only. `slow`: how long it takes to answer. */ edit(marker: string, slow?: number): void; /** The app's page stops half way for this long. */ stall(ms: number): void; /** Requests for new files fail. */ refuse(yes: boolean): void }
 
 const test = base.extend<{ site: Site }>({
   site: async ({}, use) => {
@@ -16,7 +16,21 @@ const test = base.extend<{ site: Site }>({
     cpSync('dist', dir, { recursive: true })
     const serve = serveSite(dir)
     let delay = 0
-    const server: Server = createServer((req, res) => { setTimeout(() => { if (!res.destroyed) serve(req, res) }, req.url!.startsWith('/app') ? delay : 0) })
+    let pause = 0
+    let refusing = false
+    const server: Server = createServer((req, res) => {
+      // Like hosts with clean addresses: files of pages are not served under their own names.
+      if (/\.html$/.test(req.url!)) return void res.writeHead(308, { location: req.url!.replace(/(index)?\.html$/, '') }).end()
+      if (refusing && req.url === '/icon-512.png') return void res.writeHead(503).end()
+      if (pause && req.url!.startsWith('/app')) {
+        const page = readFileSync(join(dir, 'app.html'))
+        res.writeHead(200, { 'content-type': 'text/html' })
+        res.write(page.subarray(0, 200))
+        setTimeout(() => { if (!res.destroyed) res.end(page.subarray(200)) }, pause)
+        return
+      }
+      setTimeout(() => { if (!res.destroyed) serve(req, res) }, req.url!.startsWith('/app') ? delay : 0)
+    })
     await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
     const { port } = server.address() as AddressInfo
     let builds = 1
@@ -24,6 +38,8 @@ const test = base.extend<{ site: Site }>({
     await use({
       url: `http://127.0.0.1:${port}`,
       down,
+      stall(ms) { pause = ms },
+      refuse(yes) { refusing = yes },
       edit(marker, slow = 0) {
         delay = slow
         writeFileSync(join(dir, 'app.html'), readFileSync(join(dir, 'app.html'), 'utf8').replace(/<head>(<meta name="build"[^>]*>)?/, `<head><meta name="build" content="${marker}">`))
@@ -159,4 +175,50 @@ test('the site can be installed as an app', async ({ request, site }) => {
     expect([r.status(), r.headers()['content-type']]).toEqual([200, i.type])
   }
   expect(manifest.icons.map((i: { sizes: string }) => i.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']))
+})
+
+test('a page that stops half way is replaced by the stored one', async ({ page, site }) => {
+  await page.goto(`${site.url}/app`)
+  await installed(page)
+  await page.reload()
+  site.stall(6000)
+  await page.reload({ waitUntil: 'commit' })
+  await expect(page.getByRole('heading', { name: 'Documents' })).toBeVisible({ timeout: 5000 })
+})
+
+test('an update does not throw away a half-finished merge', async ({ page, site }) => {
+  await page.goto(`${site.url}/app`)
+  await installed(page)
+  await page.getByRole('link', { name: 'Harbour, late' }).click()
+  await page.getByRole('button', { name: 'Merge a branch' }).click()
+  await page.getByRole('button', { name: 'Keep both' }).click()
+  site.update()
+  await check(page)
+  await notice(page).getByRole('button', { name: 'Reload' }).click()
+  await expect(notice(page)).toContainText('Finish or cancel the merge first.')
+  await expect(page.getByRole('button', { name: 'Keep both' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('“Later” is about one update, not all of them', async ({ page, site }) => {
+  await page.goto(`${site.url}/app`)
+  await installed(page)
+  site.update()
+  await check(page)
+  await notice(page).getByRole('button', { name: 'Later' }).click()
+  await expect(notice(page)).toHaveCount(0)
+  site.update()
+  await check(page)
+  await expect(notice(page)).toBeVisible()
+})
+
+test('an update that fails to download leaves nothing behind', async ({ page, site }) => {
+  await page.goto(`${site.url}/app`)
+  await installed(page)
+  const before = await page.evaluate(() => caches.keys())
+  site.refuse(true)
+  site.update()
+  await check(page).catch(() => {})
+  await page.waitForTimeout(1000)
+  expect(await page.evaluate(() => caches.keys())).toEqual(before)
+  await expect(notice(page)).toHaveCount(0)
 })

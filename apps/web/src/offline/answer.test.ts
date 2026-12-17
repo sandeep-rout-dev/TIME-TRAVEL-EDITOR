@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { answer, outdated } from './answer.ts'
+import { addressOf, fileOf } from './pages.ts'
 
 const FILES = new Set(['/index.html', '/app.html', '/404.html', '/docs/index.html', '/assets/app-1.js', '/icon.svg'])
 const ask = (path: string, { method = 'GET', page = false, origin = 'http://site' } = {}) => answer({ method, url: `${origin}${path}`, page }, 'http://site', FILES)
@@ -27,6 +28,13 @@ describe('how each request is answered', () => {
 test('only this build and the one before it are kept, so open tabs still find their files', () => {
   expect(outdated(['rootline-a', 'rootline-b', 'other', 'rootline-c'], 'rootline-c')).toEqual(['rootline-a'])
   expect(outdated(['rootline-c'], 'rootline-c')).toEqual([])
-  // The same build put back later is created last again, so order is the age.
+  // Stores are made anew when their build is installed, so order is age, even for an older build put back.
   expect(outdated(['rootline-a', 'rootline-c', 'rootline-b'], 'rootline-c')).toEqual(['rootline-a'])
+})
+
+test('a file’s address leads back to the file', () => {
+  expect([...FILES].filter((f) => f.endsWith('.html')).map(addressOf)).toEqual(['/', '/app', '/404', '/docs'])
+  for (const f of FILES) if (f.endsWith('.html')) expect(fileOf(addressOf(f), (x) => FILES.has(x))).toBe(f)
+  for (const p of ['/docs', '/docs/', '/docs//', '/docs/index.html', '/%64ocs']) expect(fileOf(p, (x) => FILES.has(x))).toBe('/docs/index.html')
+  expect(fileOf('/%', (x) => FILES.has(x))).toBe('/404.html')
 })
