@@ -13,7 +13,7 @@ const LINKS = [['/#how', 'How it works'], ['/under-the-hood', 'Under the hood'],
 
 export function Frame({ children }: { children: ReactNode }) {
   return (
-    <div className="h-full overflow-y-auto scroll-smooth" id="page">
+    <div className="relative min-h-full">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:rounded-control focus:bg-sheet focus:px-3 focus:py-2">Skip to the text</a>
       <header className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-1 px-5 py-4">
         <a href="/" className="text-lg font-semibold tracking-tight">Rootline</a>

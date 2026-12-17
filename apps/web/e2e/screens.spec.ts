@@ -4,6 +4,12 @@ import { expect, type Page, test } from '@playwright/test'
 import { damage, map, openSample, saved } from './helpers.ts'
 
 const screens: Record<string, (page: Page) => Promise<void>> = {
+  landing: async (page) => { await page.goto('/') },
+  'landing-demo': async (page) => {
+    await page.goto('/')
+    await page.getByRole('region', { name: 'Live editor' }).scrollIntoViewIfNeeded()
+    await expect(page.getByLabel('Document text')).toContainText('So I looked.')
+  },
   documents: async (page) => { await page.goto('/app'); await expect(page.getByRole('listitem')).toHaveCount(1) },
   'documents-empty': async (page) => {
     await page.addInitScript(() => localStorage.setItem('rootline:sample', '1'))
@@ -87,15 +93,15 @@ for (const theme of ['light', 'dark'] as const) {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await show(page)
       await page.waitForTimeout(200)
-      await page.screenshot({ path: `test-results/screens/${name}-${theme}-1280.png` })
+      await page.screenshot({ path: `test-results/screens/${name}-${theme}-1280.png`, fullPage: name === 'landing' })
       // Floating menus are drawn outside the page's landmarks, which is how Radix is meant to work.
       const { violations } = await new AxeBuilder({ page }).exclude('[data-radix-popper-content-wrapper]').analyze()
       expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([])
-      for (const width of ['documents', 'editor', 'compare', 'search', 'ages', 'merge'].includes(name) ? [768, 390] : [768]) {
+      for (const width of ['landing', 'landing-demo', 'documents', 'editor', 'compare', 'search', 'ages', 'merge'].includes(name) ? [768, 390] : [768]) {
         await page.setViewportSize({ width, height: 900 })
         await page.waitForTimeout(150)
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-        await page.screenshot({ path: `test-results/screens/${name}-${theme}-${width}.png` })
+        await page.screenshot({ path: `test-results/screens/${name}-${theme}-${width}.png`, fullPage: name === 'landing' })
       }
     })
   }

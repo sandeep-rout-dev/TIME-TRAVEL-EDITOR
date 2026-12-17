@@ -96,7 +96,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+  *, ::before, ::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; scroll-behavior: auto !important; }
 }
 
 /* Floating things arrive in 160 ms; nothing animates on the way out. */
@@ -110,6 +110,14 @@
 .age-4 { color: color-mix(in srgb, var(--age) 42%, var(--ink)); }
 .age-5 { color: color-mix(in srgb, var(--age) 25%, var(--ink)); }
 .find, .find * { background: var(--find); color: var(--ink); }
+
+/* The new nodes of the sharing diagram, one after another. Visible from the start without scripts. */
+@keyframes grow { from { opacity: 0; transform: translateY(8px); } }
+.grow { animation: grow 450ms ease-out backwards; }
+
+/* The live editor on the start page is a window onto a short text. */
+.demo .editor .cm-content { padding-block: 28px; }
+.demo .editor .cm-scroller { overflow-y: auto; }
 
 /* Text shown outside the editor, at the size chosen for writing. */
 .prose-size { font-size: var(--text-size, 19px); line-height: 1.7; }

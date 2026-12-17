@@ -45,7 +45,7 @@ function linkPath(x1: number, y1: number, x2: number, y2: number, merge: boolean
   return merge ? `M${x1} ${y1}H${x2 - bend}L${x2} ${y2}` : `M${x1} ${y1}L${x1 + bend} ${y2}H${x2}`
 }
 
-export function LineMap({ history: h, revision, shown, target, actions, marks }: {
+export function LineMap({ history: h, revision, shown, target, actions, marks, inPage = false }: {
   history: History
   /** Changes whenever the history does. */
   revision: number
@@ -53,6 +53,8 @@ export function LineMap({ history: h, revision, shown, target, actions, marks }:
   target: MapTarget
   actions?: ReactNode
   marks?: MapMarks | undefined
+  /** Inside a page that scrolls: the plain wheel belongs to the page. */
+  inPage?: boolean
 }) {
   const { lit, tags = NO_TAGS } = marks ?? {}
   const box = useRef<HTMLDivElement>(null)
@@ -120,6 +122,7 @@ export function LineMap({ history: h, revision, shown, target, actions, marks }:
       setHover(null)
       const across = e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)
       // With more rows than fit, the plain wheel scrolls them; Ctrl and the wheel still zooms.
+      if (inPage && !across && !e.ctrlKey) return
       if (!across && !e.ctrlKey && box.current!.scrollHeight > box.current!.clientHeight + 1) return
       e.preventDefault()
       const sideways = e.shiftKey ? e.deltaY || e.deltaX : e.deltaX
@@ -128,7 +131,7 @@ export function LineMap({ history: h, revision, shown, target, actions, marks }:
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, [look, zoom])
+  }, [look, zoom, inPage])
 
   // ------------------------------------------------------------ dragging
 

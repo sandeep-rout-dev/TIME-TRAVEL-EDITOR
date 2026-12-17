@@ -6,7 +6,7 @@ import { diff, type History, type TextChange } from '@rootline/core'
 import { standardKeymap } from '@codemirror/commands'
 import { Annotation, Compartment, EditorState, type Extension, type Transaction, type TransactionSpec } from '@codemirror/state'
 import { dropCursor, EditorView, keymap, placeholder } from '@codemirror/view'
-import type { DocSession } from '../engine/session.ts'
+import type { EditorSession } from '../engine/memory.ts'
 
 /** Marks transactions that show a version, so they are not recorded as edits. */
 const ours = Annotation.define<true>()
@@ -48,7 +48,7 @@ export class EditorLink {
   /** The version on screen. Differs from the head only during a preview. */
   shown = 0
   readonly view: EditorView
-  private readonly session: DocSession
+  private readonly session: EditorSession
   private readonly onShown: (id: number) => void
   private readonly access = new Compartment()
   private readonly marks = new Compartment()
@@ -57,7 +57,7 @@ export class EditorLink {
   /** What to do once the word being composed is finished. Only the newest request counts. */
   private pending: (() => void) | null = null
 
-  constructor(parent: HTMLElement, session: DocSession, on: { shown(id: number): void }) {
+  constructor(parent: HTMLElement, session: EditorSession, on: { shown(id: number): void }) {
     this.session = session
     this.onShown = on.shown
     this.view = new EditorView({

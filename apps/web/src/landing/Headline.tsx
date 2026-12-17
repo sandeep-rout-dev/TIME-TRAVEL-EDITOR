@@ -39,7 +39,7 @@ export function Headline({ children }: { children: ReactNode }) {
   return (
     <>
       <div className="mx-auto max-w-6xl px-5 pt-8 sm:pt-14">
-        <h1 className="max-w-[13em] text-[clamp(2.3rem,7vw,5rem)] leading-[1.04] font-extrabold tracking-[-0.03em] text-balance">
+        <h1 className="text-[clamp(2.3rem,7vw,5rem)] leading-[1.04] font-extrabold tracking-[-0.03em]">
           <span className="sr-only">{DRAFTS[LAST]!.text}</span>
           {/* Every draft takes up its space, so a longer one never pushes the page down. */}
           <span aria-hidden="true" className="grid">

@@ -61,3 +61,64 @@ test('nothing below the headline moves when the draft changes', async ({ page })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
 })
+
+const demo = (page: Page) => page.getByRole('region', { name: 'Live editor' })
+const databases = (page: Page) => page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name))
+
+test('the live editor arrives when it is near, without moving the page, and really works', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1280, height: 500 })
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await expect(page.locator('.cm-content')).toHaveCount(0)
+  const height = () => page.evaluate(() => document.documentElement.scrollHeight)
+  const before = await height()
+  await demo(page).scrollIntoViewIfNeeded()
+  const body = page.getByLabel('Document text')
+  await expect(body).toContainText('So I looked.')
+  expect(await height()).toBe(before)
+  await expect(body).not.toBeFocused() // it must not pull a reader in
+
+  const history = page.getByRole('slider', { name: 'History' })
+  await expect(history).toHaveAttribute('aria-valuemax', '12')
+  await history.focus()
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
+  await expect(body).not.toContainText('So I looked.')
+  await body.click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' Once')
+  await expect(history).toHaveAttribute('aria-valuemax', '14')
+  await expect(history).toHaveAttribute('aria-valuetext', /Branch 4/)
+  await page.keyboard.press('Control+z')
+  await expect(body).not.toContainText('Once')
+  await page.keyboard.press('Control+Shift+z')
+  await expect(body).toContainText('Once')
+  expect(await databases(page)).toEqual([]) // nothing is stored until asked
+
+  await page.getByRole('button', { name: 'Keep this' }).click()
+  await expect(page).toHaveURL(/\/app\/.+/)
+  await expect(page.getByLabel('Document text')).toContainText('Once')
+})
+
+test('scrolling over the live map scrolls the page', async ({ page }) => {
+  await page.goto('/')
+  await demo(page).scrollIntoViewIfNeeded()
+  const map = page.getByRole('slider', { name: 'History' })
+  await map.scrollIntoViewIfNeeded()
+  const b = (await map.boundingBox())!
+  await page.mouse.move(b.x + 200, b.y + 40)
+  const from = await page.evaluate(() => scrollY)
+  await page.mouse.wheel(0, 300)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(from + 100)
+})
+
+test('the diagram, the numbers and the questions', async ({ page }) => {
+  await page.goto('/#how')
+  await expect(page.getByRole('heading', { name: 'How it works' })).toBeInViewport()
+  await expect(page.getByRole('img', { name: /versions 7 and 8/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Show again' }).click()
+  await expect(page.getByText('12.6 MB')).toBeVisible()
+  await expect(page.getByText('(calculated)').first()).toBeVisible()
+  await page.getByText('Where is my writing kept?').click()
+  await expect(page.getByText('in this browser, on this device')).toBeVisible()
+})
