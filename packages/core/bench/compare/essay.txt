@@ -1,0 +1,568 @@
+Learn
+
+Phase 1: the persistent rope
+
+The idea in simple words
+
+A normal string is one long block. To keep every old version you would copy the whole block each time.
+
+A rope cuts the text into small pieces (leaves) and hangs them on a binary tree. Each branch remembers how many characters are below it, so to find character 700 you ask at each step: "is it in the left part or the right part?"
+
+Persistent means an edit never modifies a node. It makes new copies of just the nodes from the edited leaf up to the root. This is path copying.
+
+Example
+
+Version 1 is Hello big world. We change big  to bigger :
+
+Seven nodes exist in v1. The edit made three new ones. A and everything under it, plus 'world', are shared. To open v1, use root v1. Nothing is undone or replayed. (Leaves here are tiny for the picture; real ones hold up to 256 characters.)
+
+How the code works
+
+Everything is in packages/core/src/rope.ts.
+
+join(l, r) glues two balanced trees. If one is taller, walk down its near edge until the heights match, attach there, and rotate on the way up. Cost: the difference in heights.
+split(at) walks down to the position, cuts that leaf, and joins the leftover pieces on each side.
+insert (general) = split, then join left + new text + right.
+delete (general) = split twice, drop the middle, join.
+Fast path: if the edit fits inside one leaf, as normal typing does, skip all that and just path-copy.
+
+Why AVL rotations? Without them, always inserting at the front makes a tall, thin tree, and O(log n) becomes O(n).
+
+Birth stamps and origin runs. Each node records which version made it. Each leaf records who wrote its characters, such as [v1 × 4, v7 × 2]. Phase 3 uses these for diff and blame.
+
+Complexity
+
+n = characters, M = leaf maximum (256), k = characters inserted or read. The tree has O(n / M) leaves.
+
+Since M is a constant, people usually say "O(log n)".
+
+5 interview questions
+
+1. Why not just store a string for every version?
+1 MB × 10,000 versions is about 10 GB. Path copying stores only what changed: I measured about 2.2 KB per word-level version on a 1 MB document.
+
+2. Why not store only the changes, like an undo log?
+A log uses *less* memory than mine. But opening version 5,000 means replaying edits from the nearest snapshot. With mine, every version is a root pointer. I trade some memory for instant access to any version.
+
+3. How do you know old versions are safe?
+By construction: fields are readonly and no function writes to an existing node. By testing: fast-check generates random edit sequences, and after all edits and an extra branch, every earlier version must still equal its saved string.
+
+4. Why this leaf size?
+Every edit rewrites a whole leaf, so big leaves waste memory per version. Small leaves mean more nodes, a taller tree and slower full reads. I measured 64 to 2048 and chose 256.
+
+5. How do you know your tests are any good?
+I planted bugs on purpose (mutation testing). At first three survived. One reason was that fc.double was generating positions almost always at 0, so I fixed the generator. The last survivor exposed code that could never matter, so I deleted it.
+
+Trade-offs we rejected
+
+Treap, red-black, B-tree: see DECISIONS.md, number 2.
+Gap buffer (one array with a hole at the cursor): excellent for typing, but mutable, so each version needs a full copy.
+Piece table (VS Code's approach): very memory-efficient, and can be made persistent with a tree. A rope has text directly in its nodes, which makes the diff and the visualiser simpler.
+Leaving out origin data: would save a lot of memory, but it is what makes time blame possible.
+
+Phase 2: the version graph
+
+The idea in simple words
+
+Phase 1 gave us a rope where every edit returns a new root. Phase 2 decides which roots to keep and how they relate.
+
+Each version is a small record: id, rope root, parent, times, an optional label, and a summary of what changed. Versions form a tree. Editing an old version adds a second child, which is a new branch, and nothing is deleted.
+
+Coalescing: why not one version per keystroke?
+
+Keystroke versions doubled memory in Phase 1, and a tree of single letters is unreadable. So the newest version stays open while you keep typing in one place. It is sealed when any of these happen:
+
+Once sealed, a version never changes. Every rule is configurable.
+
+Binary lifting
+
+Diff and merge (Phase 3) need the lowest common ancestor (LCA): the newest version two versions both come from. Walking parent pointers costs O(depth), and depth reaches thousands.
+
+Binary lifting stores, for each version, its ancestor 1, 2, 4, 8 and so on levels up:
+
+Going up d levels means writing d in binary and jumping for each 1 bit. 13 = 8 + 4 + 1 is three jumps instead of 13 steps.
+
+Finding the LCA:
+
+Lift the deeper version until both are at the same depth.
+If they are now equal, that is the answer.
+Otherwise, for k from large to small, jump both by 2^k if that keeps them *different*.
+They end just below the answer, so return the parent.
+
+New versions only need their ancestors' tables, so the table grows as you write.
+
+Complexity
+
+V = number of versions, d = depth of a version.
+
+5 interview questions
+
+1. How does branching work, and why is nothing lost?
+Each version stores a rope root and its parent. Editing a version that already has children makes another child, which is a new branch. Nothing is removed, and sealed versions are frozen, so every version stays reachable by its id. A property test checks that sealed versions never change during random editing and navigation.
+
+2. How do you group keystrokes into versions?
+The newest version stays open while typing continues in the same place. A pause, a word boundary, a caret jump, a paste or a change between typing and deleting seals it. In simulated writing that gave about 4 keystrokes per version.
+
+3. What is binary lifting, and why use it here?
+For each version, store its ancestors at distances 1, 2, 4, 8 and so on. Climbing d levels takes one jump per 1 bit of d. LCA is: equalise depths, then jump both by decreasing powers of two while they stay different. It is O(log d) per query with O(log d) memory per version. At depth 3,224 it was about 20× faster than walking parents.
+
+4. Why not an Euler tour with a sparse table for O(1) LCA?
+That needs the whole tree in advance and must be rebuilt as versions are added. Our tree grows on every new version, and binary lifting adds each version in O(log d). At this size a few microseconds is plenty.
+
+5. How did you check the tests were strong enough?
+Mutation testing again: I planted 22 bugs. Three survived. Two were code that could never matter, so I deleted it. One needed a missing test, for the preview of deleted text.
+
+Trade-offs we rejected
+
+One version per keystroke: simplest, but about double the memory and a cluttered tree.
+Time-only grouping (save every N seconds): cheaper to code, but splits words in half and merges unrelated edits.
+Storing full text per version: O(1) reads but O(n) memory per version; the rope already gives O(1) access.
+Euler tour + sparse table: O(1) LCA but static; see question 4.
+Hash-consing: see DECISIONS.md, number 16.
+
+Phase 3: diff, merge, time search and blame
+
+The key idea: birth stamps
+
+Every rope node remembers the version that created it (its birth stamp). Version ids only grow, and a child's rope is built from its parent's by path copying. So:
+
+> If A is an ancestor of B, any node of B born no later than A must be a node of A.
+
+That turns "which parts did not change?" into a number comparison. To compare A with its descendant B:
+
+Walk B from the root. Stop at any node with birth ≤ A: that whole subtree is shared. Remember it.
+Walk A. Stop at those remembered nodes.
+What lies between consecutive shared subtrees is what changed.
+
+Only nodes on edited paths are visited. In the benchmark, a typical parent → child diff of a 1 MB document visited 48 nodes.
+
+Making it precise: Myers
+
+A changed region is leaf-sized (up to 256 characters). To find the exact words, we run Myers' O(ND) algorithm inside it. N is the length; D is the number of edits.
+
+Picture a grid with A along one axis and B along the other. Moving right deletes, moving down inserts, and moving diagonally is free when the characters match. Myers explores 0 edits, then 1, then 2, and for each diagonal keeps only the furthest point reached. The first time it reaches the corner, D is the minimum. Because each region is small, D and N are small too.
+
+Different branches: go through the common ancestor
+
+For A and B on different branches, find their lowest common ancestor L (binary lifting, Phase 2). L→A and L→B are each ancestor diffs. Put both lists of changes on L's ruler and group those that overlap or touch into regions:
+
+Diff A → B reads each region's text in A and in B.
+Merge decides per region:
+
+Merging the same branch twice. The base must be the *last merge*, not the original split. Otherwise, changes merged earlier look new again and can conflict with later edits. A merge version has two parents, so mergeBase follows both. Parents always have smaller ids than children, so it scans ids downwards and stops at the first version reached from both sides.
+
+Search through time
+
+To find "when did *needle* appear?", the slow way scans every version in full.
+
+The fast way: a match that an edit could create or destroy must lie entirely within q−1 characters of that edit, where q is the query length. So:
+
+Windows that overlap are joined first, so no match is counted twice. Every version needs only a few small searches.
+
+Time blame
+
+Each leaf stores who wrote its characters as runs, for example [v3 × 12, v7 × 5]. Blame walks the requested range and joins neighbouring runs. Merges copy text with its runs (replaceFrom), so blame still names the real author.
+
+Complexity
+
+n = characters, k = edited spots between two versions, M = leaf size (256), q = query length, V = versions, D = edits inside a region.
+
+5 interview questions
+
+1. How is your diff faster than Myers?
+Myers must at least scan both texts, which is O(n) for 1 MB. Mine knows which subtrees are shared, using birth stamps, and skips them, so it only runs Myers inside the regions that changed. A parent → child diff of a 1 MB document took about 0.1 ms against about 2 ms for Myers. Random pairs took about 3 ms against about 400 ms, and Myers gave up on 16 of 40 pairs.
+
+2. Is your diff as good as Myers?
+For parent → child it found exactly the same number of edits (776 against 776). Across distant versions it was 0.8% larger, because regions are aligned on shared subtrees first rather than globally. A property test checks that my diff is never *smaller* than Myers' minimum, which would mean one of them is wrong.
+
+3. Why is the birth-stamp rule true, and when would it break?
+A child's rope is made from its parent's by path copying, and new nodes get the child's id. Ids only grow. So a node with an old stamp in B was inherited along B's ancestry. If it was born before A, and A is on that ancestry, it was in A. It would break if we reused nodes from elsewhere, for example by hash-consing. That is why we skipped hash-consing.
+
+4. How do you count matches in every version without scanning each one?
+Each version's count is its parent's plus a delta. Only matches within q−1 characters of an edit can change, so I count inside those windows before and after. Overlapping windows are merged to avoid double counting; a planted bug that removed the merging was caught by a test. It was about 220–430× faster across 7,652 versions.
+
+5. How does your three-way merge decide conflicts?
+It finds the newest version both sides already include, counting earlier merges, and lines up both sides' changes on that version's text. A region changed by one side is taken, and identical changes are taken once. Different changes to the same or touching region are conflicts, resolved explicitly: ours, theirs, both, or new text. Merged text keeps its original authors for blame.
+
+Trade-offs we rejected
+
+Myers on whole texts: simplest, but O(n) per diff even for one keystroke, and it gives up on distant versions.
+Line-based diff (like Git): prose paragraphs are long lines, so changes are far too coarse.
+Patience or histogram diff: good for code with unique lines. Prose has few unique anchors, and our shared subtrees already act as anchors.
+Conflict markers in the text: they would pollute history and blame.
+One ancestor query for everything: diff needs the first-parent ancestor, because birth stamps depend on it. Merge needs the newest version both sides include, through any parent. Using the first for both gave false conflicts on repeated merges (decision 38).
+
+Phase 4: saving locally
+
+The idea in simple words
+
+In memory, versions share rope nodes. We want the same sharing on disk, so saving version 5,000 doesn't rewrite the whole document.
+
+Each node becomes one small record with a number:
+
+The writer remembers which nodes are already stored. To save, it walks each changed version's tree and stops at stored nodes, so only new nodes are written. That's the same trick as the diff, applied to storage. Measured: an autosave after 10 keystrokes writes about 41 nodes in about 0.35 ms.
+
+Crash safety
+
+The new nodes, changed versions and document summary go into one IndexedDB transaction. It's all or nothing: a crash leaves either the old state or the new one.
+
+The writer is only told "these are saved" after the transaction commits. If it fails, nothing is marked, and the next save collects everything again. Tests force a failure in the middle of a write and at commit time, then check that nothing half-written remains.
+
+Trust nothing when loading: Merkle hashes
+
+Data on disk can be damaged by bugs, disk errors or manual editing. The loader checks types, leaf sizes, origins, balance, cycles and stamps.
+
+But fuzzing found a hole. If a child pointer changes to *another valid node*, every check passes and the text is silently wrong. The fix is a Merkle hash:
+
+On load, hashes are recomputed bottom-up and compared. A change anywhere below changes every hash above it, up to the version's root hash. It's the same idea Git uses for commits.
+
+Recovering from damage
+
+Version ids are also birth stamps, so they can't be renumbered. The loader keeps versions 0, 1, 2 … up to the first bad one and reports the rest. The dropped records are moved to a quarantine store before deletion, so nothing is destroyed silently.
+
+Complexity
+
+V = versions, n = document length, N = stored nodes.
+
+5 interview questions
+
+1. How do you store thousands of versions without storing thousands of documents?
+Each rope node is a record with an id, and versions point at their root's id. Since versions share nodes in memory, they share records on disk. A save walks only nodes not yet stored. 7,619 versions of a 1 MB document took 12.6 MB instead of about 7.6 GB.
+
+2. What happens if the browser crashes during a save?
+A save is one IndexedDB transaction, so it either fully happens or not at all. The writer marks nodes as saved only after the transaction commits, so a failed save is retried in full. Tests force failures mid-write and at commit.
+
+3. Why Merkle hashes?
+Fuzz testing found that a pointer changed to another valid node passes every structural check and gives silently wrong text. Each node's hash covers its children's hashes, so any change below shows up at the version's root hash. It costs O(1) per new node when saving.
+
+4. Why not just store edit operations (an operation log)?
+A log is smaller, but opening an old version means replaying operations, and one damaged entry corrupts everything after it. Storing nodes lets the loader rebuild any version directly, and the integrity checks are local to each node.
+
+5. What did testing find in this phase?
+Four real problems:
+the hash hole above
+loading a second copy made save use the wrong writer
+after recovery, dropped versions could reappear under wrong parents
+some IndexedDB code relied on behaviour older Safari doesn't guarantee
+
+Planted bugs then found 9 more gaps, and 25 of 25 are now caught.
+
+Trade-offs we rejected
+
+Saving full text per version: simple, but about 600× bigger here.
+An operation log: smaller, but slow to open old versions and fragile to damage.
+SHA-256: stronger, but asynchronous in browsers and slower. We need to detect accidents, not attackers.
+Renumbering versions after damage: impossible, because ids are birth stamps that diff and search rely on.
+A custom binary format: gzip gets 13.3 MB down to 2.3 MB already.
+
+Phase 5, part 1: the editor
+
+The idea in simple words
+
+The engine already knew how to keep every version. This part gives it a face: a writing area, and a map where each branch is a coloured line and each version is a stop. Drag along a line and the text travels through time.
+
+Three pieces talk to each other:
+
+Only the engine remembers. When you type, the editor tells the engine what changed, and the engine makes or extends a version. When you jump to a version, the engine sends back just the difference.
+
+Example: one word, five events
+
+Typing नमस्ते with an input method, the browser reports:
+
+To the old engine, each replacement looked like a new edit: 5 versions for one word. Now all updates of one composition carry the same number, and the open version remembers where the word starts and ends. An update inside that range joins it. One word, one version.
+
+Why a worker, and why not for everything
+
+JavaScript on a page has one main thread. If a task takes 100 ms, typing freezes for 100 ms. So slow work (reading and hash-checking a long document) runs in a Web Worker, a second thread.
+
+But threads can only talk by messages, and every message takes a round trip. If each keystroke had to ask the worker, typing would lag. So the live history stays on the page, where an edit takes microseconds.
+
+Handing the finished history over in one message would block the page while it is unpacked. So the worker sends records in pieces, and the page builds them in slices of at most 8 ms, letting the browser breathe in between.
+
+Laying out the map
+
+Each line occupies a span: from the version it branched off, to its last version or last merge. Lines whose spans don't overlap can share a row. This is interval partitioning: take lines by start, and give each the first free row.
+
+Zoomed out, 7,600 versions don't fit in 1,200 pixels. Versions are grouped in blocks of 1, 2, 4, 8 … ids, using the smallest block at least 10 px wide. Blocks start at fixed ids, so panning never changes the groups.
+
+Complexity
+
+V = versions, L = lines, R = rows, n = document length, k = edits between two versions.
+
+5 interview questions
+
+1. How do you keep the editor and your engine in step?
+The engine is the only source of truth. CodeMirror's own undo is switched off. Edits become engine versions, and versions come back as diffs. Both count text the same way: UTF-16 units, with \n as the only line end. A property test makes random edits, compositions and jumps, and checks that both texts are always equal.
+
+2. Why not run the whole engine in a Web Worker?
+Every keystroke and every step of a drag would wait for a message round trip. Engine edits take microseconds, so they belong on the page. Reading and validating a long document takes seconds, so that belongs in the worker.
+
+3. What happens if the same document is open in two tabs?
+Version ids are consecutive numbers, so two writers would both create version 100. The first tab takes a Web Lock. The second finds it taken, opens read-only, and can take over once the first closes, after loading the newest version.
+
+4. How do you draw thousands of versions smoothly?
+Only what is on screen is drawn, and stops closer than 10 px are merged. The groups are fixed blocks of ids whose size depends only on the zoom. In Chrome, with 7,600 versions, the longest task while dragging was 5.3 ms.
+
+5. What if saving fails?
+Nothing is marked as saved until the worker confirms it, so the next attempt includes everything. Retries wait 2, 4, 8 and up to 60 seconds. The page says so, offers a copy to download, and warns before the tab closes. Going back to the document list doesn't lose anything either: the document stays open in the background until it is saved.
+
+What testing found
+
+A stop on a nearby line could grab the pointer during a drag, and the page moved under the pointer when the text got shorter. Both were seen in the mockup and designed out.
+Two short branches sharing a row could land on the same spot when zoomed out. A property test found it.
+The text was meant to appear before the history had loaded, but didn't. Measuring the opening time exposed it.
+An independent review found 12 more problems, 11 of them reproduced by running the app. The worst: a damaged document could be recovered once and then never opened again, because its summary still pointed at a removed version. Each one now has a test that failed before its fix.
+25 bugs were planted on purpose. 19 were caught at first; after new tests, all 25 are.
+
+Trade-offs we rejected
+
+Everything in a worker: never blocks, but adds delay to every key.
+Replacing the whole text on a jump: simpler, but slow for long documents, and it loses the caret and scroll position.
+Letting the last tab win: no waiting, but it silently loses writing.
+Drawing the map on a canvas: faster for huge scenes, but each stop would lose its place for keyboards, screen readers and tests. With grouping, SVG is fast enough.
+
+Phase 5, part 2: compare, search, word ages, merge
+
+The idea in simple words
+
+The engine could already compare, search, trace and merge. This part puts those in front of the writer, and each one reads the same history:
+
+Compare shows what changed between any two stops on the map.
+Search time finds when a phrase appeared and when it went away.
+Word ages colours recent words in their branch's colour, fading to plain ink.
+Merge brings a branch in, asking only where both sides wrote in the same place.
+
+Example: one sentence, two right answers
+
+Start with It rained. and add  We ran. at the end. A diff can describe that in two ways:
+
+Both rebuild the right text. But to compare two branches, we diff each with their common ancestor and line the two up. If one branch says "after" and the other "before", the same place looks like two places. In our sample, a merge then asked about a sentence both branches shared, and keeping both wrote it twice.
+
+The fix is to always pick the same answer: slide every insertion or removal as far right as it can go. It can move one word right when the word after it equals its own first word. Now both branches describe equal edits equally.
+
+A correct diff can still be hard to read
+
+Two unrelated sentences share their spaces, so the shortest diff keeps every space and changes every word. The result is a word salad. For reading, two changes are joined when the text between them has no words, or is a word or three and shorter than the changes around it. The engine still uses the exact diff; only the screens use the tidy one.
+
+Searching between two frames
+
+Searching 7,600 versions takes 45–97 ms in one go, which would drop several frames. But one version takes at most 0.3 ms, because only the text near its edit is searched. So the search works for 4 ms, lets the browser draw, and continues. New versions are picked up the same way, so the results follow your writing.
+
+Complexity
+
+V = versions, n = document length, k = edits between two versions, c = characters on screen, m = changes found.
+
+5 interview questions
+
+1. How does your merge decide what is a conflict?
+It finds the newest version both branches include, and compares each branch with it. A place only one side changed takes that side. The same change on both sides is taken once. Different changes that overlap or touch are a conflict, and the writer decides.
+
+2. Two different diffs can both be correct. Why did that matter?
+A cross-branch comparison lines up two diffs made against a common ancestor. When they placed the same kind of insertion differently, shared text looked deleted and added again. I made the placement canonical, always as far right as possible, and compared neighbouring regions from different sides together. On 2,692 random pairs, comparisons longer than necessary fell from 404 to 52.
+
+3. How do you search thousands of versions without freezing the page?
+Each version's count is its parent's count plus what its edit added or removed, so only a small window is searched. The work is cut into 4 ms slices between frames. I first planned to run it in a worker, but measuring showed it wasn't needed, and a second copy of the history would have had to be kept in step.
+
+4. How can the preview of a merge be trusted?
+The preview and the merge are built from the same list of steps, and a property test checks on random histories that the preview spells exactly what the merge creates. Nothing is written until the last button.
+
+5. How do you know who wrote each word without storing it per character?
+Each leaf of the rope stores runs: "12 characters from version 8, then 5 from version 10". Splitting and joining leaves keeps the runs, and merging copies them. Asking for the words on screen walks to those leaves only.
+
+What testing found
+
+Planning this part exposed the merge problem above, before any screen existed. It had passed every earlier test, because each result was correct, only badly placed.
+The first compare screen showed the word salad. No test could have called that wrong; looking at the screen did.
+lastIndexOf treats a negative start as 0, which made a loop endless when a text began with a blank line. A property test hit it at once.
+An independent review found 12 problems. The worst: editing while a search was open could blank the whole page, because the list looked for a phrase that the last key press had just removed. No writing was lost. Now a missing match is expected, and a page that fails to draw says so and offers a way back. The review's 337,000 random histories found no lost or wrongly merged text.
+24 bugs were planted on purpose. 20 were caught at first; after new tests, all 24 are.
+
+Trade-offs we rejected
+
+Searching in the worker: it needs a second copy of the history, kept in step with every key press, to save steps of 0.3 ms.
+CodeMirror's merge add-on: it brings its own diff, which the project's rules forbid.
+Aligning two full editors side by side: long paragraphs wrap differently on each side, so every line needs measured padding. A two-column grid of changed paragraphs lines up by itself.
+Conflict markers in the text, as Git writes them: they would become part of the history and of every word's age.
+
+Phase 5, part 3: the public pages
+
+The idea in simple words
+
+This part is the front door: a start page where the headline itself travels back through its drafts, a page that shows the real tree of your document, the docs, and an app that opens without a connection.
+
+Two ideas carry it:
+
+Pages that are read and an app that is used are different things. Reading pages are turned into HTML when the site is built, so they appear at once. The app is loaded only when someone needs it.
+A picture must be true. "Under the hood" draws the actual nodes of your document, not an illustration.
+
+Example: what the first visit downloads
+
+Before this part, every page loaded the whole program:
+
+The page's HTML already contains the text. Script arrives later and attaches itself to what is there, which is called hydration.
+
+Drawing two trees as one
+
+Two versions share most of their nodes, so drawing two separate trees would hide the point. The picture places version A's tree on the left. From version B it adds only the nodes A does not have, on the right, with lines reaching back to the shared ones.
+
+A 1 MB document has about 8,000 nodes per version, far too many to draw. So the picture opens nodes from the top, differing ones first, until the space is full, and folds the rest into a number. The new path is therefore the last thing to disappear.
+
+A short text has the opposite problem: up to 256 characters is a single node. The *magnified* view rebuilds the same versions with the same operations, in pieces of 16 characters. The page always says which view is shown.
+
+How a site works without a connection
+
+A service worker is a script the browser keeps running between the page and the network. Ours stores every file of one build, and answers like this:
+
+The hard part is updating. If a new build took over at once, an open tab could lose files it still needs. So a new build waits until the writer agrees, everything is saved first, and the files of the build before are kept for other tabs.
+
+Complexity
+
+N = nodes in the whole history, T = nodes in two trees, d = nodes drawn.
+
+5 interview questions
+
+1. Why draw pages to HTML at build time instead of in the browser?
+The text shows before any script has run, so it is faster, works without JavaScript, and can be read by search engines. The pages are the same for everyone, so drawing them once, when building, costs nothing later.
+
+2. What is hydration, and what can go wrong?
+The browser attaches React to HTML that already exists. The first drawing in the browser must match that HTML exactly. Anything that depends on the visitor, such as the window's width or the time, has to wait until after it.
+
+3. How do you update an offline app safely?
+The new service worker installs next to the old one and waits. The page says an update is ready. On *Reload* it saves everything, and only if that worked does the new worker take over. A test removes the stored document first and checks that the reload is refused.
+
+4. Why can built files be served from the store for ever, but pages not?
+A built file's name includes a hash of its content: different content, different name. A page's address stays the same while its content changes, so the network is asked first.
+
+5. How do you make sure the website's claims are true?
+Every figure sits in one file. A test looks each one up in the benchmarks, and another scans the text of every page for anything that looks like a measurement.
+
+What testing found
+
+An independent review found 15 problems. The worst: if the demo's code could not be loaded, React removed the whole start page. Another: a page that stopped half way through loading stayed blank, because the time limit ended the download after the worker had already handed it over. Each reproducible one has a test that failed before its fix.
+Fixing one of them broke offline support completely: the service worker and the pages now shared a piece of code, which the build moved to a file of its own, and a service worker can't load that. The offline tests caught it at once.
+21 bugs were planted on purpose. 18 were caught at first; after new tests, all 21 are.
+The first tree picture was wider than the page, so the new version was cut off. Seeing it led to folding just enough to fit.
+The check for unmeasured numbers accepted "2 ms" because "1.2 ms" contains it. A planted bug exposed that; now whole figures must match.
+Lighthouse showed a small jump of the text when the font arrived. Asking for the font together with the page removed it.
+
+Trade-offs we rejected
+
+A framework for static sites: it would bring its own router and build for four pages. About 70 lines of build code do it.
+An animation library: the headline and the diagram need a timer and one CSS animation.
+An example tree that always looks good: easier to lay out, but it would not be the reader's own data.
+Letting an update take over at once: simpler, but it can break other open tabs.
+
+Phase 0: Research and gap analysis
+
+Research date: 8–9 December 2026. No code has been written yet.
+
+How to read the evidence. Statements with a link come from that page. Statements marked † are general knowledge that I did not confirm in this research. Statements marked *estimate* are calculations to be replaced by Phase 6 benchmarks. "Not found" means one search session did not find it; it does not prove that nothing exists.
+
+---
+
+The main conclusion
+
+No single idea on our list is new. In particular:
+
+CodeCap (2014) is a *web* editor experiment that saves every keystroke, shows a visual undo tree, branches automatically when you edit the past, previews on hover and has named snapshots. That was our headline differentiator.
+Rewrite (iOS/iPadOS) already has automatic branching from old checkpoints, a branch map, sentence-level three-way merge and search across the text of every version.
+Ink & Switch Patchwork auto-saves every character, with branches and diffs, on top of Automerge.
+
+What we did not find is the combination: fine-grained automatic history, unlimited branching, merge, appear/disappear search and per-character origin, in one no-account web editor, over an engine whose sharing you can *see and measure*.
+
+So the safe positioning is:
+
+> Not "the first branching editor", but "a local-first branching editor built on a from-scratch persistent rope, with measured costs and a visualiser that shows why it works".
+
+That is stronger in an interview, because an interviewer who knows undo trees cannot knock it down.
+
+---
+
+Competitor teardown
+
+Mainstream tools
+
+Close competitors (these matter most)
+
+Engines: Zed's rope is a copy-on-write B+ tree (chunks ≤ 128 characters). Loro offers time travel through a CRDT. sparkles PR 701 (D language) pairs persistent text with a branching undo tree. CodeMirror 6's own Text is already an immutable tree. Our engine is an educational from-scratch build, not an invention.
+
+---
+
+Gap matrix
+
+✅ yes · 🟡 partial or limited · ❌ no · ? not verified. Cells without a source above are †. The last column is a *plan*, not a result.
+
+Where the field is weak: mainstream tools are coarse, expiring and linear; undo trees are in expert tools and rarely merge or search; Git has the best queries but only on what you remembered to commit.
+
+---
+
+Technical checks that change the plan
+
+4.1 "Memory stays tiny" is only half true. Path copying costs roughly a leaf plus about log n nodes per version: on the order of 1–2 KB on a 1 MB document (*estimate*). Over 10,000 versions that is 10–20 MB, against 10 GB for full snapshots. But a delta log needs only tens of bytes per edit and will beat us on memory. Its weakness is replay time when jumping. Our honest claim is the trade-off: near-snapshot jump speed at a tiny fraction of snapshot memory. Phase 6 must show deltas winning on memory.
+
+4.2 O(1) jumps apply to the engine, not the screen. Swapping a root is O(1), but CodeMirror must still receive the text. We should send it only the structural diff; 60 fps is a target to test.
+
+4.3 Structural diff has a subtlety. After an insertion, shared subtrees sit at *different offsets*, so comparing both trees position by position fails. Proposed solution, birth stamps: every node stores the version that created it. Going from ancestor A to descendant B, a node reachable from B and not created after A must have come from A. So:
+
+Walk B, stopping at each shared node and adding it to a set S.
+Walk A, stopping at any node in S. What remains in A was removed; what was new in B was added.
+Run Myers only inside those changed regions.
+
+This visits about O(k log n) nodes for k scattered edits between related versions. For two branches, go through their lowest common ancestor (LCA). It degrades to O(n) when everything changed.
+
+4.4 Hash-consing conflicts with 4.3 and gains less than it seems. It can reintroduce an old node that was *not* in A, which breaks the birth-stamp rule. Also, balanced-tree shape depends on edit order, so equal text often has different subtrees and does not deduplicate; fixing that needs content-defined chunking, as in prolly trees. Path copying already gives us the sharing that matters.
+
+4.5 Blame must be decided before Phase 1. It needs each leaf to store runs of (origin version, length). Adding it later means rewriting the rope.
+
+4.6 "Nothing is ever lost" contradicts garbage collection. Deletion must be explicit and user-triggered.
+
+4.7 Expected interview question: "CodeMirror's text is already persistent, so why build one?" Answer: ours adds birth stamps, per-character origin and node-level disk storage. To stay honest, we should benchmark against *keeping CodeMirror Text versions* as a fourth baseline.
+
+---
+
+Differentiator shortlist
+
+Difficulty and CV value are out of 5.
+
+Also skip: real-time collaboration, rich text, accounts, AI features.
+
+Cut order if time runs short: 9, 8, then 7's conflict UI. Never cut 1, 2 or 6.
+
+---
+
+Tech stack review
+
+Keep the suggested stack. Choices and additions:
+
+Vite, not Next.js. The app is client-only; the landing page can be prerendered.
+pnpm workspaces for the monorepo.
+Real benchmark data: josephg/editing-traces has real recorded keystrokes, which is better evidence than simulated typing. Positions there are Unicode code points while JavaScript uses UTF-16, so use its ASCII variants. Check its licence before bundling data.
+
+Setup problems found on this machine:
+
+Node.js is not on the PATH or in its default folder. It is needed for Phase 1.
+This folder is inside OneDrive, which will try to sync many thousands of node_modules files. A folder outside OneDrive is safer.
+
+---
+
+Names and pitch
+
+Screening was one light web search covering Everdraft and Rootline only (no same-named editor surfaced). Check domains and trademarks before committing.
+
+Rootline (recommended): every version *is* a root pointer, and history is a line of roots. The name explains the data structure.
+Everdraft: every draft, forever. The friendliest to non-technical people.
+Heartwood: the old rings a tree keeps inside it.
+Offshoot: puts branching first.
+Pastward: travelling toward the past.
+
+Pitch: *Rootline is a text editor where you can revisit, branch and search every moment of your writing.*
+
+---
+
+Limits of this research
+
+Products were assessed from documentation and marketing pages, not hands-on use.
+Closed-source storage designs (Google, Microsoft, Notion) are not publicly confirmed here.
+Speed and memory of competitors on large documents were not measured, so we make no speed claim against any named product.
+
+Decisions

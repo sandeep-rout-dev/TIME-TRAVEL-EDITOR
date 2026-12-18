@@ -77,7 +77,7 @@ export function rawAncestorChanges(anc: Rope, desc: Rope, ancId: number, stats?:
 const WORD = /[\p{L}\p{M}\p{N}_\u200c\u200d]+|\s+|[^\p{L}\p{M}\p{N}_\s\u200c\u200d]/gu
 const FIRST = new RegExp(WORD.source, 'u')
 
-function tokenize(text: string, granularity: 'word' | 'char'): string[] {
+export function tokenize(text: string, granularity: 'word' | 'char'): string[] {
   return granularity === 'char' ? text.split('') : (text.match(WORD) ?? [])
 }
 
