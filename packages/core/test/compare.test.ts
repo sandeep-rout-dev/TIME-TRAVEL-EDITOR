@@ -70,3 +70,39 @@ describe('traces', () => {
     expect(new Set(places).size).toBeGreaterThanOrEqual(9)
   })
 })
+
+describe('the runner', () => {
+  test('summaries', async () => {
+    const { median, range, unsteady, agree } = await import('../bench/compare/stats.ts')
+    expect([median([3, 1, 2]), median([4, 1, 2, 3]), range([3, 1, 2])]).toEqual([2, 2.5, [1, 3]])
+    expect(unsteady([10, 10.5, 9.8, 14, 10, 7])).toEqual([3, 5])
+    expect(() => agree({ ours: 'a', copies: 'a' })).not.toThrow()
+    expect(() => agree({ ours: 'a', copies: 'a', changes: 'b' })).toThrow('the methods disagree: ours, copies / changes')
+  })
+
+  test('copies really are copies: their memory is at least their text', async () => {
+    const { execFileSync } = await import('node:child_process')
+    const run = (method: string) => JSON.parse(execFileSync(process.execPath, ['--expose-gc', '--no-warnings', new URL('../bench/compare/measure.ts', import.meta.url).pathname.replace(/^\/(\w:)/, '$1'), method, 'essay', '100000', '300', '7'], { encoding: 'utf8' }))
+    const copies = run('copies')
+    const ours = run('ours')
+    expect(copies.bytes).toBeGreaterThan(100_000 * 300 * 0.95)
+    expect(ours.bytes).toBeLessThan(copies.bytes / 10)
+    expect(ours.answer).toBe(copies.answer)
+  }, 120_000)
+
+  test('a small run makes a complete result file, and can be resumed', async () => {
+    const { mkdtempSync, readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const { tmpdir } = await import('node:os')
+    const { runAll } = await import('../bench/compare/run.ts')
+    const out = join(mkdtempSync(join(tmpdir(), 'bench-')), 'r.json')
+    const options = { sizes: [2000], versions: [60], traces: ['scattered'], runs: 2, out, log: () => {} }
+    runAll(options)
+    const first = JSON.parse(readFileSync(out, 'utf8'))
+    expect(first.cells).toHaveLength(4)
+    for (const c of first.cells) expect(c.runs).toHaveLength(2)
+    expect(first.machine.processor).toBeTruthy()
+    runAll(options) // nothing left to do
+    expect(JSON.parse(readFileSync(out, 'utf8'))).toEqual(first)
+  }, 300_000)
+})
