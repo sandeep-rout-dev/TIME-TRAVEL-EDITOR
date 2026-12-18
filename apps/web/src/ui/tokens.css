@@ -39,6 +39,10 @@
   --add: #d9f0e6;
   --del: #fbe0e8;
   --find: #ffe08a;
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
   --on: #ffffff;
   --float: 0 8px 28px rgb(19 26 36 / 0.16);
   --veil: rgb(19 26 36 / 0.4);
@@ -60,6 +64,10 @@
   --add: #1d463b;
   --del: #54293a;
   --find: #5e4d10;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
   --on: #131a24;
   --float: 0 8px 28px rgb(0 0 0 / 0.45);
   --veil: rgb(0 0 0 / 0.55);
