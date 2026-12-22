@@ -7,8 +7,10 @@ import { dirname, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { build, type Connect, createServer, type Plugin } from 'vite'
 import { isApp } from '../src/offline/pages.ts'
+import { headersFor } from './host.ts'
 import { listForOffline } from './offline.ts'
 import { isPage as isAddress, sendPage } from './serve.ts'
+import { tags } from './tags.ts'
 
 const root = resolve(import.meta.dirname, '..')
 
@@ -39,8 +41,9 @@ export function site(): Plugin {
     configurePreviewServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = pathOf(req.url!)
-        if (isPage(req, path)) sendPage(out, path, req, res)
-        else next()
+        if (isPage(req, path)) return sendPage(out, path, req, res)
+        for (const [name, value] of Object.entries(headersFor(path))) res.setHeader(name, value)
+        next()
       })
     },
     closeBundle: {
@@ -60,7 +63,7 @@ export function site(): Plugin {
             writeFileSync(file, template
               .replace(/<title>.*<\/title>/, () => `<title>${escape(title)}</title>`)
               .replace(/(<meta name="description" content=")[^"]*/, (_, start: string) => start + escape(description))
-              .replace('</title>', () => `</title>\n    <link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin />`)
+              .replace('</title>', () => `</title>\n    <link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin />\n    ${tags({ path: path === '/404' ? null : path, title, description, host: process.env.VERCEL_PROJECT_PRODUCTION_URL })}`)
               .replace('<div id="root"></div>', () => `<div id="root">${html}</div>`))
           }
           // On its own: a service worker is one file, and cannot share pieces with the pages.
