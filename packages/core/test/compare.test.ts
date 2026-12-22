@@ -96,7 +96,7 @@ describe('the runner', () => {
     const { tmpdir } = await import('node:os')
     const { runAll } = await import('../bench/compare/run.ts')
     const out = join(mkdtempSync(join(tmpdir(), 'bench-')), 'r.json')
-    const options = { sizes: [2000], versions: [60], traces: ['scattered'], runs: 2, out, log: () => {} }
+    const options = { sizes: [2000], versions: [60], traces: ['scattered'], runs: 2, out, log: () => {}, busy: () => null }
     runAll(options)
     const first = JSON.parse(readFileSync(out, 'utf8'))
     expect(first.cells).toHaveLength(4)
@@ -105,4 +105,30 @@ describe('the runner', () => {
     runAll(options) // nothing left to do
     expect(JSON.parse(readFileSync(out, 'utf8'))).toEqual(first)
   }, 300_000)
+
+  test('waits for a quiet machine, and throws away a run that was disturbed', async () => {
+    const { whenQuiet } = await import('../bench/compare/quiet.ts')
+    // Before: busy, busy, quiet. After the first run: busy. Before the second: quiet. After it: quiet.
+    const answers = ['busy', 'busy', null, 'busy', null, null]
+    let waits = 0
+    let runs = 0
+    const got = whenQuiet(() => ++runs, { busy: () => answers.shift()!, wait: () => { waits++ } })
+    expect({ got, waits, left: answers.length }).toEqual({ got: { value: 2, disturbed: 1 }, waits: 2, left: 0 })
+  })
+
+  test('a failure counts only when the machine was quiet', async () => {
+    const { whenQuiet } = await import('../bench/compare/quiet.ts')
+    const fail = () => { throw new Error('too slow') }
+    const once = [null, 'busy', null, null]
+    let tries = 0
+    expect(() => whenQuiet(() => { tries++; fail() }, { busy: () => once.shift()!, wait: () => {} })).toThrow('too slow')
+    expect(tries).toBe(2)
+  })
+
+  test('names what makes the machine busy', async () => {
+    const { judge } = await import('../bench/compare/quiet.ts')
+    expect(judge({ load: 0.05, free: 8e9 })).toBeNull()
+    expect(judge({ load: 0.5, free: 8e9 })).toMatch(/processor.*50%/)
+    expect(judge({ load: 0.05, free: 1e9 })).toMatch(/1\.0 GB/)
+  })
 })

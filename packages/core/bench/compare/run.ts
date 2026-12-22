@@ -2,6 +2,7 @@
  * The whole comparison: npm run compare -w @rootline/core [-- --quick]
  * Every cell is measured 5 times, each in a fresh process, with the order of the methods shuffled
  * on every run. Results go to results.json, which BENCHMARKS.md and the website are made from.
+ * A measurement waits for a quiet machine (quiet.ts), so the run can be left in the background.
  * A cell that is already in results.json is not measured again, so a long run can be resumed.
  */
 import { execFileSync } from 'node:child_process'
@@ -9,10 +10,11 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { cpus, release, totalmem } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import type { MethodName } from './methods.ts'
+import { watch, whenQuiet } from './quiet.ts'
 import { agree, median, range, unsteady } from './stats.ts'
 
 export interface Run { calibration: number; editUs: number; bytes: number; openMs: number; opened: number; openNewestMs: number; compareMs: number; compared: number; searchMs: number; file: { plain: number; packed: number }; answer: string }
-export interface Cell { trace: string; size: number; versions: number; method: MethodName; runs: Run[]; repeated: number; calculated?: { bytes: number; why: string }; over?: string }
+export interface Cell { trace: string; size: number; versions: number; method: MethodName; runs: Run[]; repeated: number; disturbed: number; calculated?: { bytes: number; why: string }; over?: string }
 export interface Results { machine: Record<string, string>; cells: Cell[] }
 
 const METHOD_NAMES: MethodName[] = ['ours', 'copies', 'changes', 'changes100']
@@ -23,12 +25,18 @@ const PATIENCE = 240_000
 const here = fileURLToPath(new URL('.', import.meta.url))
 const measure = `${here}measure.ts`
 
-export function runAll({ sizes, versions, traces, runs, out, log = console.log }: { sizes: number[]; versions: number[]; traces: string[]; runs: number; out: string; log?: (s: string) => void }): Results {
+export function runAll({ sizes, versions, traces, runs, out, log = console.log, busy }: { sizes: number[]; versions: number[]; traces: string[]; runs: number; out: string; log?: (s: string) => void; busy?: () => string | null }): Results {
+  const watching = { ...watch(log), ...(busy && { busy }) }
   const results: Results = existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) as Results : { machine: machine(), cells: [] }
+  const steady = (cell: Cell): Run => {
+    const { value, disturbed } = whenQuiet(() => once(cell.method, cell.trace, cell.size, cell.versions), watching)
+    cell.disturbed += disturbed
+    return value
+  }
   const save = () => writeFileSync(out, `${JSON.stringify(results, null, 1)}\n`)
   for (const trace of traces) for (const size of sizes) for (const count of versions) {
     if (METHOD_NAMES.every((method) => results.cells.some((c) => c.trace === trace && c.size === size && c.versions === count && c.method === method))) continue
-    const cells = Object.fromEntries(METHOD_NAMES.map((method) => [method, { trace, size, versions: count, method, runs: [] as Run[], repeated: 0 } as Cell]))
+    const cells = Object.fromEntries(METHOD_NAMES.map((method) => [method, { trace, size, versions: count, method, runs: [] as Run[], repeated: 0, disturbed: 0 } as Cell]))
     // Full copies of a long history would not fit: they are worked out from a smaller one.
     const tooBig = estimateCopies(results, trace, size, count)
     if (tooBig > MOST_MEMORY) cells.copies!.calculated = { bytes: tooBig, why: `would need about ${(tooBig / 1e9).toFixed(0)} GB` }
@@ -37,7 +45,7 @@ export function runAll({ sizes, versions, traces, runs, out, log = console.log }
         const cell = cells[method]!
         if (cell.calculated || cell.over) continue
         try {
-          cell.runs.push(once(method, trace, size, count))
+          cell.runs.push(steady(cell))
         } catch (e) {
           cell.over = /ETIMEDOUT|SIGTERM/.test(String(e)) ? `over ${PATIENCE / 1000} s` : `failed: ${String(e).slice(0, 200)}`
         }
@@ -47,7 +55,7 @@ export function runAll({ sizes, versions, traces, runs, out, log = console.log }
     // A run on a busy or racing machine is measured again, once.
     for (const cell of Object.values(cells)) {
       for (const i of unsteady(cell.runs.map((x) => x.calibration))) {
-        cell.runs[i] = once(cell.method, trace, size, count)
+        cell.runs[i] = steady(cell)
         cell.repeated++
       }
     }
