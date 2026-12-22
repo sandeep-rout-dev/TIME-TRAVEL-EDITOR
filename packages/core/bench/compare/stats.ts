@@ -9,10 +9,10 @@ export const median = (xs: readonly number[]): number => {
 
 export const range = (xs: readonly number[]): [number, number] => [Math.min(...xs), Math.max(...xs)]
 
-/** Runs whose fixed small task took more than 25% longer or shorter than usual: the machine was busy, or racing. */
-export const unsteady = (calibrations: readonly number[]): number[] => {
-  const m = median(calibrations)
-  return calibrations.flatMap((c, i) => (Math.abs(c - m) > m * 0.25 ? [i] : []))
+/** Runs whose fixed small task, before or after, took more than 25% longer or shorter than usual: the machine was busy, or racing. */
+export const unsteady = (calibrations: readonly (readonly number[])[]): number[] => {
+  const m = median(calibrations.flat())
+  return calibrations.flatMap((cs, i) => (cs.some((c) => Math.abs(c - m) > m * 0.25) ? [i] : []))
 }
 
 /** What every method must agree on for one cell. Throws, naming who differs. */

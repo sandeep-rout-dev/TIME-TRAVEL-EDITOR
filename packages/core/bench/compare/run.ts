@@ -6,14 +6,15 @@
  * A cell that is already in results.json is not measured again, so a long run can be resumed.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { cpus, release, totalmem } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import type { MethodName } from './methods.ts'
 import { watch, whenQuiet } from './quiet.ts'
 import { agree, median, range, unsteady } from './stats.ts'
 
-export interface Run { calibration: number; editUs: number; bytes: number; openMs: number; opened: number; openNewestMs: number; compareMs: number; compared: number; searchMs: number; file: { plain: number; packed: number }; answer: string }
+export interface Run { calibration: [before: number, after: number]; editUs: number; bytes: number; openMs: number; opened: number; openNewestMs: number; compareMs: number; compared: number; /** Letters a comparison marks as changed. */ marked: number; searchMs: number; file: { plain: number; packed: number; long: number }; answer: string }
 export interface Cell { trace: string; size: number; versions: number; method: MethodName; runs: Run[]; repeated: number; disturbed: number; calculated?: { bytes: number; why: string }; over?: string }
 export interface Results { machine: Record<string, string>; cells: Cell[] }
 
@@ -30,12 +31,14 @@ const here = fileURLToPath(new URL('.', import.meta.url))
 export const MEASURE = ['--expose-gc', '--no-flush-bytecode', '--max-old-space-size=8000', '--no-warnings', `${here}measure.ts`]
 
 export function runAll({ sizes, versions, traces, runs, out, log = console.log, busy }: { sizes: number[]; versions: number[]; traces: string[]; runs: number; out: string; log?: (s: string) => void; busy?: () => string | null }): Results {
-  const watching = { ...watch(log), ...(busy && { busy }) }
+  const watching = { ...watch(log), ...(busy && { busy, during: () => () => null }) }
   const results: Results = existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) as Results : { machine: machine(), cells: [] }
+  if (results.machine.code !== fingerprint()) throw new Error(`${out} was measured with other code: move it away and start again`)
   const steady = (cell: Cell): Run => {
-    const { value, disturbed } = whenQuiet(() => once(cell.method, cell.trace, cell.size, cell.versions), watching)
+    const first = cell.runs[0]
+    const { value, disturbed } = whenQuiet(() => once(cell.method, cell.trace, cell.size, cell.versions, !first), watching)
     cell.disturbed += disturbed
-    return value
+    return first ? { ...value, file: first.file } : value // sizes are the same each time
   }
   const save = () => writeFileSync(out, `${JSON.stringify(results, null, 1)}\n`)
   for (const trace of traces) for (const size of sizes) for (const count of versions) {
@@ -58,11 +61,13 @@ export function runAll({ sizes, versions, traces, runs, out, log = console.log, 
       }
       log(`${trace} ${size} × ${count}: run ${r + 1} of ${runs}`)
     }
-    // A run on a busy or racing machine is measured again, once.
+    // A run on a busy or racing machine is measured again, up to three rounds.
     for (const cell of Object.values(cells)) {
-      for (const i of unsteady(cell.runs.map((x) => x.calibration))) {
-        cell.runs[i] = steady(cell)
-        cell.repeated++
+      for (let round = 0; round < 3; round++) {
+        for (const i of unsteady(cell.runs.map((x) => x.calibration))) {
+          cell.runs[i] = steady(cell)
+          cell.repeated++
+        }
       }
     }
     agree(Object.fromEntries(Object.values(cells).flatMap((c) => c.runs.map((x, i) => [`${c.method} run ${i + 1}`, x.answer]))))
@@ -72,8 +77,8 @@ export function runAll({ sizes, versions, traces, runs, out, log = console.log, 
   return results
 }
 
-function once(method: MethodName, trace: string, size: number, versions: number): Run {
-  const line = execFileSync(process.execPath, [...MEASURE, method, trace, String(size), String(versions), '7'], { encoding: 'utf8', timeout: PATIENCE, maxBuffer: 1e6 })
+function once(method: MethodName, trace: string, size: number, versions: number, files: boolean): Run {
+  const line = execFileSync(process.execPath, [...MEASURE, method, trace, String(size), String(versions), '7', ...(files ? ['files'] : [])], { encoding: 'utf8', timeout: PATIENCE, maxBuffer: 1e6 })
   return JSON.parse(line.trim().split('\n').at(-1)!) as Run
 }
 
@@ -96,10 +101,21 @@ function shuffle<T>(xs: readonly T[], seed: number): T[] {
   return out
 }
 
+/** Changes with any file that a result depends on. */
+function fingerprint(): string {
+  const hash = createHash('sha256')
+  for (const dir of [here, fileURLToPath(new URL('../../src/', import.meta.url))]) {
+    for (const f of (readdirSync(dir, { recursive: true }) as string[]).sort()) {
+      if (/\.ts$|essay\.txt$/.test(f) && !/^(summary|report)\.ts$/.test(f)) hash.update(f).update(readFileSync(`${dir}${f}`))
+    }
+  }
+  return hash.digest('hex').slice(0, 12)
+}
+
 function machine(): Record<string, string> {
   let commit = 'unknown'
   try { commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim() } catch { /* not in a checkout */ }
-  return { processor: cpus()[0]!.model.trim(), cores: String(cpus().length), memory: `${Math.round(totalmem() / 1e9)} GB`, system: `Windows ${release()}`, node: process.version, date: new Date().toISOString().slice(0, 10), commit }
+  return { processor: cpus()[0]!.model.trim(), cores: String(cpus().length), memory: `${Math.round(totalmem() / 1e9)} GB`, system: `Windows ${release()}`, node: process.version, date: new Date().toISOString().slice(0, 10), commit, code: fingerprint() }
 }
 
 /** Median and range of a value over a cell's runs. */

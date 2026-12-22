@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs'
 import { exportHistory, gzip } from '@rootline/core'
 import { expect, type Page, test } from '@playwright/test'
-import { bigHistory } from './big.ts'
+import { bigEssay } from './big.ts'
 import { saved } from './helpers.ts'
 
 test.setTimeout(240_000)
@@ -40,7 +40,7 @@ const spread = (xs: number[]) => {
 
 test('space, saving and opening in Chrome for 1 MB and 7,600 versions', async ({ page }) => {
   await timeRequests(page)
-  const h = bigHistory()
+  const h = bigEssay()
   const file = await gzip(exportHistory(h, 'Big'))
   await page.goto('/app')
   await expect(page.getByRole('heading', { name: 'Documents' })).toBeVisible()
@@ -70,7 +70,7 @@ test('space, saving and opening in Chrome for 1 MB and 7,600 versions', async ({
     opening.push(await page.evaluate(() => new Promise<{ text: number; ready: number }>((ok) => {
       let text = 0
       const look = () => {
-        if (!text && document.querySelector('.cm-line')?.textContent?.includes('quick')) text = performance.now()
+        if (!text && document.querySelector('.cm-content')?.textContent?.includes('rope')) text = performance.now()
         if (text && document.querySelector('[data-testid=save]')?.textContent?.startsWith('Saved')) ok({ text, ready: performance.now() })
         else requestAnimationFrame(look)
       }

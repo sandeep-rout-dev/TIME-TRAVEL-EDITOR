@@ -34,7 +34,8 @@ test('the buttons change the length of the text, and the keyboard reads the char
   await page.keyboard.press('End')
   await expect(memory.getByRole('status')).toContainText('10,000 versions')
   await page.keyboard.press('Escape')
-  await expect(memory.getByRole('status')).toHaveCount(0)
+  await expect(memory.getByRole('status')).toBeEmpty()
+  await expect(memory.getByTestId('figures')).toHaveCount(0)
 })
 
 test('without JavaScript the benchmarks page still shows the charts and their numbers', async ({ browser }) => {

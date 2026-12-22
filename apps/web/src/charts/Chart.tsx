@@ -75,7 +75,7 @@ export function LineChart({ title, series, format, note }: { title: string; seri
       <div className="mt-2"><Legend methods={ends.map((s) => s.method)} /></div>
       <div ref={box} className="relative mt-2">
         <svg
-          width={width} height={HEIGHT} role="img" aria-label={`${title}. The numbers are in the table below.`} tabIndex={0}
+          width={width} height={HEIGHT} role="img" aria-label={`${title}. The arrow keys read out the figures of each step. All numbers are in the table below.`} tabIndex={0}
           className="block touch-pan-y -outline-offset-2" onPointerMove={(e) => pick(e.clientX)} onPointerLeave={() => setHover(null)} onKeyDown={onKey} onBlur={() => setHover(null)}
         >
           {y.ticks.map((t) => (
@@ -98,8 +98,10 @@ export function LineChart({ title, series, format, note }: { title: string; seri
             <text key={s.method} x={x(s.points.at(-1)!.versions) + 14} y={labelY[i]! + 4.5} fontSize={13.5} fill="var(--ink)">{METHOD_NAMES[s.method]}</text>
           ))}
         </svg>
+        {/* Always there, so that a screen reader announces what changes in it. */}
+        <p role="status" className="sr-only">{at !== null && `${at.toLocaleString('en')} versions. ${series.flatMap((s) => s.points.filter((p) => p.versions === at).map((p) => `${METHOD_NAMES[s.method]}: ${format(p.value)}${p.calculated ? ' (calculated)' : ''}`)).join('. ')}.`}</p>
         {at !== null && (
-          <div role="status" className="pointer-events-none absolute top-2 z-10 min-w-48 rounded-panel border border-line bg-sheet p-2.5 text-sm shadow-float" style={x(at) > width / 2 ? { right: width - x(at) + 12 } : { left: x(at) + 12 }}>
+          <div aria-hidden="true" data-testid="figures" className="pointer-events-none absolute top-2 z-10 min-w-48 rounded-panel border border-line bg-sheet p-2.5 text-sm shadow-float" style={x(at) > width / 2 ? { right: width - x(at) + 12 } : { left: x(at) + 12 }}>
             <div className="mb-1 font-semibold">{at.toLocaleString('en')} versions</div>
             {series.map((s) => {
               const p = s.points.find((q) => q.versions === at)

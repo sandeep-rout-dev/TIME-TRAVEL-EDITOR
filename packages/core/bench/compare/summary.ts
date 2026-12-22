@@ -29,7 +29,9 @@ export const MEASURES = {
   compare: { title: 'Time to compare two random versions', of: (r: Run) => r.compareMs, format: formatMs },
   search: { title: 'Time to search every version', of: (r: Run) => r.searchMs, format: formatMs },
   file: { title: 'The history as a file', of: (r: Run) => r.file.plain, format: formatBytes },
-  packed: { title: 'The history as a compressed file', of: (r: Run) => r.file.packed, format: formatBytes },
+  marked: { title: 'Letters a comparison marks as changed', of: (r: Run) => r.marked, format: (n: number) => Math.round(n).toLocaleString('en') },
+  packed: { title: 'The history compressed with gzip, which remembers 32 KB', of: (r: Run) => r.file.packed, format: formatBytes },
+  long: { title: 'The history compressed with brotli, which remembers 16 MB here', of: (r: Run) => r.file.long, format: formatBytes },
 } as const
 export type Measure = keyof typeof MEASURES
 

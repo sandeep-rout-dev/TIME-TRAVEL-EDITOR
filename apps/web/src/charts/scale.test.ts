@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { Results } from '../../../../packages/core/bench/compare/run.ts'
+import type { Results, Run } from '../../../../packages/core/bench/compare/run.ts'
 import { formatBytes, formatMs, say, summarise } from '../../../../packages/core/bench/compare/summary.ts'
 import { logScale, seriesOf, spread } from './scale.ts'
 
@@ -34,7 +34,7 @@ test('labels at the ends of lines are pushed apart, in order, never off the char
   expect(tight).toEqual([7, 21, 35])
 })
 
-const run = (bytes: number, openMs: number) => ({ calibration: 1, editUs: 1, bytes, openMs, opened: 1, openNewestMs: 1, compareMs: 1, compared: 1, searchMs: 1, file: { plain: 1, packed: 1 }, answer: 'a' })
+const run = (bytes: number, openMs: number): Run => ({ calibration: [1, 1], editUs: 1, bytes, openMs, opened: 1, openNewestMs: 1, compareMs: 1, compared: 1, marked: 7, searchMs: 1, file: { plain: 1, packed: 1, long: 1 }, answer: 'a' })
 const results: Results = {
   machine: {},
   cells: [

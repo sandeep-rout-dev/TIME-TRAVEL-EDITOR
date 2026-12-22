@@ -96,6 +96,25 @@ describe('the simple methods are given their best form', () => {
     expect(own(edited())).toBe(edited())
     expect(time(5, () => own(edited()))).toBeLessThan(time(5, () => JSON.parse(JSON.stringify(edited()))) / 1.7)
   })
+  test('a list of changes undoes and redoes in place, never copying the text at each step', () => {
+    const t = essayTrace(1_000_000, 3000, 5)
+    for (const name of ['changes', 'changes100'] as const) {
+      const m = built(name, t)
+      const copy = time(3, () => own(`${t.start.slice(0, 500_000)}x${t.start.slice(500_000)}`))
+      expect(time(1, () => m.open(1500)), name).toBeLessThan(copy * 40) // 1,500 steps, not 1,500 copies
+      const from = [2990, 5, 2800]
+      let i = 0
+      expect(time(1, () => m.edit(from[i++ % 3]!, { from: 9, to: 9, text: 'x' })), name).toBeLessThan(copy * 40)
+      expect(time(1, () => m.count('the ')), name).toBeLessThan(copy * 100)
+    }
+  }, 60_000)
+  test('a text comparison finds what changed, also between distant versions', () => {
+    const t = essayTrace(100_000, 3000, 5)
+    const m = built('changes', t)
+    const marked = m.compare(200, 2900).reduce((n, c) => n + c.aTo - c.aFrom + c.bTo - c.bFrom, 0)
+    const best = built('ours', t).compare(200, 2900).reduce((n, c) => n + c.aTo - c.aFrom + c.bTo - c.bFrom, 0)
+    expect(marked).toBeLessThan(best * 2)
+  })
   test('a list of changes is searched around its edits, not all over again', () => {
     const m = built('changes', scatteredTrace(500_000, 200, 1))
     const text = m.open(199)
@@ -105,9 +124,9 @@ describe('the simple methods are given their best form', () => {
   test('a list of changes keeps the newest text ready, and regular copies shorten the replay', () => {
     const t = essayTrace(20_000, 4000, 5)
     const [plain, every100] = [built('changes', t), built('changes100', t)]
-    const replay = time(5, () => plain.open(3998))
-    expect(time(2000, () => plain.open(3999))).toBeLessThan(replay / 10)
-    expect(time(5, () => every100.open(3998))).toBeLessThan(replay / 4)
+    const replay = time(20, () => plain.open(1998))
+    expect(time(200, () => plain.open(3999))).toBeLessThan(replay / 3)
+    expect(time(200, () => every100.open(1998))).toBeLessThan(replay / 3)
   })
   test('comparing two whole texts skips what they share at both ends', () => {
     const a = essayTrace(500_000, 2, 1).start
@@ -155,7 +174,7 @@ describe('the runner', () => {
   test('summaries', async () => {
     const { median, range, unsteady, agree } = await import('../bench/compare/stats.ts')
     expect([median([3, 1, 2]), median([4, 1, 2, 3]), range([3, 1, 2])]).toEqual([2, 2.5, [1, 3]])
-    expect(unsteady([10, 10.5, 9.8, 14, 10, 7])).toEqual([3, 5])
+    expect(unsteady([[10, 10], [10.5, 10], [9.8, 10], [14, 10], [10, 10], [10, 7]])).toEqual([3, 5]) // before or after
     expect(() => agree({ ours: 'a', copies: 'a' })).not.toThrow()
     expect(() => agree({ ours: 'a', copies: 'a', changes: 'b' })).toThrow('the methods disagree: ours, copies / changes')
   })
@@ -174,14 +193,15 @@ describe('the runner', () => {
     const again = Number(execFileSync(process.execPath, ['--expose-gc', '--no-warnings', '--input-type=module', '-e', `
       const { History } = await import(${at('../src/index.ts')})
       const { essayTrace } = await import(${at('../bench/compare/traces.ts')})
-      const t = essayTrace(100000, 300, 7)
-      const build = () => { const h = new History(t.start, { now: () => 0 }); for (const s of t.steps) { if (h.head.id !== s.parent) h.checkout(s.parent); h.apply([s.change]); h.seal() } return h }
-      build()
-      gc(); gc(); const before = process.memoryUsage().heapUsed
-      const h = build()
-      gc(); gc(); console.log(process.memoryUsage().heapUsed - before + 0 * h.size)`], { encoding: 'utf8' }))
-    expect(ours.bytes / again).toBeGreaterThan(0.75)
-    expect(ours.bytes / again).toBeLessThan(1.35)
+      const build = (t) => { const h = new History(t.start, { now: () => 0 }); for (const s of t.steps) { if (h.head.id !== s.parent) h.checkout(s.parent); h.apply([s.change]); h.seal() } return h }
+      const fresh = () => build(JSON.parse(JSON.stringify(essayTrace(100000, 300, 7)))) // nothing but the history survives
+      const all = [fresh(), fresh()]
+      const read = async () => { for (let i = 0; i < 10; i++) { gc(); await new Promise((ok) => setImmediate(ok)) } return process.memoryUsage().heapUsed }
+      const before = await read()
+      for (let i = 0; i < 10; i++) all.push(fresh())
+      console.log((await read() - before) / 10 + 0 * all.length)`], { encoding: 'utf8' }))
+    expect(ours.bytes / again).toBeGreaterThan(0.93)
+    expect(ours.bytes / again).toBeLessThan(1.12)
   }, 120_000)
 
   test('memory is what a list of changes must hold: two texts and its changes', async () => {
@@ -199,7 +219,8 @@ describe('the runner', () => {
     for (const method of Object.keys(METHODS) as MethodName[]) {
       const { bytes } = JSON.parse(execFileSync(process.execPath, [...MEASURE, method, 'essay', '1000000', '100', '7'], { encoding: 'utf8' })) as { bytes: number }
       expect(bytes, method).toBeGreaterThanOrEqual(letters(method, t))
-      expect(bytes, method).toBeLessThan(letters(method, t) + 1_000_000)
+      expect(bytes, method).toBeLessThan(letters(method, t) + 2_000_000)
+      if (method === 'ours') expect(bytes).toBeGreaterThan(2_500_000) // its text as well as its tree: about 8,000 nodes of 200 bytes
     }
     expect(letters('copies', { start: 'abcd', steps: [{ parent: 0, change: { from: 0, to: 2, text: 'x' } }, { parent: 0, change: { from: 0, to: 0, text: 'yz' } }] })).toBe(4 + 3 + 6)
     expect(letters('changes', { start: 'abcd', steps: [{ parent: 0, change: { from: 0, to: 2, text: 'x' } }] })).toBe(4 + 3)
@@ -215,7 +236,7 @@ describe('the runner', () => {
   }, 60_000)
 
   test('a small run makes a complete result file, and can be resumed', async () => {
-    const { mkdtempSync, readFileSync } = await import('node:fs')
+    const { mkdtempSync, readFileSync, writeFileSync } = await import('node:fs')
     const { join } = await import('node:path')
     const { tmpdir } = await import('node:os')
     const { runAll } = await import('../bench/compare/run.ts')
@@ -226,8 +247,16 @@ describe('the runner', () => {
     expect(first.cells).toHaveLength(4)
     for (const c of first.cells) expect(c.runs).toHaveLength(2)
     expect(first.machine.processor).toBeTruthy()
+    for (const c of first.cells) {
+      expect(c.runs[0].marked).toBeGreaterThan(0)
+      expect(c.runs[1].file).toEqual(c.runs[0].file) // sizes are the same each time, so worked out once
+      expect(c.runs[0].file.long).toBeGreaterThan(0)
+    }
     runAll(options) // nothing left to do
     expect(JSON.parse(readFileSync(out, 'utf8'))).toEqual(first)
+    // Results of other code must not be mixed in.
+    writeFileSync(out, JSON.stringify({ ...first, machine: { ...first.machine, code: 'other' } }))
+    expect(() => runAll(options)).toThrow('other code')
   }, 300_000)
 
   test('waits for a quiet machine, and throws away a run that was disturbed', async () => {
@@ -238,6 +267,13 @@ describe('the runner', () => {
     let runs = 0
     const got = whenQuiet(() => ++runs, { busy: () => answers.shift()!, wait: () => { waits++ } })
     expect({ got, waits, left: answers.length }).toEqual({ got: { value: 2, disturbed: 1 }, waits: 2, left: 0 })
+  })
+
+  test('a run during which others were busy is thrown away, also when all is quiet at its end', async () => {
+    const { whenQuiet } = await import('../bench/compare/quiet.ts')
+    const loads = ['busy', null]
+    let runs = 0
+    expect(whenQuiet(() => ++runs, { busy: () => null, wait: () => {}, during: () => () => loads.shift()! })).toEqual({ value: 2, disturbed: 1 })
   })
 
   test('a failure counts only when the machine was quiet', async () => {

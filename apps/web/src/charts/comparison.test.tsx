@@ -8,7 +8,7 @@ import { MEASURES, METHOD_ORDER, say, summarise } from '../../../../packages/cor
 import { Comparison, MEASURED } from './Comparison.tsx'
 
 const file = (path: string) => new URL(`../../../../${path}`, import.meta.url)
-const run = (x: number): Run => ({ calibration: 1, editUs: 1e3 * (x + 1), bytes: x * 1000, openMs: x + 2, opened: 1, openNewestMs: x + 3, compareMs: x + 4, compared: 1, searchMs: x + 5, file: { plain: x * 2000, packed: x * 3000 }, answer: 'a' })
+const run = (x: number): Run => ({ calibration: [1, 1], editUs: 1e3 * (x + 1), bytes: x * 1000, openMs: x + 2, opened: 1, openNewestMs: x + 3, compareMs: x + 4, compared: 1, marked: 7, searchMs: x + 5, file: { plain: x * 2000, packed: x * 3000, long: x * 4000 }, answer: 'a' })
 const made: Results = {
   machine: {},
   cells: ['essay', 'scattered'].flatMap((trace, t) => [100_000, 1_000_000].flatMap((size, s) => [100, 1000].flatMap((versions, v) => METHOD_ORDER.map((method, m) => {
