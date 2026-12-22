@@ -81,3 +81,10 @@
 | 77 | The files of the previous build are kept until the next update | Delete them at once | Another open tab may still need them |
 | 78 | A build is downloaded completely before anything is stored, and pages are fetched by their public address | `cache.addAll` with file names | Many hosts redirect `.html` addresses, and one refused file would have switched offline support off without a sign |
 | 79 | Work that is in no history yet (a half-finished merge) blocks an update, and leaving the page asks first | Only check that everything is saved | Saving knows nothing about choices that were not merged yet |
+| 80 | Rootline is compared with three simpler methods, and every result is published, whoever wins | Compare only with full copies | A list of changes needs less memory than Rootline. Leaving it out would be the first thing an interviewer asks about |
+| 81 | One measurement per process, in shuffled order, five times per cell | All in one program | Memory left over from one method, or code optimised for it, changes the next result |
+| 82 | A measurement waits for a quiet machine, and is thrown away if the machine is busy when it ends | Run at once and take the median | Five runs next to another heavy program agree with each other and are all wrong |
+| 83 | Tests check that the simple methods are in their best form | Trust the review | Planted bugs that slowed the other methods down passed every test for right answers |
+| 84 | The tables in the docs and the charts on the site are both made from one results file | Copy the numbers | Copied numbers drift apart |
+| 85 | Charts are our own SVG, with a table under each and a marker shape per method | A chart library | Three kinds of drawing don't need one, and the pages stay small |
+| 86 | The docs pages load apart from the start page | One bundle for all reading pages | The charts pushed the start page over its limit of 150 KB |

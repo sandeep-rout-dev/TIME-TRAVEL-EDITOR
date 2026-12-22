@@ -2,9 +2,10 @@
 import { readFileSync } from 'node:fs'
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { METHODS, type MethodName } from '../bench/compare/methods.ts'
+import { METHODS, type MethodName, wordDiff } from '../bench/compare/methods.ts'
 import { essayTrace, scatteredTrace, type Trace } from '../bench/compare/traces.ts'
 import { applyChanges } from '../src/index.ts'
+import { tokenize } from '../src/diff.ts'
 
 /** Every version's text, worked out the slowest and plainest way. */
 function truth(t: Trace): string[] {
@@ -39,6 +40,48 @@ describe.each(Object.keys(METHODS) as MethodName[])('%s', (name) => {
       const q = 'the'
       expect(m.count(q)).toEqual(texts.map((x) => count(x, q)))
     }), { numRuns: 60 })
+  })
+})
+
+test.each(Object.keys(METHODS) as MethodName[])('%s counts matches that overlap', (name) => {
+  const m = METHODS[name]()
+  m.start('aaaa')
+  m.edit(0, { from: 4, to: 4, text: 'a' })
+  expect(m.count('aa')).toEqual([3, 4])
+})
+
+// Rootline must not win because the others were written badly. Each margin is far wider than the
+// noise of a busy machine: the careless version would miss it many times over.
+describe('the simple methods are given their best form', () => {
+  /** The fastest of eight rounds: other programs can only make a round slower. */
+  const time = (times: number, act: () => unknown) => Math.min(...Array.from({ length: 8 }, () => {
+    const t = performance.now()
+    for (let i = 0; i < times; i++) act()
+    return (performance.now() - t) / times
+  }))
+  const built = (name: MethodName, t: Trace) => {
+    const m = METHODS[name]()
+    m.start(t.start)
+    for (const s of t.steps) m.edit(s.parent, s.change)
+    return m
+  }
+  test('a full copy is opened without any work', () => {
+    const m = built('copies', scatteredTrace(1_000_000, 20, 1))
+    const copying = time(5, () => JSON.parse(JSON.stringify(m.open(5))))
+    expect(time(2000, () => m.open(5))).toBeLessThan(copying / 10)
+  })
+  test('a list of changes keeps the newest text ready, and regular copies shorten the replay', () => {
+    const t = essayTrace(20_000, 4000, 5)
+    const [plain, every100] = [built('changes', t), built('changes100', t)]
+    const replay = time(5, () => plain.open(3998))
+    expect(time(2000, () => plain.open(3999))).toBeLessThan(replay / 10)
+    expect(time(5, () => every100.open(3998))).toBeLessThan(replay / 4)
+  })
+  test('comparing two whole texts skips what they share at both ends', () => {
+    const a = essayTrace(500_000, 2, 1).start
+    const b = `${a.slice(0, 250_000)} new words ${a.slice(250_000)}`
+    expect(wordDiff(a, b).length).toBeGreaterThan(0)
+    expect(time(2, () => wordDiff(a, b))).toBeLessThan(time(2, () => [tokenize(a, 'word'), tokenize(b, 'word')]) / 2)
   })
 })
 
@@ -88,6 +131,19 @@ describe('the runner', () => {
     expect(copies.bytes).toBeGreaterThan(100_000 * 300 * 0.95)
     expect(ours.bytes).toBeLessThan(copies.bytes / 10)
     expect(ours.answer).toBe(copies.answer)
+    // Rootline's own memory, measured a second time by a program that shares no code with the benchmark's.
+    const at = (path: string) => JSON.stringify(new URL(path, import.meta.url).href)
+    const again = Number(execFileSync(process.execPath, ['--expose-gc', '--no-warnings', '--input-type=module', '-e', `
+      const { History } = await import(${at('../src/index.ts')})
+      const { essayTrace } = await import(${at('../bench/compare/traces.ts')})
+      const t = essayTrace(100000, 300, 7)
+      const build = () => { const h = new History(t.start, { now: () => 0 }); for (const s of t.steps) { if (h.head.id !== s.parent) h.checkout(s.parent); h.apply([s.change]); h.seal() } return h }
+      build()
+      gc(); gc(); const before = process.memoryUsage().heapUsed
+      const h = build()
+      gc(); gc(); console.log(process.memoryUsage().heapUsed - before + 0 * h.size)`], { encoding: 'utf8' }))
+    expect(ours.bytes / again).toBeGreaterThan(0.75)
+    expect(ours.bytes / again).toBeLessThan(1.35)
   }, 120_000)
 
   test('a small run makes a complete result file, and can be resumed', async () => {

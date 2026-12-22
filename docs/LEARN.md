@@ -617,3 +617,67 @@ Every figure sits in one file. A test looks each one up in the benchmarks, and a
 - **An animation library:** the headline and the diagram need a timer and one CSS animation.
 - **An example tree that always looks good:** easier to lay out, but it would not be the reader's own data.
 - **Letting an update take over at once:** simpler, but it can break other open tabs.
+
+## Phase 6: measuring fairly
+
+### The idea in simple words
+
+"Fast" means nothing without "compared with what". So four ways to keep every version replay the same writing:
+
+- **Full copies:** like saving a new file every time. Opening is instant, space is enormous.
+- **A list of changes:** like a recipe. Tiny, but to see version 9,000 you have to cook 9,000 steps.
+- **Changes with a copy every 100 versions:** the recipe with photos on the way. Never more than 100 steps.
+- **Rootline:** versions share the pieces they have in common.
+
+None of them wins everywhere. It is a trade between space and time.
+
+### How a benchmark fools you
+
+| Trap | What we did |
+|---|---|
+| The first runs are slow, because JavaScript optimises code while it runs | Every process warms up on other data |
+| Memory still holds rubbish from before | A new process for each measurement, and a full clean-up before reading |
+| The same method always goes first, or always when the laptop is hot | The order is shuffled on each run |
+| Another program is working | Wait until the machine is quiet, and discard a run that ended while it was busy |
+| One lucky run | Five runs, shown as the median with the lowest and highest |
+| The rival is written badly | Tests check that each simple method is in its best form |
+
+### Complexity
+
+n = length of the text, V = versions, k = pieces touched by an edit, d = versions back to the start.
+
+| | Rootline | Full copies | List of changes | Changes + copy every 100 |
+|---|---|---|---|---|
+| Space | O(n + V · k log n) | O(V · n) | O(n + V · k) | O(n + V · k + V · n / 100) |
+| Reach an old version | O(1) | O(1) | O(d · n) | O(100 · n) |
+| Read its whole text | O(n) | already there | included above | included above |
+
+### 5 interview questions
+
+**1. When would you not use Rootline's method?**
+When old versions are rarely opened. A list of changes is far smaller and much simpler. And when documents are small and versions few, full copies are fine.
+
+**2. Why the median and not the average?**
+One interruption can make a single run ten times slower, and the average moves with it. The median doesn't. The range is shown too, so a reader sees how steady the result is.
+
+**3. How do you know your comparison isn't unfair?**
+All methods must give the same texts. Tests check that each rival does no needless work. Bugs that favour Rootline were planted on purpose, to see whether the tests notice.
+
+**4. Why is a scale where each step is ten times the last right for these charts?**
+The values run from about a megabyte to more than a gigabyte. On an ordinary scale everything but the largest would lie flat on the axis. The price is that differences look smaller than they are, so the pages say what a step means.
+
+**5. How do you measure memory in JavaScript?**
+Ask for a full clean-up, read the heap and what lies outside it, build the data, clean up and read again. In a fresh process, because anything left from before spoils it. A second program, sharing no code with the first, checks Rootline's figure.
+
+### What testing found
+
+- Six planted bugs that made the *other* methods look worse, or Rootline better, passed all tests at first. Checking only for right answers doesn't notice slow ones. All are caught now.
+- The first version of those new tests failed now and then on a busy laptop. Averages were to blame; the fastest of eight tries is steady.
+- The charts' tables could not be scrolled with the keyboard, and on phones a popup covered the marks. One was found by the accessibility check, the other only by looking.
+- The charts made the start page download code it never uses. The test for its size caught that.
+
+### Trade-offs we rejected
+
+- **Leaving out the list of changes:** the table would look better and the reader would be misled.
+- **An average score for each method:** it hides the trade, which is the whole point.
+- **Measuring at once and noting that the laptop was busy:** a warning doesn't repair a number.
