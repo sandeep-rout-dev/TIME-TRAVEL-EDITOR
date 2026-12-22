@@ -1,0 +1,8090 @@
+{
+ "machine": {
+  "processor": "AMD Ryzen 7 8840HS w/ Radeon 780M Graphics",
+  "cores": "16",
+  "memory": "30 GB",
+  "system": "Windows 10.0.26300",
+  "node": "v26.14.0",
+  "date": "2026-12-22",
+  "commit": "f1be787",
+  "code": "9bb0dd5e2b6d"
+ },
+ "cells": [
+  {
+   "trace": "essay",
+   "size": 10000,
+   "versions": 100,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      54.33539999999999,
+      51.997499999999945
+     ],
+     "editUs": 7.817171717170831,
+     "bytes": 240640,
+     "openMs": 0.002399999999965985,
+     "opened": 200,
+     "openNewestMs": 0.0026000000000294676,
+     "compareMs": 0.1531999999999698,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.6430000000000291,
+     "file": {
+      "plain": 99315,
+      "packed": 22952,
+      "long": 19854
+     },
+     "answer": "54ed71cfe8af3a0e"
+    },
+    {
+     "calibration": [
+      54.03069999999997,
+      56.87760000000003
+     ],
+     "editUs": 11.23333333333274,
+     "bytes": 240640,
+     "openMs": 0.0029999999999290594,
+     "opened": 200,
+     "openNewestMs": 0.003100000000017644,
+     "compareMs": 0.1732999999999265,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.9593999999999596,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 99315,
+      "packed": 22952,
+      "long": 19854
+     }
+    },
+    {
+     "calibration": [
+      55.96170000000001,
+      57.844100000000026
+     ],
+     "editUs": 13.001010101010197,
+     "bytes": 244072,
+     "openMs": 0.0028999999999541615,
+     "opened": 200,
+     "openNewestMs": 0.00329999999996744,
+     "compareMs": 0.1853999999999587,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.703200000000038,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 99315,
+      "packed": 22952,
+      "long": 19854
+     }
+    },
+    {
+     "calibration": [
+      53.53629999999998,
+      56.62049999999999
+     ],
+     "editUs": 8.612121212121739,
+     "bytes": 240640,
+     "openMs": 0.0029999999999290594,
+     "opened": 200,
+     "openNewestMs": 0.003100000000017644,
+     "compareMs": 0.18880000000001473,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.5819999999999936,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 99315,
+      "packed": 22952,
+      "long": 19854
+     }
+    },
+    {
+     "calibration": [
+      56.772699999999986,
+      58.90880000000004
+     ],
+     "editUs": 10.65353535353561,
+     "bytes": 244016,
+     "openMs": 0.0037000000000944056,
+     "opened": 200,
+     "openNewestMs": 0.004099999999993997,
+     "compareMs": 0.17410000000006676,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.5117999999999938,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 99315,
+      "packed": 22952,
+      "long": 19854
+     }
+    }
+   ],
+   "repeated": 3,
+   "disturbed": 1
+  },
+  {
+   "trace": "essay",
+   "size": 10000,
+   "versions": 100,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      53.712199999999996,
+      53.138900000000035
+     ],
+     "editUs": 1.4787878787887387,
+     "bytes": 1060368,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 0.12009999999997945,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.5990000000000464,
+     "file": {
+      "plain": 1036553,
+      "packed": 12613,
+      "long": 5063
+     },
+     "answer": "54ed71cfe8af3a0e"
+    },
+    {
+     "calibration": [
+      60.67599999999993,
+      60.82050000000004
+     ],
+     "editUs": 1.3626262626264243,
+     "bytes": 1060400,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.00010000000008858478,
+     "compareMs": 0.13239999999996144,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.9484999999999673,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 1036553,
+      "packed": 12613,
+      "long": 5063
+     }
+    },
+    {
+     "calibration": [
+      51.37779999999998,
+      51.30049999999994
+     ],
+     "editUs": 2.7131313131323824,
+     "bytes": 1060368,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 0.10550000000000637,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.6084000000000742,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 1036553,
+      "packed": 12613,
+      "long": 5063
+     }
+    },
+    {
+     "calibration": [
+      52.79389999999995,
+      58.405200000000036
+     ],
+     "editUs": 1.6383838383836804,
+     "bytes": 1060400,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 0.11430000000007112,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.8691000000000031,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 1036553,
+      "packed": 12613,
+      "long": 5063
+     }
+    },
+    {
+     "calibration": [
+      52.36410000000001,
+      58.30169999999998
+     ],
+     "editUs": 2.321212121211664,
+     "bytes": 1060400,
+     "openMs": 0.00029999999992469384,
+     "opened": 200,
+     "openNewestMs": 0.0003000000000383807,
+     "compareMs": 0.17830000000003565,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.9959999999999809,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 1036553,
+      "packed": 12613,
+      "long": 5063
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 1
+  },
+  {
+   "trace": "essay",
+   "size": 10000,
+   "versions": 100,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      54.00559999999996,
+      52.72490000000005
+     ],
+     "editUs": 1.7525252525251516,
+     "bytes": 71553,
+     "openMs": 0.020200000000045293,
+     "opened": 200,
+     "openNewestMs": 0.002200000000016189,
+     "compareMs": 0.16679999999996653,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.20280000000002474,
+     "file": {
+      "plain": 12711,
+      "packed": 5543,
+      "long": 5183
+     },
+     "answer": "54ed71cfe8af3a0e"
+    },
+    {
+     "calibration": [
+      52.2124,
+      52.42920000000004
+     ],
+     "editUs": 1.6939393939390706,
+     "bytes": 71521,
+     "openMs": 0.01569999999992433,
+     "opened": 200,
+     "openNewestMs": 0.0014999999999645297,
+     "compareMs": 0.14580000000000837,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.20890000000008513,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 12711,
+      "packed": 5543,
+      "long": 5183
+     }
+    },
+    {
+     "calibration": [
+      59.2337,
+      59.15530000000001
+     ],
+     "editUs": 2.1575757575750356,
+     "bytes": 71521,
+     "openMs": 0.023799999999937427,
+     "opened": 200,
+     "openNewestMs": 0.0029999999999290594,
+     "compareMs": 0.18180000000006658,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.24069999999994707,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 12711,
+      "packed": 5543,
+      "long": 5183
+     }
+    },
+    {
+     "calibration": [
+      50.78800000000001,
+      55.08859999999993
+     ],
+     "editUs": 2.158585858584883,
+     "bytes": 71521,
+     "openMs": 0.022699999999986176,
+     "opened": 200,
+     "openNewestMs": 0.0014999999999645297,
+     "compareMs": 0.14639999999997144,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.2498000000000502,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 12711,
+      "packed": 5543,
+      "long": 5183
+     }
+    },
+    {
+     "calibration": [
+      51.16829999999999,
+      57.667299999999955
+     ],
+     "editUs": 3.028282828282876,
+     "bytes": 71521,
+     "openMs": 0.025999999999953616,
+     "opened": 200,
+     "openNewestMs": 0.0017000000000280124,
+     "compareMs": 0.19249999999999545,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.4128000000000611,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 12711,
+      "packed": 5543,
+      "long": 5183
+     }
+    }
+   ],
+   "repeated": 1,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 10000,
+   "versions": 100,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      57.95090000000005,
+      54.70570000000009
+     ],
+     "editUs": 1.9797979797982461,
+     "bytes": 71521,
+     "openMs": 0.01639999999997599,
+     "opened": 200,
+     "openNewestMs": 0.0014999999999645297,
+     "compareMs": 0.16830000000004475,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.24689999999998236,
+     "file": {
+      "plain": 12711,
+      "packed": 5543,
+      "long": 5183
+     },
+     "answer": "54ed71cfe8af3a0e"
+    },
+    {
+     "calibration": [
+      53.37180000000001,
+      53.216699999999946
+     ],
+     "editUs": 1.643434343434066,
+     "bytes": 71521,
+     "openMs": 0.017800000000079308,
+     "opened": 200,
+     "openNewestMs": 0.0014999999999645297,
+     "compareMs": 0.143100000000004,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.2379999999999427,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 12711,
+      "packed": 5543,
+      "long": 5183
+     }
+    },
+    {
+     "calibration": [
+      52.85719999999998,
+      50.172199999999975
+     ],
+     "editUs": 1.4232323232322002,
+     "bytes": 71521,
+     "openMs": 0.021500000000060027,
+     "opened": 200,
+     "openNewestMs": 0.003100000000017644,
+     "compareMs": 0.17059999999992215,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.41409999999996217,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 12711,
+      "packed": 5543,
+      "long": 5183
+     }
+    },
+    {
+     "calibration": [
+      54.23539999999997,
+      56.5329999999999
+     ],
+     "editUs": 1.2505050505057964,
+     "bytes": 71521,
+     "openMs": 0.026600000000030377,
+     "opened": 200,
+     "openNewestMs": 0.0030000000000427463,
+     "compareMs": 0.18619999999998527,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.2887000000000626,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 12711,
+      "packed": 5543,
+      "long": 5183
+     }
+    },
+    {
+     "calibration": [
+      50.714200000000005,
+      49.72140000000002
+     ],
+     "editUs": 1.7151515151516088,
+     "bytes": 71521,
+     "openMs": 0.018000000000029104,
+     "opened": 200,
+     "openNewestMs": 0.002000000000066393,
+     "compareMs": 0.15049999999996544,
+     "compared": 60,
+     "marked": 278,
+     "searchMs": 0.2658999999999878,
+     "answer": "54ed71cfe8af3a0e",
+     "file": {
+      "plain": 12711,
+      "packed": 5543,
+      "long": 5183
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 10000,
+   "versions": 1000,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      56.110100000000045,
+      55.85579999999993
+     ],
+     "editUs": 6.0582582582582285,
+     "bytes": 2152384,
+     "openMs": 0.004500000000007276,
+     "opened": 200,
+     "openNewestMs": 0.004900000000020555,
+     "compareMs": 2.8326000000000704,
+     "compared": 60,
+     "marked": 3728,
+     "searchMs": 3.5218999999999596,
+     "file": {
+      "plain": 969977,
+      "packed": 192056,
+      "long": 168308
+     },
+     "answer": "62bd1d7194570fa5"
+    },
+    {
+     "calibration": [
+      48.686000000000035,
+      58.297300000000064
+     ],
+     "editUs": 5.9687687687687845,
+     "bytes": 2152400,
+     "openMs": 0.010799999999903775,
+     "opened": 200,
+     "openNewestMs": 0.01490000000001146,
+     "compareMs": 2.6598000000000184,
+     "compared": 60,
+     "marked": 3728,
+     "searchMs": 4.902399999999943,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 969977,
+      "packed": 192056,
+      "long": 168308
+     }
+    },
+    {
+     "calibration": [
+      53.46610000000004,
+      57.9212
+     ],
+     "editUs": 5.423823823823843,
+     "bytes": 2152368,
+     "openMs": 0.005699999999933425,
+     "opened": 200,
+     "openNewestMs": 0.010699999999928878,
+     "compareMs": 2.9429999999999836,
+     "compared": 60,
+     "marked": 3728,
+     "searchMs": 3.481400000000008,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 969977,
+      "packed": 192056,
+      "long": 168308
+     }
+    },
+    {
+     "calibration": [
+      52.325500000000034,
+      56.24559999999997
+     ],
+     "editUs": 7.191991991991988,
+     "bytes": 2155744,
+     "openMs": 0.008500000000026375,
+     "opened": 200,
+     "openNewestMs": 0.01389999999992142,
+     "compareMs": 2.8414999999999964,
+     "compared": 60,
+     "marked": 3728,
+     "searchMs": 3.491100000000074,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 969977,
+      "packed": 192056,
+      "long": 168308
+     }
+    },
+    {
+     "calibration": [
+      50.825500000000034,
+      55.67660000000001
+     ],
+     "editUs": 5.79049049049042,
+     "bytes": 2152400,
+     "openMs": 0.00580000000002201,
+     "opened": 200,
+     "openNewestMs": 0.009699999999952524,
+     "compareMs": 2.7262000000000626,
+     "compared": 60,
+     "marked": 3728,
+     "searchMs": 3.278099999999995,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 969977,
+      "packed": 192056,
+      "long": 168308
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 10000,
+   "versions": 1000,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      54.929100000000005,
+      58.029100000000085
+     ],
+     "editUs": 3.4763763763763578,
+     "bytes": 11960056,
+     "openMs": 0.0003000000000383807,
+     "opened": 200,
+     "openNewestMs": 0.0003000000000383807,
+     "compareMs": 1.491899999999987,
+     "compared": 60,
+     "marked": 5150,
+     "searchMs": 6.622299999999996,
+     "file": {
+      "plain": 12060142,
+      "packed": 93936,
+      "long": 12365
+     },
+     "answer": "62bd1d7194570fa5"
+    },
+    {
+     "calibration": [
+      54.20409999999998,
+      57.458999999999946
+     ],
+     "editUs": 3.13073073073076,
+     "bytes": 11960056,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.00010000000008858478,
+     "compareMs": 1.7758999999999787,
+     "compared": 60,
+     "marked": 5150,
+     "searchMs": 6.83540000000005,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 12060142,
+      "packed": 93936,
+      "long": 12365
+     }
+    },
+    {
+     "calibration": [
+      52.5043,
+      56.549999999999955
+     ],
+     "editUs": 3.0025025025025145,
+     "bytes": 11960056,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 1.4942999999999529,
+     "compared": 60,
+     "marked": 5150,
+     "searchMs": 6.682800000000043,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 12060142,
+      "packed": 93936,
+      "long": 12365
+     }
+    },
+    {
+     "calibration": [
+      50.10019999999997,
+      57.526700000000005
+     ],
+     "editUs": 3.8920920920920756,
+     "bytes": 11960056,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 1.5416000000000167,
+     "compared": 60,
+     "marked": 5150,
+     "searchMs": 6.921699999999987,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 12060142,
+      "packed": 93936,
+      "long": 12365
+     }
+    },
+    {
+     "calibration": [
+      53.21179999999998,
+      57.15829999999994
+     ],
+     "editUs": 3.0605605605605652,
+     "bytes": 11960112,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 1.4488999999999805,
+     "compared": 60,
+     "marked": 5150,
+     "searchMs": 8.003000000000043,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 12060142,
+      "packed": 93936,
+      "long": 12365
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 10000,
+   "versions": 1000,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      50.90429999999998,
+      56.67070000000001
+     ],
+     "editUs": 0.8003003003002667,
+     "bytes": 169755,
+     "openMs": 0.07809999999994943,
+     "opened": 200,
+     "openNewestMs": 0.0017000000000280124,
+     "compareMs": 1.4734999999999445,
+     "compared": 60,
+     "marked": 5150,
+     "searchMs": 1.3524999999999636,
+     "file": {
+      "plain": 38382,
+      "packed": 14680,
+      "long": 13725
+     },
+     "answer": "62bd1d7194570fa5"
+    },
+    {
+     "calibration": [
+      52.044399999999996,
+      56.6345
+     ],
+     "editUs": 1.6228228228227535,
+     "bytes": 169723,
+     "openMs": 0.07439999999996871,
+     "opened": 200,
+     "openNewestMs": 0.0018000000000029104,
+     "compareMs": 1.6057000000000698,
+     "compared": 60,
+     "marked": 5150,
+     "searchMs": 1.8350000000000364,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 38382,
+      "packed": 14680,
+      "long": 13725
+     }
+    },
+    {
+     "calibration": [
+      53.453700000000026,
+      53.67450000000008
+     ],
+     "editUs": 1.2237237237238057,
+     "bytes": 169723,
+     "openMs": 0.07370000000003074,
+     "opened": 200,
+     "openNewestMs": 0.0016000000000531145,
+     "compareMs": 1.7805999999999358,
+     "compared": 60,
+     "marked": 5150,
+     "searchMs": 1.286200000000008,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 38382,
+      "packed": 14680,
+      "long": 13725
+     }
+    },
+    {
+     "calibration": [
+      53.3417,
+      55.20150000000001
+     ],
+     "editUs": 0.8064064064064331,
+     "bytes": 169723,
+     "openMs": 0.07310000000006767,
+     "opened": 200,
+     "openNewestMs": 0.0016000000000531145,
+     "compareMs": 1.4642000000000053,
+     "compared": 60,
+     "marked": 5150,
+     "searchMs": 1.251100000000065,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 38382,
+      "packed": 14680,
+      "long": 13725
+     }
+    },
+    {
+     "calibration": [
+      51.585199999999986,
+      52.73559999999998
+     ],
+     "editUs": 1.5336336336336476,
+     "bytes": 169755,
+     "openMs": 0.07299999999997908,
+     "opened": 200,
+     "openNewestMs": 0.0016000000000531145,
+     "compareMs": 1.4881000000000313,
+     "compared": 60,
+     "marked": 5150,
+     "searchMs": 1.2164000000000215,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 38382,
+      "packed": 14680,
+      "long": 13725
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 10000,
+   "versions": 1000,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      58.1943,
+      57.747799999999984
+     ],
+     "editUs": 0.8587587587588449,
+     "bytes": 277811,
+     "openMs": 0.047300000000063847,
+     "opened": 200,
+     "openNewestMs": 0.007899999999949614,
+     "compareMs": 1.5996000000000095,
+     "compared": 60,
+     "marked": 5150,
+     "searchMs": 1.5138999999999214,
+     "file": {
+      "plain": 147802,
+      "packed": 21337,
+      "long": 14561
+     },
+     "answer": "62bd1d7194570fa5"
+    },
+    {
+     "calibration": [
+      57.35379999999998,
+      63.62060000000008
+     ],
+     "editUs": 1.0533533533532988,
+     "bytes": 277843,
+     "openMs": 0.04619999999999891,
+     "opened": 200,
+     "openNewestMs": 0.0026000000000294676,
+     "compareMs": 1.5165999999999258,
+     "compared": 60,
+     "marked": 5150,
+     "searchMs": 1.412900000000036,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 147802,
+      "packed": 21337,
+      "long": 14561
+     }
+    },
+    {
+     "calibration": [
+      50.98340000000002,
+      56.59280000000001
+     ],
+     "editUs": 0.8686686686687708,
+     "bytes": 277843,
+     "openMs": 0.05169999999998254,
+     "opened": 200,
+     "openNewestMs": 0.002299999999991087,
+     "compareMs": 1.539199999999937,
+     "compared": 60,
+     "marked": 5150,
+     "searchMs": 1.3577000000000226,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 147802,
+      "packed": 21337,
+      "long": 14561
+     }
+    },
+    {
+     "calibration": [
+      49.261300000000006,
+      54.16890000000001
+     ],
+     "editUs": 2.07977977977983,
+     "bytes": 277843,
+     "openMs": 0.05380000000002383,
+     "opened": 200,
+     "openNewestMs": 0.0025000000000545697,
+     "compareMs": 1.433499999999981,
+     "compared": 60,
+     "marked": 5150,
+     "searchMs": 1.3017999999999574,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 147802,
+      "packed": 21337,
+      "long": 14561
+     }
+    },
+    {
+     "calibration": [
+      51.619500000000016,
+      52.817999999999984
+     ],
+     "editUs": 0.7858858858859427,
+     "bytes": 277811,
+     "openMs": 0.051499999999919055,
+     "opened": 200,
+     "openNewestMs": 0.002000000000066393,
+     "compareMs": 1.348700000000008,
+     "compared": 60,
+     "marked": 5150,
+     "searchMs": 1.4428000000000338,
+     "answer": "62bd1d7194570fa5",
+     "file": {
+      "plain": 147802,
+      "packed": 21337,
+      "long": 14561
+     }
+    }
+   ],
+   "repeated": 1,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 10000,
+   "versions": 10000,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      51.13979999999998,
+      48.33640000000014
+     ],
+     "editUs": 6.47876787678768,
+     "bytes": 22216128,
+     "openMs": 0.00989999999990232,
+     "opened": 200,
+     "openNewestMs": 0.010300000000029286,
+     "compareMs": 74.72379999999976,
+     "compared": 60,
+     "marked": 21347,
+     "searchMs": 27.415399999999863,
+     "file": {
+      "plain": 11378679,
+      "packed": 2212675,
+      "long": 1931439
+     },
+     "answer": "773f08b12c93fc5b"
+    },
+    {
+     "calibration": [
+      52.14550000000003,
+      49.80459999999948
+     ],
+     "editUs": 6.752645264526458,
+     "bytes": 22216192,
+     "openMs": 0.010999999999967258,
+     "opened": 200,
+     "openNewestMs": 0.009699999999952524,
+     "compareMs": 78.99890000000005,
+     "compared": 60,
+     "marked": 21347,
+     "searchMs": 29.448600000000624,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 11378679,
+      "packed": 2212675,
+      "long": 1931439
+     }
+    },
+    {
+     "calibration": [
+      50.964,
+      51.44329999999991
+     ],
+     "editUs": 7.203160316031604,
+     "bytes": 22217872,
+     "openMs": 0.010199999999940701,
+     "opened": 200,
+     "openNewestMs": 0.00980000000004111,
+     "compareMs": 72.01339999999982,
+     "compared": 60,
+     "marked": 21347,
+     "searchMs": 37.487200000000485,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 11378679,
+      "packed": 2212675,
+      "long": 1931439
+     }
+    },
+    {
+     "calibration": [
+      49.94169999999997,
+      51.666299999999865
+     ],
+     "editUs": 8.656545654565452,
+     "bytes": 22189408,
+     "openMs": 0.009999999999990905,
+     "opened": 200,
+     "openNewestMs": 0.010200000000054388,
+     "compareMs": 79.20420000000013,
+     "compared": 60,
+     "marked": 21347,
+     "searchMs": 35.067699999999604,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 11378679,
+      "packed": 2212675,
+      "long": 1931439
+     }
+    },
+    {
+     "calibration": [
+      50.97990000000004,
+      51.50470000000041
+     ],
+     "editUs": 7.135593559355934,
+     "bytes": 22216432,
+     "openMs": 0.01059999999995398,
+     "opened": 200,
+     "openNewestMs": 0.010700000000042564,
+     "compareMs": 75.09130000000005,
+     "compared": 60,
+     "marked": 21347,
+     "searchMs": 29.668399999999565,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 11378679,
+      "packed": 2212675,
+      "long": 1931439
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 10000,
+   "versions": 10000,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      51.9803,
+      49.09900000000016
+     ],
+     "editUs": 12.508010801080106,
+     "bytes": 241697864,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 21.185100000000148,
+     "compared": 60,
+     "marked": 26842,
+     "searchMs": 132.66449999999986,
+     "file": {
+      "plain": 243419495,
+      "packed": 15167603,
+      "long": 93244
+     },
+     "answer": "773f08b12c93fc5b"
+    },
+    {
+     "calibration": [
+      50.786400000000015,
+      52.35080000000016
+     ],
+     "editUs": 12.670357035703576,
+     "bytes": 241697864,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.0003000000000383807,
+     "compareMs": 21.595600000000104,
+     "compared": 60,
+     "marked": 26842,
+     "searchMs": 133.60749999999962,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 243419495,
+      "packed": 15167603,
+      "long": 93244
+     }
+    },
+    {
+     "calibration": [
+      51.37520000000001,
+      50.02590000000009
+     ],
+     "editUs": 12.821102110211013,
+     "bytes": 241697864,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 21.33609999999976,
+     "compared": 60,
+     "marked": 26842,
+     "searchMs": 131.29880000000003,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 243419495,
+      "packed": 15167603,
+      "long": 93244
+     }
+    },
+    {
+     "calibration": [
+      51.742999999999995,
+      48.64880000000039
+     ],
+     "editUs": 13.167576757675768,
+     "bytes": 241697864,
+     "openMs": 0.0003000000000383807,
+     "opened": 200,
+     "openNewestMs": 0.0014999999999645297,
+     "compareMs": 23.427299999999946,
+     "compared": 60,
+     "marked": 26842,
+     "searchMs": 133.29220000000032,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 243419495,
+      "packed": 15167603,
+      "long": 93244
+     }
+    },
+    {
+     "calibration": [
+      51.64589999999998,
+      50.60649999999987
+     ],
+     "editUs": 13.040584058405848,
+     "bytes": 241697864,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 22.053100000000086,
+     "compared": 60,
+     "marked": 26842,
+     "searchMs": 127.70380000000023,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 243419495,
+      "packed": 15167603,
+      "long": 93244
+     }
+    }
+   ],
+   "repeated": 1,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 10000,
+   "versions": 10000,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      50.259900000000016,
+      49.509500000000116
+     ],
+     "editUs": 1.118141814181417,
+     "bytes": 1117815,
+     "openMs": 0.2562000000000353,
+     "opened": 200,
+     "openNewestMs": 0.0036999999999807187,
+     "compareMs": 21.345599999999877,
+     "compared": 60,
+     "marked": 26842,
+     "searchMs": 6.840900000000147,
+     "file": {
+      "plain": 322544,
+      "packed": 117353,
+      "long": 101422
+     },
+     "answer": "773f08b12c93fc5b"
+    },
+    {
+     "calibration": [
+      51.105699999999956,
+      50.09180000000015
+     ],
+     "editUs": 1.2461746174617487,
+     "bytes": 1104135,
+     "openMs": 0.2515999999999394,
+     "opened": 200,
+     "openNewestMs": 0.003399999999942338,
+     "compareMs": 21.045500000000175,
+     "compared": 60,
+     "marked": 26842,
+     "searchMs": 17.921800000000076,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 322544,
+      "packed": 117353,
+      "long": 101422
+     }
+    },
+    {
+     "calibration": [
+      53.158199999999965,
+      50.09090000000015
+     ],
+     "editUs": 0.954225422542252,
+     "bytes": 1102559,
+     "openMs": 0.2417000000000371,
+     "opened": 200,
+     "openNewestMs": 0.0036000000000058208,
+     "compareMs": 21.061300000000074,
+     "compared": 60,
+     "marked": 26842,
+     "searchMs": 7.905999999999949,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 322544,
+      "packed": 117353,
+      "long": 101422
+     }
+    },
+    {
+     "calibration": [
+      52.75129999999996,
+      50.44690000000037
+     ],
+     "editUs": 0.9387538753875317,
+     "bytes": 1118383,
+     "openMs": 0.2558999999999969,
+     "opened": 200,
+     "openNewestMs": 0.0038000000000693035,
+     "compareMs": 25.60590000000002,
+     "compared": 60,
+     "marked": 26842,
+     "searchMs": 6.976599999999962,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 322544,
+      "packed": 117353,
+      "long": 101422
+     }
+    },
+    {
+     "calibration": [
+      49.23309999999998,
+      50.58569999999963
+     ],
+     "editUs": 0.9098909890989169,
+     "bytes": 1104135,
+     "openMs": 0.2563000000000102,
+     "opened": 200,
+     "openNewestMs": 0.0036999999999807187,
+     "compareMs": 23.13539999999989,
+     "compared": 60,
+     "marked": 26842,
+     "searchMs": 7.3332000000000335,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 322544,
+      "packed": 117353,
+      "long": 101422
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 10000,
+   "versions": 10000,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      57.70030000000003,
+      50.09929999999986
+     ],
+     "editUs": 1.4297829782978362,
+     "bytes": 3536479,
+     "openMs": 0.039099999999962165,
+     "opened": 200,
+     "openNewestMs": 0.014400000000023283,
+     "compareMs": 23.375299999999925,
+     "compared": 60,
+     "marked": 26842,
+     "searchMs": 10.195400000000063,
+     "file": {
+      "plain": 2774325,
+      "packed": 293994,
+      "long": 117969
+     },
+     "answer": "773f08b12c93fc5b"
+    },
+    {
+     "calibration": [
+      52.03110000000004,
+      51.05459999999994
+     ],
+     "editUs": 1.1986698669866989,
+     "bytes": 3537151,
+     "openMs": 0.02760000000000673,
+     "opened": 200,
+     "openNewestMs": 0.02109999999993306,
+     "compareMs": 22.153500000000008,
+     "compared": 60,
+     "marked": 26842,
+     "searchMs": 8.8445999999999,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 2774325,
+      "packed": 293994,
+      "long": 117969
+     }
+    },
+    {
+     "calibration": [
+      51.48180000000002,
+      49.264900000000125
+     ],
+     "editUs": 1.4746774677467789,
+     "bytes": 3536567,
+     "openMs": 0.02970000000004802,
+     "opened": 200,
+     "openNewestMs": 0.011500000000069122,
+     "compareMs": 22.988599999999906,
+     "compared": 60,
+     "marked": 26842,
+     "searchMs": 9.5003999999999,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 2774325,
+      "packed": 293994,
+      "long": 117969
+     }
+    },
+    {
+     "calibration": [
+      50.76729999999998,
+      49.41559999999981
+     ],
+     "editUs": 1.2034803480348013,
+     "bytes": 3536423,
+     "openMs": 0.02689999999995507,
+     "opened": 200,
+     "openNewestMs": 0.02060000000005857,
+     "compareMs": 22.601,
+     "compared": 60,
+     "marked": 26842,
+     "searchMs": 8.741899999999987,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 2774325,
+      "packed": 293994,
+      "long": 117969
+     }
+    },
+    {
+     "calibration": [
+      50.7167,
+      49.01880000000028
+     ],
+     "editUs": 1.1717071707170637,
+     "bytes": 3536567,
+     "openMs": 0.026700000000005275,
+     "opened": 200,
+     "openNewestMs": 0.018399999999928696,
+     "compareMs": 22.523500000000013,
+     "compared": 60,
+     "marked": 26842,
+     "searchMs": 8.440599999999904,
+     "answer": "773f08b12c93fc5b",
+     "file": {
+      "plain": 2774325,
+      "packed": 293994,
+      "long": 117969
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 100000,
+   "versions": 100,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      53.934000000000026,
+      55.00419999999997
+     ],
+     "editUs": 9.604040404041132,
+     "bytes": 493432,
+     "openMs": 0.02800000000002001,
+     "opened": 200,
+     "openNewestMs": 0.02729999999996835,
+     "compareMs": 0.17430000000001655,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 0.9040999999999713,
+     "file": {
+      "plain": 268909,
+      "packed": 79050,
+      "long": 51213
+     },
+     "answer": "d115cdfed615592c"
+    },
+    {
+     "calibration": [
+      55.618400000000065,
+      56.45240000000001
+     ],
+     "editUs": 8.624242424242206,
+     "bytes": 496808,
+     "openMs": 0.0403999999999769,
+     "opened": 200,
+     "openNewestMs": 0.025700000000028922,
+     "compareMs": 0.19990000000007058,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 0.7741999999999507,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 268909,
+      "packed": 79050,
+      "long": 51213
+     }
+    },
+    {
+     "calibration": [
+      51.043199999999956,
+      56.04729999999995
+     ],
+     "editUs": 14.303030303029697,
+     "bytes": 493432,
+     "openMs": 0.02800000000002001,
+     "opened": 200,
+     "openNewestMs": 0.025200000000040745,
+     "compareMs": 0.2035000000000764,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 0.8443999999999505,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 268909,
+      "packed": 79050,
+      "long": 51213
+     }
+    },
+    {
+     "calibration": [
+      55.46519999999998,
+      58.19180000000006
+     ],
+     "editUs": 15.209090909091385,
+     "bytes": 493432,
+     "openMs": 0.029100000000084947,
+     "opened": 200,
+     "openNewestMs": 0.031199999999898864,
+     "compareMs": 0.1876999999999498,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 0.8428000000000111,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 268909,
+      "packed": 79050,
+      "long": 51213
+     }
+    },
+    {
+     "calibration": [
+      57.16070000000002,
+      57.5625
+     ],
+     "editUs": 12.247474747474518,
+     "bytes": 493432,
+     "openMs": 0.036400000000071486,
+     "opened": 200,
+     "openNewestMs": 0.02949999999998454,
+     "compareMs": 0.20329999999989923,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 1.218499999999949,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 268909,
+      "packed": 79050,
+      "long": 51213
+     }
+    }
+   ],
+   "repeated": 1,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 100000,
+   "versions": 100,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      50.3202,
+      53.64179999999999
+     ],
+     "editUs": 22.731313131313264,
+     "bytes": 10060368,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.0004000000000132786,
+     "compareMs": 0.3086999999999307,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 8.366800000000012,
+     "file": {
+      "plain": 10178744,
+      "packed": 2755682,
+      "long": 15784
+     },
+     "answer": "d115cdfed615592c"
+    },
+    {
+     "calibration": [
+      54.07040000000001,
+      56.7582000000001
+     ],
+     "editUs": 20.475757575757765,
+     "bytes": 10060400,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.00010000000008858478,
+     "compareMs": 0.3352999999999611,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 9.239500000000021,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 10178744,
+      "packed": 2755682,
+      "long": 15784
+     }
+    },
+    {
+     "calibration": [
+      53.159400000000005,
+      52.65460000000007
+     ],
+     "editUs": 21.044444444444274,
+     "bytes": 10060400,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 0.3311999999999671,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 8.991200000000049,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 10178744,
+      "packed": 2755682,
+      "long": 15784
+     }
+    },
+    {
+     "calibration": [
+      64.59960000000001,
+      59.54869999999994
+     ],
+     "editUs": 28.470707070707682,
+     "bytes": 10060400,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.00029999999992469384,
+     "compareMs": 0.4174000000000433,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 9.425200000000018,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 10178744,
+      "packed": 2755682,
+      "long": 15784
+     }
+    },
+    {
+     "calibration": [
+      53.69349999999997,
+      54.228500000000054
+     ],
+     "editUs": 26.986868686869705,
+     "bytes": 10060400,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 0.33950000000004366,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 10.156600000000026,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 10178744,
+      "packed": 2755682,
+      "long": 15784
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 100000,
+   "versions": 100,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      59.000999999999976,
+      60.591999999999985
+     ],
+     "editUs": 1.4787878787887387,
+     "bytes": 257178,
+     "openMs": 0.0946999999999889,
+     "opened": 200,
+     "openNewestMs": 0.015500000000088221,
+     "compareMs": 0.3969000000000733,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 0.5244999999999891,
+     "file": {
+      "plain": 104432,
+      "packed": 38091,
+      "long": 15643
+     },
+     "answer": "d115cdfed615592c"
+    },
+    {
+     "calibration": [
+      53.303399999999954,
+      55.23689999999999
+     ],
+     "editUs": 1.3383838383843436,
+     "bytes": 257146,
+     "openMs": 0.07280000000002929,
+     "opened": 200,
+     "openNewestMs": 0.009500000000002728,
+     "compareMs": 0.4411999999999807,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 0.3231999999999289,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 104432,
+      "packed": 38091,
+      "long": 15643
+     }
+    },
+    {
+     "calibration": [
+      51.05729999999994,
+      52.65260000000001
+     ],
+     "editUs": 1.962626262626246,
+     "bytes": 257178,
+     "openMs": 0.06929999999999836,
+     "opened": 200,
+     "openNewestMs": 0.010400000000004184,
+     "compareMs": 0.3449999999999136,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 0.5388000000000375,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 104432,
+      "packed": 38091,
+      "long": 15643
+     }
+    },
+    {
+     "calibration": [
+      51.74230000000006,
+      54.5684
+     ],
+     "editUs": 1.6484848484844516,
+     "bytes": 257178,
+     "openMs": 0.07779999999991105,
+     "opened": 200,
+     "openNewestMs": 0.010200000000054388,
+     "compareMs": 0.42470000000002983,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 0.33349999999995816,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 104432,
+      "packed": 38091,
+      "long": 15643
+     }
+    },
+    {
+     "calibration": [
+      54.99170000000004,
+      52.18079999999998
+     ],
+     "editUs": 1.2747474747467287,
+     "bytes": 257234,
+     "openMs": 0.07479999999998199,
+     "opened": 200,
+     "openNewestMs": 0.009900000000016007,
+     "compareMs": 0.41859999999996944,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 0.8317000000000689,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 104432,
+      "packed": 38091,
+      "long": 15643
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 100000,
+   "versions": 100,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      51.56239999999997,
+      49.06609999999989
+     ],
+     "editUs": 1.4696969696966666,
+     "bytes": 257202,
+     "openMs": 0.06399999999996453,
+     "opened": 200,
+     "openNewestMs": 0.00760000000002492,
+     "compareMs": 0.3693000000000666,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 0.4318999999999278,
+     "file": {
+      "plain": 104432,
+      "packed": 38091,
+      "long": 15643
+     },
+     "answer": "d115cdfed615592c"
+    },
+    {
+     "calibration": [
+      58.79279999999994,
+      55.60130000000004
+     ],
+     "editUs": 1.4010101010098144,
+     "bytes": 257146,
+     "openMs": 0.09559999999999036,
+     "opened": 200,
+     "openNewestMs": 0.018299999999953798,
+     "compareMs": 0.4673999999999978,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 0.6700000000000728,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 104432,
+      "packed": 38091,
+      "long": 15643
+     }
+    },
+    {
+     "calibration": [
+      49.58619999999996,
+      54.69830000000002
+     ],
+     "editUs": 1.4606060606057427,
+     "bytes": 257178,
+     "openMs": 0.10059999999998581,
+     "opened": 200,
+     "openNewestMs": 0.008600000000001273,
+     "compareMs": 0.4394999999999527,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 0.3831000000000131,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 104432,
+      "packed": 38091,
+      "long": 15643
+     }
+    },
+    {
+     "calibration": [
+      53.529799999999966,
+      55.7274000000001
+     ],
+     "editUs": 1.2989898989899578,
+     "bytes": 257178,
+     "openMs": 0.0745000000000573,
+     "opened": 200,
+     "openNewestMs": 0.009999999999990905,
+     "compareMs": 0.38049999999998363,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 0.3388999999999669,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 104432,
+      "packed": 38091,
+      "long": 15643
+     }
+    },
+    {
+     "calibration": [
+      52.52999999999997,
+      56.637800000000084
+     ],
+     "editUs": 1.7646464646467659,
+     "bytes": 257146,
+     "openMs": 0.08100000000001728,
+     "opened": 200,
+     "openNewestMs": 0.009300000000052933,
+     "compareMs": 0.39409999999998035,
+     "compared": 60,
+     "marked": 282,
+     "searchMs": 0.6688000000000329,
+     "answer": "d115cdfed615592c",
+     "file": {
+      "plain": 104432,
+      "packed": 38091,
+      "long": 15643
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 100000,
+   "versions": 1000,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      58.284400000000005,
+      55.89199999999994
+     ],
+     "editUs": 6.232432432432382,
+     "bytes": 2620384,
+     "openMs": 0.058400000000006,
+     "opened": 200,
+     "openNewestMs": 0.033999999999991815,
+     "compareMs": 1.4762999999999238,
+     "compared": 60,
+     "marked": 3814,
+     "searchMs": 3.864400000000046,
+     "file": {
+      "plain": 1349066,
+      "packed": 303854,
+      "long": 241762
+     },
+     "answer": "9869b8adcb689481"
+    },
+    {
+     "calibration": [
+      53.61110000000008,
+      52.28750000000002
+     ],
+     "editUs": 8.311611611611648,
+     "bytes": 2623880,
+     "openMs": 0.05079999999998108,
+     "opened": 200,
+     "openNewestMs": 0.02879999999993288,
+     "compareMs": 1.4755999999999858,
+     "compared": 60,
+     "marked": 3814,
+     "searchMs": 6.690899999999942,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 1349066,
+      "packed": 303854,
+      "long": 241762
+     }
+    },
+    {
+     "calibration": [
+      51.61929999999995,
+      51.11399999999992
+     ],
+     "editUs": 6.03073073073067,
+     "bytes": 2623880,
+     "openMs": 0.048900000000003274,
+     "opened": 200,
+     "openNewestMs": 0.03269999999997708,
+     "compareMs": 1.3053999999999633,
+     "compared": 60,
+     "marked": 3814,
+     "searchMs": 3.7422000000000253,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 1349066,
+      "packed": 303854,
+      "long": 241762
+     }
+    },
+    {
+     "calibration": [
+      49.81190000000004,
+      48.87430000000006
+     ],
+     "editUs": 5.064364364364372,
+     "bytes": 2617008,
+     "openMs": 0.02719999999999345,
+     "opened": 200,
+     "openNewestMs": 0.026099999999928514,
+     "compareMs": 1.2811000000000377,
+     "compared": 60,
+     "marked": 3814,
+     "searchMs": 3.765700000000038,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 1349066,
+      "packed": 303854,
+      "long": 241762
+     }
+    },
+    {
+     "calibration": [
+      49.3698,
+      47.85719999999992
+     ],
+     "editUs": 6.290490490490432,
+     "bytes": 2620448,
+     "openMs": 0.03290000000004056,
+     "opened": 200,
+     "openNewestMs": 0.02509999999995216,
+     "compareMs": 1.156400000000076,
+     "compared": 60,
+     "marked": 3814,
+     "searchMs": 4.160200000000032,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 1349066,
+      "packed": 303854,
+      "long": 241762
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 1
+  },
+  {
+   "trace": "essay",
+   "size": 100000,
+   "versions": 1000,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      50.55540000000002,
+      50.87440000000004
+     ],
+     "editUs": 60.00600600600603,
+     "bytes": 101960056,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.0003000000000383807,
+     "compareMs": 1.5856999999999744,
+     "compared": 60,
+     "marked": 4990,
+     "searchMs": 70.52239999999995,
+     "file": {
+      "plain": 103489937,
+      "packed": 26729609,
+      "long": 23833
+     },
+     "answer": "9869b8adcb689481"
+    },
+    {
+     "calibration": [
+      50.8107,
+      50.6019
+     ],
+     "editUs": 59.25315315315314,
+     "bytes": 101960024,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.00010000000008858478,
+     "compareMs": 1.4180000000000064,
+     "compared": 60,
+     "marked": 4990,
+     "searchMs": 71.99509999999998,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 103489937,
+      "packed": 26729609,
+      "long": 23833
+     }
+    },
+    {
+     "calibration": [
+      69.5575,
+      69.54269999999997
+     ],
+     "editUs": 73.3125125125125,
+     "bytes": 101960056,
+     "openMs": 0.0003000000000383807,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 2.04079999999999,
+     "compared": 60,
+     "marked": 4990,
+     "searchMs": 93.32259999999997,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 103489937,
+      "packed": 26729609,
+      "long": 23833
+     }
+    },
+    {
+     "calibration": [
+      53.29650000000004,
+      58.48810000000003
+     ],
+     "editUs": 55.28248248248252,
+     "bytes": 101960056,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 1.5038000000000693,
+     "compared": 60,
+     "marked": 4990,
+     "searchMs": 71.95359999999994,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 103489937,
+      "packed": 26729609,
+      "long": 23833
+     }
+    },
+    {
+     "calibration": [
+      67.99750000000006,
+      61.42470000000003
+     ],
+     "editUs": 61.37347347347346,
+     "bytes": 101960024,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 1.5171000000000276,
+     "compared": 60,
+     "marked": 4990,
+     "searchMs": 75.33709999999996,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 103489937,
+      "packed": 26729609,
+      "long": 23833
+     }
+    }
+   ],
+   "repeated": 1,
+   "disturbed": 2
+  },
+  {
+   "trace": "essay",
+   "size": 100000,
+   "versions": 1000,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      52.17670000000004,
+      50.53589999999997
+     ],
+     "editUs": 0.8038038038038011,
+     "bytes": 351698,
+     "openMs": 0.10199999999997544,
+     "opened": 200,
+     "openNewestMs": 0.010499999999979082,
+     "compareMs": 1.592300000000023,
+     "compared": 60,
+     "marked": 4990,
+     "searchMs": 1.2473999999999705,
+     "file": {
+      "plain": 131691,
+      "packed": 47003,
+      "long": 23184
+     },
+     "answer": "9869b8adcb689481"
+    },
+    {
+     "calibration": [
+      54.6576,
+      52.33299999999997
+     ],
+     "editUs": 0.8180180180180888,
+     "bytes": 351698,
+     "openMs": 0.11489999999992051,
+     "opened": 200,
+     "openNewestMs": 0.01089999999999236,
+     "compareMs": 1.619100000000003,
+     "compared": 60,
+     "marked": 4990,
+     "searchMs": 1.3731000000000222,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 131691,
+      "packed": 47003,
+      "long": 23184
+     }
+    },
+    {
+     "calibration": [
+      50.88680000000005,
+      50.51060000000007
+     ],
+     "editUs": 0.812212212212261,
+     "bytes": 351698,
+     "openMs": 0.1067000000000462,
+     "opened": 200,
+     "openNewestMs": 0.011799999999993815,
+     "compareMs": 1.4763000000000375,
+     "compared": 60,
+     "marked": 4990,
+     "searchMs": 1.6082000000000107,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 131691,
+      "packed": 47003,
+      "long": 23184
+     }
+    },
+    {
+     "calibration": [
+      63.276500000000055,
+      55.56700000000001
+     ],
+     "editUs": 1.489589589589621,
+     "bytes": 351698,
+     "openMs": 0.13779999999997017,
+     "opened": 200,
+     "openNewestMs": 0.010499999999979082,
+     "compareMs": 1.7173999999999978,
+     "compared": 60,
+     "marked": 4990,
+     "searchMs": 2.1509999999999536,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 131691,
+      "packed": 47003,
+      "long": 23184
+     }
+    },
+    {
+     "calibration": [
+      57.1241,
+      56.341699999999946
+     ],
+     "editUs": 0.85045045045046,
+     "bytes": 351698,
+     "openMs": 0.12970000000007076,
+     "opened": 200,
+     "openNewestMs": 0.010300000000029286,
+     "compareMs": 1.6999000000000706,
+     "compared": 60,
+     "marked": 4990,
+     "searchMs": 1.5202000000000453,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 131691,
+      "packed": 47003,
+      "long": 23184
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 1
+  },
+  {
+   "trace": "essay",
+   "size": 100000,
+   "versions": 1000,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      56.480599999999924,
+      63.51749999999993
+     ],
+     "editUs": 1.3619619619619387,
+     "bytes": 1269786,
+     "openMs": 0.126700000000028,
+     "opened": 200,
+     "openNewestMs": 0.01609999999993761,
+     "compareMs": 2.648400000000038,
+     "compared": 60,
+     "marked": 4990,
+     "searchMs": 2.2881999999999607,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 1063990,
+      "packed": 295343,
+      "long": 24257
+     }
+    },
+    {
+     "calibration": [
+      62.73559999999998,
+      53.91759999999999
+     ],
+     "editUs": 2.3784784784784296,
+     "bytes": 1269786,
+     "openMs": 0.09800000000007003,
+     "opened": 200,
+     "openNewestMs": 0.00879999999995107,
+     "compareMs": 1.8985999999999876,
+     "compared": 60,
+     "marked": 4990,
+     "searchMs": 2.7128999999999905,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 1063990,
+      "packed": 295343,
+      "long": 24257
+     }
+    },
+    {
+     "calibration": [
+      53.566700000000026,
+      52.15340000000003
+     ],
+     "editUs": 0.8793793793794104,
+     "bytes": 1269786,
+     "openMs": 0.09169999999994616,
+     "opened": 200,
+     "openNewestMs": 0.011300000000005639,
+     "compareMs": 1.7684999999999036,
+     "compared": 60,
+     "marked": 4990,
+     "searchMs": 2.0696000000000367,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 1063990,
+      "packed": 295343,
+      "long": 24257
+     }
+    },
+    {
+     "calibration": [
+      53.231299999999976,
+      58.70259999999996
+     ],
+     "editUs": 1.226326326326324,
+     "bytes": 1269754,
+     "openMs": 0.10269999999991342,
+     "opened": 200,
+     "openNewestMs": 0.011700000000018917,
+     "compareMs": 2.0878999999999905,
+     "compared": 60,
+     "marked": 4990,
+     "searchMs": 1.93100000000004,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 1063990,
+      "packed": 295343,
+      "long": 24257
+     }
+    },
+    {
+     "calibration": [
+      57.142600000000016,
+      69.99750000000006
+     ],
+     "editUs": 1.192292292292298,
+     "bytes": 1269786,
+     "openMs": 0.1272000000000162,
+     "opened": 200,
+     "openNewestMs": 0.010400000000004184,
+     "compareMs": 2.110400000000027,
+     "compared": 60,
+     "marked": 4990,
+     "searchMs": 1.6428999999999405,
+     "answer": "9869b8adcb689481",
+     "file": {
+      "plain": 1063990,
+      "packed": 295343,
+      "long": 24257
+     }
+    }
+   ],
+   "repeated": 2,
+   "disturbed": 1
+  },
+  {
+   "trace": "essay",
+   "size": 100000,
+   "versions": 10000,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      49.02780000000001,
+      49.03399999999965
+     ],
+     "editUs": 7.332673267326741,
+     "bytes": 23380576,
+     "openMs": 0.05489999999997508,
+     "opened": 200,
+     "openNewestMs": 0.047000000000025466,
+     "compareMs": 16.283800000000156,
+     "compared": 60,
+     "marked": 25665,
+     "searchMs": 29.661399999999958,
+     "file": {
+      "plain": 12922784,
+      "packed": 2671021,
+      "long": 2355522
+     },
+     "answer": "063322932ace142f"
+    },
+    {
+     "calibration": [
+      49.31569999999999,
+      48.684299999999894
+     ],
+     "editUs": 6.662156215621566,
+     "bytes": 23353504,
+     "openMs": 0.05499999999994998,
+     "opened": 200,
+     "openNewestMs": 0.043400000000019645,
+     "compareMs": 17.3279,
+     "compared": 60,
+     "marked": 25665,
+     "searchMs": 28.78879999999981,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 12922784,
+      "packed": 2671021,
+      "long": 2355522
+     }
+    },
+    {
+     "calibration": [
+      49.135099999999966,
+      48.27129999999988
+     ],
+     "editUs": 6.980888088808886,
+     "bytes": 23380128,
+     "openMs": 0.050399999999967804,
+     "opened": 200,
+     "openNewestMs": 0.03880000000003747,
+     "compareMs": 16.658500000000004,
+     "compared": 60,
+     "marked": 25665,
+     "searchMs": 29.30540000000019,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 12922784,
+      "packed": 2671021,
+      "long": 2355522
+     }
+    },
+    {
+     "calibration": [
+      51.878499999999974,
+      48.18550000000005
+     ],
+     "editUs": 6.976347634763472,
+     "bytes": 23380128,
+     "openMs": 0.06970000000001164,
+     "opened": 200,
+     "openNewestMs": 0.04980000000000473,
+     "compareMs": 18.083699999999908,
+     "compared": 60,
+     "marked": 25665,
+     "searchMs": 28.93179999999984,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 12922784,
+      "packed": 2671021,
+      "long": 2355522
+     }
+    },
+    {
+     "calibration": [
+      49.45580000000001,
+      53.01740000000018
+     ],
+     "editUs": 7.275177517751777,
+     "bytes": 23380104,
+     "openMs": 0.05889999999999418,
+     "opened": 200,
+     "openNewestMs": 0.04610000000002401,
+     "compareMs": 16.968599999999924,
+     "compared": 60,
+     "marked": 25665,
+     "searchMs": 31.213199999999688,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 12922784,
+      "packed": 2671021,
+      "long": 2355522
+     }
+    }
+   ],
+   "repeated": 1,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 100000,
+   "versions": 10000,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      51.89239999999995,
+      50.108600000000024
+     ],
+     "editUs": 55.342814281428126,
+     "bytes": 1141697864,
+     "openMs": 0.00029999999992469384,
+     "opened": 200,
+     "openNewestMs": 0.0003000000001520675,
+     "compareMs": 15.03430000000003,
+     "compared": 60,
+     "marked": 39181,
+     "searchMs": 828.2730000000001,
+     "file": {
+      "plain": 1156359388,
+      "packed": 257467395,
+      "long": 121151
+     },
+     "answer": "063322932ace142f"
+    },
+    {
+     "calibration": [
+      49.60680000000002,
+      49.43159999999989
+     ],
+     "editUs": 53.25260526052606,
+     "bytes": 1141697864,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 14.32490000000007,
+     "compared": 60,
+     "marked": 39181,
+     "searchMs": 804.5569999999998,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 1156359388,
+      "packed": 257467395,
+      "long": 121151
+     }
+    },
+    {
+     "calibration": [
+      50.0539,
+      48.619100000000344
+     ],
+     "editUs": 53.15858585858585,
+     "bytes": 1141697832,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 14.474500000000035,
+     "compared": 60,
+     "marked": 39181,
+     "searchMs": 803.5866000000001,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 1156359388,
+      "packed": 257467395,
+      "long": 121151
+     }
+    },
+    {
+     "calibration": [
+      49.212800000000016,
+      49.040899999999965
+     ],
+     "editUs": 53.68831883188318,
+     "bytes": 1141697864,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 13.286100000000033,
+     "compared": 60,
+     "marked": 39181,
+     "searchMs": 807.7035000000001,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 1156359388,
+      "packed": 257467395,
+      "long": 121151
+     }
+    },
+    {
+     "calibration": [
+      48.773300000000006,
+      48.07569999999987
+     ],
+     "editUs": 53.89016901690168,
+     "bytes": 1141697832,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 14.496200000000044,
+     "compared": 60,
+     "marked": 39181,
+     "searchMs": 801.6844000000001,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 1156359388,
+      "packed": 257467395,
+      "long": 121151
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 100000,
+   "versions": 10000,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      51.47760000000005,
+      48.45209999999997
+     ],
+     "editUs": 1.1122712271227067,
+     "bytes": 1289104,
+     "openMs": 0.3807000000000471,
+     "opened": 200,
+     "openNewestMs": 0.01269999999999527,
+     "compareMs": 16.285000000000082,
+     "compared": 60,
+     "marked": 39181,
+     "searchMs": 8.184399999999869,
+     "file": {
+      "plain": 424043,
+      "packed": 150873,
+      "long": 105195
+     },
+     "answer": "063322932ace142f"
+    },
+    {
+     "calibration": [
+      49.91579999999999,
+      49.05659999999989
+     ],
+     "editUs": 0.9676267626762668,
+     "bytes": 1287408,
+     "openMs": 0.3342000000000098,
+     "opened": 200,
+     "openNewestMs": 0.011799999999993815,
+     "compareMs": 15.947100000000091,
+     "compared": 60,
+     "marked": 39181,
+     "searchMs": 7.898099999999886,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 424043,
+      "packed": 150873,
+      "long": 105195
+     }
+    },
+    {
+     "calibration": [
+      49.42239999999998,
+      48.41709999999989
+     ],
+     "editUs": 0.9893189318931895,
+     "bytes": 1287600,
+     "openMs": 0.3446999999999889,
+     "opened": 200,
+     "openNewestMs": 0.013000000000033651,
+     "compareMs": 14.65689999999995,
+     "compared": 60,
+     "marked": 39181,
+     "searchMs": 7.138999999999896,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 424043,
+      "packed": 150873,
+      "long": 105195
+     }
+    },
+    {
+     "calibration": [
+      50.254999999999995,
+      48.92990000000009
+     ],
+     "editUs": 0.9574457445744654,
+     "bytes": 1287408,
+     "openMs": 0.32320000000004256,
+     "opened": 200,
+     "openNewestMs": 0.012899999999945067,
+     "compareMs": 14.364499999999907,
+     "compared": 60,
+     "marked": 39181,
+     "searchMs": 8.481599999999844,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 424043,
+      "packed": 150873,
+      "long": 105195
+     }
+    },
+    {
+     "calibration": [
+      49.91519999999997,
+      52.09050000000002
+     ],
+     "editUs": 1.0452645264526437,
+     "bytes": 1289560,
+     "openMs": 0.3530000000000655,
+     "opened": 200,
+     "openNewestMs": 0.012999999999919964,
+     "compareMs": 16.000299999999925,
+     "compared": 60,
+     "marked": 39181,
+     "searchMs": 8.59699999999998,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 424043,
+      "packed": 150873,
+      "long": 105195
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 100000,
+   "versions": 10000,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      58.72890000000007,
+      58.73869999999988
+     ],
+     "editUs": 2.419411941194116,
+     "bytes": 12810840,
+     "openMs": 0.14210000000002765,
+     "opened": 200,
+     "openNewestMs": 0.013299999999958345,
+     "compareMs": 19.051200000000108,
+     "compared": 60,
+     "marked": 39181,
+     "searchMs": 11.702299999999923,
+     "file": {
+      "plain": 12096586,
+      "packed": 2754991,
+      "long": 119400
+     },
+     "answer": "063322932ace142f"
+    },
+    {
+     "calibration": [
+      49.19320000000005,
+      48.27449999999999
+     ],
+     "editUs": 1.5624262426242632,
+     "bytes": 12810704,
+     "openMs": 0.08370000000002165,
+     "opened": 200,
+     "openNewestMs": 0.01789999999994052,
+     "compareMs": 14.723099999999931,
+     "compared": 60,
+     "marked": 39181,
+     "searchMs": 11.36590000000001,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 12096586,
+      "packed": 2754991,
+      "long": 119400
+     }
+    },
+    {
+     "calibration": [
+      49.74470000000002,
+      49.434799999999996
+     ],
+     "editUs": 1.5528752875287521,
+     "bytes": 12810760,
+     "openMs": 0.08410000000003492,
+     "opened": 200,
+     "openNewestMs": 0.015100000000074942,
+     "compareMs": 14.617700000000013,
+     "compared": 60,
+     "marked": 39181,
+     "searchMs": 8.757800000000088,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 12096586,
+      "packed": 2754991,
+      "long": 119400
+     }
+    },
+    {
+     "calibration": [
+      49.124300000000005,
+      49.05439999999999
+     ],
+     "editUs": 1.6070807080708094,
+     "bytes": 12810704,
+     "openMs": 0.08179999999993015,
+     "opened": 200,
+     "openNewestMs": 0.01599999999996271,
+     "compareMs": 15.159599999999955,
+     "compared": 60,
+     "marked": 39181,
+     "searchMs": 8.146599999999808,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 12096586,
+      "packed": 2754991,
+      "long": 119400
+     }
+    },
+    {
+     "calibration": [
+      48.71039999999999,
+      49.27629999999999
+     ],
+     "editUs": 1.537433743374336,
+     "bytes": 12810560,
+     "openMs": 0.08640000000002601,
+     "opened": 200,
+     "openNewestMs": 0.013199999999983447,
+     "compareMs": 15.002099999999928,
+     "compared": 60,
+     "marked": 39181,
+     "searchMs": 9.520899999999983,
+     "answer": "063322932ace142f",
+     "file": {
+      "plain": 12096586,
+      "packed": 2754991,
+      "long": 119400
+     }
+    }
+   ],
+   "repeated": 1,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 1000000,
+   "versions": 100,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      50.41569999999996,
+      51.29219999999998
+     ],
+     "editUs": 16.688888888888822,
+     "bytes": 2806448,
+     "openMs": 0.2860000000000582,
+     "opened": 200,
+     "openNewestMs": 0.252399999999966,
+     "compareMs": 0.17200000000002547,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 3.2268000000000256,
+     "file": {
+      "plain": 1700359,
+      "packed": 571182,
+      "long": 192798
+     },
+     "answer": "274e7b7cbef16f1b"
+    },
+    {
+     "calibration": [
+      49.96660000000003,
+      55.19170000000008
+     ],
+     "editUs": 16.955555555556302,
+     "bytes": 2803072,
+     "openMs": 0.3145999999999276,
+     "opened": 200,
+     "openNewestMs": 0.30380000000002383,
+     "compareMs": 0.1673999999999296,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 2.772100000000023,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 1700359,
+      "packed": 571182,
+      "long": 192798
+     }
+    },
+    {
+     "calibration": [
+      48.65190000000001,
+      51.64949999999999
+     ],
+     "editUs": 19.97676767676795,
+     "bytes": 2824600,
+     "openMs": 0.2981000000000904,
+     "opened": 200,
+     "openNewestMs": 0.30129999999996926,
+     "compareMs": 0.15399999999999636,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 2.4840999999998985,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 1700359,
+      "packed": 571182,
+      "long": 192798
+     }
+    },
+    {
+     "calibration": [
+      49.60889999999995,
+      52.58839999999998
+     ],
+     "editUs": 16.44949494949526,
+     "bytes": 2806448,
+     "openMs": 0.27309999999999945,
+     "opened": 200,
+     "openNewestMs": 0.26660000000003947,
+     "compareMs": 0.15599999999994907,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 2.348899999999958,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 1700359,
+      "packed": 571182,
+      "long": 192798
+     }
+    },
+    {
+     "calibration": [
+      48.5102,
+      49.31690000000003
+     ],
+     "editUs": 16.593939393939046,
+     "bytes": 2806480,
+     "openMs": 0.27959999999995944,
+     "opened": 200,
+     "openNewestMs": 0.27510000000006585,
+     "compareMs": 0.14030000000002474,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 2.3231000000000677,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 1700359,
+      "packed": 571182,
+      "long": 192798
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 1000000,
+   "versions": 100,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      48.7636,
+      49.02480000000003
+     ],
+     "editUs": 277.834343434343,
+     "bytes": 100060368,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 1.495900000000006,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 90.59260000000006,
+     "file": {
+      "plain": 101629544,
+      "packed": 35395663,
+      "long": 16743
+     },
+     "answer": "274e7b7cbef16f1b"
+    },
+    {
+     "calibration": [
+      48.9529,
+      52.83629999999994
+     ],
+     "editUs": 294.11717171717095,
+     "bytes": 100060352,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 1.564899999999966,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 98.06240000000003,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 101629544,
+      "packed": 35395663,
+      "long": 16743
+     }
+    },
+    {
+     "calibration": [
+      49.07759999999996,
+      51.40600000000006
+     ],
+     "editUs": 299.1121212121218,
+     "bytes": 100060336,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 1.6912000000000944,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 96.92959999999994,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 101629544,
+      "packed": 35395663,
+      "long": 16743
+     }
+    },
+    {
+     "calibration": [
+      48.12900000000002,
+      49.188699999999926
+     ],
+     "editUs": 299.14242424242406,
+     "bytes": 100060336,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00010000000008858478,
+     "compareMs": 1.5540000000000873,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 90.84129999999993,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 101629544,
+      "packed": 35395663,
+      "long": 16743
+     }
+    },
+    {
+     "calibration": [
+      50.25689999999997,
+      49.02089999999998
+     ],
+     "editUs": 293.0656565656568,
+     "bytes": 100060336,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 1.543299999999931,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 89.57979999999998,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 101629544,
+      "packed": 35395663,
+      "long": 16743
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 1000000,
+   "versions": 100,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      48.709299999999985,
+      52.2518
+     ],
+     "editUs": 4.198989898990053,
+     "bytes": 2113396,
+     "openMs": 0.2883000000000493,
+     "opened": 200,
+     "openNewestMs": 0.019300000000043838,
+     "compareMs": 2.0085000000000264,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 1.3979000000000497,
+     "file": {
+      "plain": 1019138,
+      "packed": 359054,
+      "long": 15693
+     },
+     "answer": "274e7b7cbef16f1b"
+    },
+    {
+     "calibration": [
+      50.023300000000006,
+      52.331800000000044
+     ],
+     "editUs": 4.332323232323219,
+     "bytes": 2113396,
+     "openMs": 0.33159999999998035,
+     "opened": 200,
+     "openNewestMs": 0.024100000000089494,
+     "compareMs": 2.074200000000019,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 1.678700000000049,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 1019138,
+      "packed": 359054,
+      "long": 15693
+     }
+    },
+    {
+     "calibration": [
+      48.2672,
+      51.02480000000003
+     ],
+     "editUs": 4.357575757576296,
+     "bytes": 2113428,
+     "openMs": 0.2900999999999385,
+     "opened": 200,
+     "openNewestMs": 0.01960000000008222,
+     "compareMs": 2.2106999999999744,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 1.4092999999999165,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 1019138,
+      "packed": 359054,
+      "long": 15693
+     }
+    },
+    {
+     "calibration": [
+      49.061999999999955,
+      50.49890000000005
+     ],
+     "editUs": 3.8090909090901777,
+     "bytes": 2113428,
+     "openMs": 0.2826999999999771,
+     "opened": 200,
+     "openNewestMs": 0.018400000000042382,
+     "compareMs": 2.0108999999999924,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 1.4221999999999753,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 1019138,
+      "packed": 359054,
+      "long": 15693
+     }
+    },
+    {
+     "calibration": [
+      49.31360000000001,
+      48.38130000000001
+     ],
+     "editUs": 3.756565656565478,
+     "bytes": 2113428,
+     "openMs": 0.2717000000000098,
+     "opened": 200,
+     "openNewestMs": 0.020200000000045293,
+     "compareMs": 1.8056000000000267,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 1.3208000000000766,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 1019138,
+      "packed": 359054,
+      "long": 15693
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 1000000,
+   "versions": 100,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      49.72379999999998,
+      59.822400000000016
+     ],
+     "editUs": 4.357575757576296,
+     "bytes": 2113396,
+     "openMs": 0.29529999999999745,
+     "opened": 200,
+     "openNewestMs": 0.020100000000070395,
+     "compareMs": 1.9653999999999314,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 1.788000000000011,
+     "file": {
+      "plain": 1019138,
+      "packed": 359054,
+      "long": 15693
+     },
+     "answer": "274e7b7cbef16f1b"
+    },
+    {
+     "calibration": [
+      55.508699999999976,
+      50.502399999999966
+     ],
+     "editUs": 4.411111111111992,
+     "bytes": 2113396,
+     "openMs": 0.29099999999994,
+     "opened": 200,
+     "openNewestMs": 0.01960000000008222,
+     "compareMs": 2.207200000000057,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 1.5486000000000786,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 1019138,
+      "packed": 359054,
+      "long": 15693
+     }
+    },
+    {
+     "calibration": [
+      48.60669999999999,
+      52.51589999999999
+     ],
+     "editUs": 3.7757575757571735,
+     "bytes": 2113396,
+     "openMs": 0.2826000000000022,
+     "opened": 200,
+     "openNewestMs": 0.032100000000014006,
+     "compareMs": 2.0522999999999456,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 1.5901000000000067,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 1019138,
+      "packed": 359054,
+      "long": 15693
+     }
+    },
+    {
+     "calibration": [
+      48.52750000000003,
+      53.638099999999895
+     ],
+     "editUs": 4.12727272727251,
+     "bytes": 2113396,
+     "openMs": 0.27690000000006876,
+     "opened": 200,
+     "openNewestMs": 0.018600000000105865,
+     "compareMs": 1.9161000000000286,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 1.4130999999999858,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 1019138,
+      "packed": 359054,
+      "long": 15693
+     }
+    },
+    {
+     "calibration": [
+      48.62610000000001,
+      49.00710000000004
+     ],
+     "editUs": 3.8939393939391826,
+     "bytes": 2113396,
+     "openMs": 0.27089999999998327,
+     "opened": 200,
+     "openNewestMs": 0.02179999999998472,
+     "compareMs": 1.901399999999967,
+     "compared": 60,
+     "marked": 274,
+     "searchMs": 1.3390999999999167,
+     "answer": "274e7b7cbef16f1b",
+     "file": {
+      "plain": 1019138,
+      "packed": 359054,
+      "long": 15693
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 1000000,
+   "versions": 1000,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      50.521799999999985,
+      48.93560000000002
+     ],
+     "editUs": 8.033733733733763,
+     "bytes": 5090952,
+     "openMs": 0.2661999999999125,
+     "opened": 200,
+     "openNewestMs": 0.32940000000007785,
+     "compareMs": 1.3903999999999996,
+     "compared": 60,
+     "marked": 3898,
+     "searchMs": 5.08809999999994,
+     "file": {
+      "plain": 2966658,
+      "packed": 837014,
+      "long": 434121
+     },
+     "answer": "8a0bbefa01a4dcd3"
+    },
+    {
+     "calibration": [
+      50.695599999999956,
+      49.20270000000005
+     ],
+     "editUs": 15.119919919919875,
+     "bytes": 5094832,
+     "openMs": 0.30129999999996926,
+     "opened": 200,
+     "openNewestMs": 0.32650000000001,
+     "compareMs": 1.2624000000000706,
+     "compared": 60,
+     "marked": 3898,
+     "searchMs": 5.10979999999995,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 2966658,
+      "packed": 837014,
+      "long": 434121
+     }
+    },
+    {
+     "calibration": [
+      50.1275,
+      48.198800000000006
+     ],
+     "editUs": 10.396296296296288,
+     "bytes": 5090984,
+     "openMs": 0.34780000000000655,
+     "opened": 200,
+     "openNewestMs": 0.3614000000000033,
+     "compareMs": 1.4714999999999918,
+     "compared": 60,
+     "marked": 3898,
+     "searchMs": 5.597499999999968,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 2966658,
+      "packed": 837014,
+      "long": 434121
+     }
+    },
+    {
+     "calibration": [
+      53.88130000000001,
+      50.36160000000007
+     ],
+     "editUs": 8.276976976977059,
+     "bytes": 5094200,
+     "openMs": 0.3210000000000264,
+     "opened": 200,
+     "openNewestMs": 0.33540000000004966,
+     "compareMs": 1.4488999999999805,
+     "compared": 60,
+     "marked": 3898,
+     "searchMs": 5.531700000000001,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 2966658,
+      "packed": 837014,
+      "long": 434121
+     }
+    },
+    {
+     "calibration": [
+      51.503400000000056,
+      50.47720000000004
+     ],
+     "editUs": 8.91721721721727,
+     "bytes": 5097728,
+     "openMs": 0.27749999999991815,
+     "opened": 200,
+     "openNewestMs": 0.26509999999996126,
+     "compareMs": 1.8806000000000722,
+     "compared": 60,
+     "marked": 3898,
+     "searchMs": 6.925599999999918,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 2966658,
+      "packed": 837014,
+      "long": 434121
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 1
+  },
+  {
+   "trace": "essay",
+   "size": 1000000,
+   "versions": 1000,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      50.52189999999996,
+      49.57369999999992
+     ],
+     "editUs": 308.98198198198196,
+     "bytes": 1001960024,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 3.320100000000025,
+     "compared": 60,
+     "marked": 5078,
+     "searchMs": 852.3317999999999,
+     "file": {
+      "plain": 1017996174,
+      "packed": 352509391,
+      "long": 37313
+     },
+     "answer": "8a0bbefa01a4dcd3"
+    },
+    {
+     "calibration": [
+      51.89490000000001,
+      50.15520000000015
+     ],
+     "editUs": 304.17947947947954,
+     "bytes": 1001960024,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 3.234199999999987,
+     "compared": 60,
+     "marked": 5078,
+     "searchMs": 861.3667,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 1017996174,
+      "packed": 352509391,
+      "long": 37313
+     }
+    },
+    {
+     "calibration": [
+      48.866799999999955,
+      49.65909999999985
+     ],
+     "editUs": 308.4946946946947,
+     "bytes": 1001960024,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 3.3391000000000304,
+     "compared": 60,
+     "marked": 5078,
+     "searchMs": 864.5800000000002,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 1017996174,
+      "packed": 352509391,
+      "long": 37313
+     }
+    },
+    {
+     "calibration": [
+      56.51310000000001,
+      50.17430000000013
+     ],
+     "editUs": 299.47587587587583,
+     "bytes": 1001960056,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 3.5405000000000655,
+     "compared": 60,
+     "marked": 5078,
+     "searchMs": 974.5826000000002,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 1017996174,
+      "packed": 352509391,
+      "long": 37313
+     }
+    },
+    {
+     "calibration": [
+      51.04699999999997,
+      49.414000000000215
+     ],
+     "editUs": 333.2052052052053,
+     "bytes": 1001960024,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 3.407000000000153,
+     "compared": 60,
+     "marked": 5078,
+     "searchMs": 880.2621999999999,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 1017996174,
+      "packed": 352509391,
+      "long": 37313
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 1000000,
+   "versions": 1000,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      50.64140000000003,
+      50.987300000000005
+     ],
+     "editUs": 1.3496496496496444,
+     "bytes": 2218676,
+     "openMs": 0.40260000000000673,
+     "opened": 200,
+     "openNewestMs": 0.092899999999986,
+     "compareMs": 4.136899999999969,
+     "compared": 60,
+     "marked": 5078,
+     "searchMs": 2.5113999999999805,
+     "file": {
+      "plain": 1048103,
+      "packed": 367771,
+      "long": 23297
+     },
+     "answer": "8a0bbefa01a4dcd3"
+    },
+    {
+     "calibration": [
+      50.216499999999996,
+      50.95899999999983
+     ],
+     "editUs": 1.723223223223215,
+     "bytes": 2218644,
+     "openMs": 0.38800000000003365,
+     "opened": 200,
+     "openNewestMs": 0.020900000000096952,
+     "compareMs": 4.220000000000027,
+     "compared": 60,
+     "marked": 5078,
+     "searchMs": 2.880899999999883,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 1048103,
+      "packed": 367771,
+      "long": 23297
+     }
+    },
+    {
+     "calibration": [
+      52.711200000000076,
+      53.72609999999986
+     ],
+     "editUs": 1.4623623623622863,
+     "bytes": 2218644,
+     "openMs": 0.46119999999996253,
+     "opened": 200,
+     "openNewestMs": 0.021700000000009823,
+     "compareMs": 4.630899999999997,
+     "compared": 60,
+     "marked": 5078,
+     "searchMs": 2.7490000000000236,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 1048103,
+      "packed": 367771,
+      "long": 23297
+     }
+    },
+    {
+     "calibration": [
+      49.194699999999955,
+      50.32439999999997
+     ],
+     "editUs": 1.358458458458518,
+     "bytes": 2218644,
+     "openMs": 0.3927999999999656,
+     "opened": 200,
+     "openNewestMs": 0.019800000000032014,
+     "compareMs": 4.680700000000002,
+     "compared": 60,
+     "marked": 5078,
+     "searchMs": 2.570899999999938,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 1048103,
+      "packed": 367771,
+      "long": 23297
+     }
+    },
+    {
+     "calibration": [
+      54.11510000000004,
+      51.96199999999999
+     ],
+     "editUs": 1.9691691691692172,
+     "bytes": 2218676,
+     "openMs": 0.42859999999996035,
+     "opened": 200,
+     "openNewestMs": 0.022799999999961074,
+     "compareMs": 4.390899999999988,
+     "compared": 60,
+     "marked": 5078,
+     "searchMs": 2.679100000000062,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 1048103,
+      "packed": 367771,
+      "long": 23297
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 1
+  },
+  {
+   "trace": "essay",
+   "size": 1000000,
+   "versions": 1000,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      51.4477,
+      50.51819999999998
+     ],
+     "editUs": 3.789789789789848,
+     "bytes": 11236764,
+     "openMs": 0.3184999999999718,
+     "opened": 200,
+     "openNewestMs": 0.04729999999995016,
+     "compareMs": 3.91700000000003,
+     "compared": 60,
+     "marked": 5078,
+     "searchMs": 2.662900000000036,
+     "file": {
+      "plain": 10210952,
+      "packed": 3542974,
+      "long": 25714
+     },
+     "answer": "8a0bbefa01a4dcd3"
+    },
+    {
+     "calibration": [
+      49.07499999999999,
+      50.12989999999991
+     ],
+     "editUs": 3.1049049049049304,
+     "bytes": 11236764,
+     "openMs": 0.3084999999999809,
+     "opened": 200,
+     "openNewestMs": 0.04899999999997817,
+     "compareMs": 4.062000000000012,
+     "compared": 60,
+     "marked": 5078,
+     "searchMs": 2.871399999999994,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 10210952,
+      "packed": 3542974,
+      "long": 25714
+     }
+    },
+    {
+     "calibration": [
+      51.92829999999998,
+      49.86869999999999
+     ],
+     "editUs": 3.395395395395448,
+     "bytes": 11236764,
+     "openMs": 0.3124000000000251,
+     "opened": 200,
+     "openNewestMs": 0.04699999999991178,
+     "compareMs": 3.996699999999919,
+     "compared": 60,
+     "marked": 5078,
+     "searchMs": 2.778699999999958,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 10210952,
+      "packed": 3542974,
+      "long": 25714
+     }
+    },
+    {
+     "calibration": [
+      51.55680000000001,
+      50.696500000000015
+     ],
+     "editUs": 3.1173173173173,
+     "bytes": 11236732,
+     "openMs": 0.33369999999990796,
+     "opened": 200,
+     "openNewestMs": 0.0482000000000653,
+     "compareMs": 3.8736000000000104,
+     "compared": 60,
+     "marked": 5078,
+     "searchMs": 2.7390000000000327,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 10210952,
+      "packed": 3542974,
+      "long": 25714
+     }
+    },
+    {
+     "calibration": [
+      51.97140000000002,
+      50.7029
+     ],
+     "editUs": 3.2333333333333263,
+     "bytes": 11236764,
+     "openMs": 0.3613000000000284,
+     "opened": 200,
+     "openNewestMs": 0.05550000000005184,
+     "compareMs": 4.324299999999994,
+     "compared": 60,
+     "marked": 5078,
+     "searchMs": 3.0715000000000146,
+     "answer": "8a0bbefa01a4dcd3",
+     "file": {
+      "plain": 10210952,
+      "packed": 3542974,
+      "long": 25714
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 1
+  },
+  {
+   "trace": "essay",
+   "size": 1000000,
+   "versions": 10000,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      53.1028,
+      50.92599999999993
+     ],
+     "editUs": 10.390109010901094,
+     "bytes": 27544304,
+     "openMs": 0.39869999999996253,
+     "opened": 200,
+     "openNewestMs": 0.4438999999999851,
+     "compareMs": 12.695899999999938,
+     "compared": 60,
+     "marked": 27317,
+     "searchMs": 42.450000000000045,
+     "file": {
+      "plain": 16363082,
+      "packed": 3651405,
+      "long": 3059874
+     },
+     "answer": "bf73f15938447731"
+    },
+    {
+     "calibration": [
+      52.89999999999998,
+      50.463500000000295
+     ],
+     "editUs": 9.897519751975194,
+     "bytes": 27544272,
+     "openMs": 0.5230999999999995,
+     "opened": 200,
+     "openNewestMs": 0.5525000000000091,
+     "compareMs": 14.315000000000055,
+     "compared": 60,
+     "marked": 27317,
+     "searchMs": 46.59750000000008,
+     "answer": "bf73f15938447731",
+     "file": {
+      "plain": 16363082,
+      "packed": 3651405,
+      "long": 3059874
+     }
+    },
+    {
+     "calibration": [
+      51.44300000000004,
+      50.68949999999995
+     ],
+     "editUs": 8.9000300030003,
+     "bytes": 27532912,
+     "openMs": 0.3908999999999878,
+     "opened": 200,
+     "openNewestMs": 0.4619000000000142,
+     "compareMs": 11.300600000000031,
+     "compared": 60,
+     "marked": 27317,
+     "searchMs": 42.62559999999985,
+     "answer": "bf73f15938447731",
+     "file": {
+      "plain": 16363082,
+      "packed": 3651405,
+      "long": 3059874
+     }
+    },
+    {
+     "calibration": [
+      52.936800000000005,
+      49.379900000000134
+     ],
+     "editUs": 9.45923592359236,
+     "bytes": 27548224,
+     "openMs": 0.35810000000003583,
+     "opened": 200,
+     "openNewestMs": 0.5108000000000175,
+     "compareMs": 12.086399999999912,
+     "compared": 60,
+     "marked": 27317,
+     "searchMs": 36.85199999999986,
+     "answer": "bf73f15938447731",
+     "file": {
+      "plain": 16363082,
+      "packed": 3651405,
+      "long": 3059874
+     }
+    },
+    {
+     "calibration": [
+      50.64999999999998,
+      49.56819999999993
+     ],
+     "editUs": 8.68758875887589,
+     "bytes": 27532704,
+     "openMs": 0.3751999999999498,
+     "opened": 200,
+     "openNewestMs": 0.3911000000000513,
+     "compareMs": 11.03410000000008,
+     "compared": 60,
+     "marked": 27317,
+     "searchMs": 36.31700000000001,
+     "answer": "bf73f15938447731",
+     "file": {
+      "plain": 16363082,
+      "packed": 3651405,
+      "long": 3059874
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "essay",
+   "size": 1000000,
+   "versions": 10000,
+   "method": "copies",
+   "runs": [],
+   "repeated": 0,
+   "disturbed": 0,
+   "calculated": {
+    "bytes": 10019600240,
+    "why": "would need about 10 GB"
+   }
+  },
+  {
+   "trace": "essay",
+   "size": 1000000,
+   "versions": 10000,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      52.507000000000005,
+      50.71849999999995
+     ],
+     "editUs": 1.564956495649556,
+     "bytes": 3276892,
+     "openMs": 1.2624999999999318,
+     "opened": 200,
+     "openNewestMs": 0.11329999999998108,
+     "compareMs": 19.435799999999972,
+     "compared": 60,
+     "marked": 38039,
+     "searchMs": 13.079299999999876,
+     "file": {
+      "plain": 1356497,
+      "packed": 471643,
+      "long": 105663
+     },
+     "answer": "bf73f15938447731"
+    },
+    {
+     "calibration": [
+      50.60379999999998,
+      52.14730000000009
+     ],
+     "editUs": 1.4744374437443708,
+     "bytes": 3276836,
+     "openMs": 1.1866999999999734,
+     "opened": 200,
+     "openNewestMs": 0.08270000000004529,
+     "compareMs": 17.437599999999975,
+     "compared": 60,
+     "marked": 38039,
+     "searchMs": 12.996999999999844,
+     "answer": "bf73f15938447731",
+     "file": {
+      "plain": 1356497,
+      "packed": 471643,
+      "long": 105663
+     }
+    },
+    {
+     "calibration": [
+      51.08790000000005,
+      50.70149999999967
+     ],
+     "editUs": 1.4539853985398563,
+     "bytes": 3277004,
+     "openMs": 1.1552000000000362,
+     "opened": 200,
+     "openNewestMs": 0.07159999999998945,
+     "compareMs": 16.185400000000072,
+     "compared": 60,
+     "marked": 38039,
+     "searchMs": 19.027799999999843,
+     "answer": "bf73f15938447731",
+     "file": {
+      "plain": 1356497,
+      "packed": 471643,
+      "long": 105663
+     }
+    },
+    {
+     "calibration": [
+      52.31279999999998,
+      52.053699999999935
+     ],
+     "editUs": 1.5895089508950913,
+     "bytes": 3291260,
+     "openMs": 1.218599999999924,
+     "opened": 200,
+     "openNewestMs": 0.05779999999992924,
+     "compareMs": 17.038900000000012,
+     "compared": 60,
+     "marked": 38039,
+     "searchMs": 12.890300000000025,
+     "answer": "bf73f15938447731",
+     "file": {
+      "plain": 1356497,
+      "packed": 471643,
+      "long": 105663
+     }
+    },
+    {
+     "calibration": [
+      51.09519999999998,
+      53.63539999999966
+     ],
+     "editUs": 1.5040404040404052,
+     "bytes": 3275756,
+     "openMs": 1.1879999999999882,
+     "opened": 200,
+     "openNewestMs": 0.06540000000006785,
+     "compareMs": 19.28769999999986,
+     "compared": 60,
+     "marked": 38039,
+     "searchMs": 15.161200000000008,
+     "answer": "bf73f15938447731",
+     "file": {
+      "plain": 1356497,
+      "packed": 471643,
+      "long": 105663
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 1
+  },
+  {
+   "trace": "essay",
+   "size": 1000000,
+   "versions": 10000,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      50.59500000000003,
+      50.3751000000002
+     ],
+     "editUs": 3.7279727972797234,
+     "bytes": 105698892,
+     "openMs": 0.3270999999999731,
+     "opened": 200,
+     "openNewestMs": 0.169399999999996,
+     "compareMs": 16.580400000000054,
+     "compared": 60,
+     "marked": 38039,
+     "searchMs": 13.372699999999895,
+     "file": {
+      "plain": 105393441,
+      "packed": 35212543,
+      "long": 156629
+     },
+     "answer": "bf73f15938447731"
+    },
+    {
+     "calibration": [
+      52.30219999999997,
+      49.58940000000007
+     ],
+     "editUs": 3.4859285928592905,
+     "bytes": 105697700,
+     "openMs": 0.3547999999999547,
+     "opened": 200,
+     "openNewestMs": 0.17430000000001655,
+     "compareMs": 14.357999999999947,
+     "compared": 60,
+     "marked": 38039,
+     "searchMs": 13.421799999999848,
+     "answer": "bf73f15938447731",
+     "file": {
+      "plain": 105393441,
+      "packed": 35212543,
+      "long": 156629
+     }
+    },
+    {
+     "calibration": [
+      53.188199999999995,
+      49.50839999999971
+     ],
+     "editUs": 4.188088808880891,
+     "bytes": 105698868,
+     "openMs": 0.332300000000032,
+     "opened": 200,
+     "openNewestMs": 0.14660000000003492,
+     "compareMs": 17.73120000000017,
+     "compared": 60,
+     "marked": 38039,
+     "searchMs": 14.747200000000248,
+     "answer": "bf73f15938447731",
+     "file": {
+      "plain": 105393441,
+      "packed": 35212543,
+      "long": 156629
+     }
+    },
+    {
+     "calibration": [
+      52.70089999999999,
+      50.60309999999981
+     ],
+     "editUs": 3.892389238923888,
+     "bytes": 105698940,
+     "openMs": 0.33140000000003056,
+     "opened": 200,
+     "openNewestMs": 0.15620000000001255,
+     "compareMs": 14.901699999999892,
+     "compared": 60,
+     "marked": 38039,
+     "searchMs": 14.154399999999896,
+     "answer": "bf73f15938447731",
+     "file": {
+      "plain": 105393441,
+      "packed": 35212543,
+      "long": 156629
+     }
+    },
+    {
+     "calibration": [
+      50.97760000000005,
+      51.586199999999735
+     ],
+     "editUs": 3.9050205020502022,
+     "bytes": 105698924,
+     "openMs": 0.3363000000000511,
+     "opened": 200,
+     "openNewestMs": 0.15750000000002728,
+     "compareMs": 14.491199999999935,
+     "compared": 60,
+     "marked": 38039,
+     "searchMs": 13.340400000000045,
+     "answer": "bf73f15938447731",
+     "file": {
+      "plain": 105393441,
+      "packed": 35212543,
+      "long": 156629
+     }
+    }
+   ],
+   "repeated": 1,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 10000,
+   "versions": 100,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      72.57089999999994,
+      71.58119999999997
+     ],
+     "editUs": 13.390909090908924,
+     "bytes": 267728,
+     "openMs": 0.004199999999968895,
+     "opened": 200,
+     "openNewestMs": 0.004199999999968895,
+     "compareMs": 0.39560000000005857,
+     "compared": 60,
+     "marked": 346,
+     "searchMs": 0.754099999999994,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 115801,
+      "packed": 30136,
+      "long": 24626
+     }
+    },
+    {
+     "calibration": [
+      72.76339999999993,
+      71.19990000000007
+     ],
+     "editUs": 12.529292929293156,
+     "bytes": 267728,
+     "openMs": 0.004200000000082582,
+     "opened": 200,
+     "openNewestMs": 0.004199999999968895,
+     "compareMs": 0.42050000000006094,
+     "compared": 60,
+     "marked": 346,
+     "searchMs": 0.7397999999999456,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 115801,
+      "packed": 30136,
+      "long": 24626
+     }
+    },
+    {
+     "calibration": [
+      72.46770000000004,
+      71.12649999999996
+     ],
+     "editUs": 13.440404040404081,
+     "bytes": 267728,
+     "openMs": 0.011199999999917054,
+     "opened": 200,
+     "openNewestMs": 0.004099999999993997,
+     "compareMs": 0.42689999999993233,
+     "compared": 60,
+     "marked": 346,
+     "searchMs": 0.7433999999999514,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 115801,
+      "packed": 30136,
+      "long": 24626
+     }
+    },
+    {
+     "calibration": [
+      70.86879999999996,
+      79.6187000000001
+     ],
+     "editUs": 13.409090909090772,
+     "bytes": 267728,
+     "openMs": 0.005400000000008731,
+     "opened": 200,
+     "openNewestMs": 0.005899999999996908,
+     "compareMs": 0.4094000000000051,
+     "compared": 60,
+     "marked": 346,
+     "searchMs": 0.7503000000000384,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 115801,
+      "packed": 30136,
+      "long": 24626
+     }
+    },
+    {
+     "calibration": [
+      71.94190000000003,
+      73.33770000000004
+     ],
+     "editUs": 12.362626262625836,
+     "bytes": 267728,
+     "openMs": 0.004199999999968895,
+     "opened": 200,
+     "openNewestMs": 0.004099999999993997,
+     "compareMs": 0.4652999999999565,
+     "compared": 60,
+     "marked": 346,
+     "searchMs": 0.7380000000000564,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 115801,
+      "packed": 30136,
+      "long": 24626
+     }
+    }
+   ],
+   "repeated": 2,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 10000,
+   "versions": 100,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      74.12519999999995,
+      71.42110000000002
+     ],
+     "editUs": 2.5030303030301395,
+     "bytes": 1036040,
+     "openMs": 0.0003000000000383807,
+     "opened": 200,
+     "openNewestMs": 0.00020000000006348273,
+     "compareMs": 0.4476000000000795,
+     "compared": 60,
+     "marked": 526,
+     "searchMs": 0.8296000000000276,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 1021748,
+      "packed": 12337,
+      "long": 5020
+     }
+    },
+    {
+     "calibration": [
+      73.34670000000006,
+      72.02269999999987
+     ],
+     "editUs": 2.717171717171772,
+     "bytes": 1036040,
+     "openMs": 0.00029999999992469384,
+     "opened": 200,
+     "openNewestMs": 0.00020000000006348273,
+     "compareMs": 0.49099999999998545,
+     "compared": 60,
+     "marked": 526,
+     "searchMs": 0.8775000000000546,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 1021748,
+      "packed": 12337,
+      "long": 5020
+     }
+    },
+    {
+     "calibration": [
+      73.72400000000005,
+      70.85390000000007
+     ],
+     "editUs": 2.597979797978767,
+     "bytes": 1036008,
+     "openMs": 0.0003000000000383807,
+     "opened": 200,
+     "openNewestMs": 0.00020000000006348273,
+     "compareMs": 0.41400000000010095,
+     "compared": 60,
+     "marked": 526,
+     "searchMs": 0.985300000000052,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 1021748,
+      "packed": 12337,
+      "long": 5020
+     }
+    },
+    {
+     "calibration": [
+      72.94460000000004,
+      72.16470000000004
+     ],
+     "editUs": 2.8131313131313957,
+     "bytes": 1036008,
+     "openMs": 0.0003000000000383807,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 0.4419000000000324,
+     "compared": 60,
+     "marked": 526,
+     "searchMs": 0.8151000000000295,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 1021748,
+      "packed": 12337,
+      "long": 5020
+     }
+    },
+    {
+     "calibration": [
+      80.68000000000006,
+      71.05439999999999
+     ],
+     "editUs": 2.6434343434333862,
+     "bytes": 1036040,
+     "openMs": 0.0003000000000383807,
+     "opened": 200,
+     "openNewestMs": 0.00010000000008858478,
+     "compareMs": 0.4009000000000924,
+     "compared": 60,
+     "marked": 526,
+     "searchMs": 0.8152999999999793,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 1021748,
+      "packed": 12337,
+      "long": 5020
+     }
+    }
+   ],
+   "repeated": 1,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 10000,
+   "versions": 100,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      76.44079999999997,
+      71.57219999999995
+     ],
+     "editUs": 2.52020202020214,
+     "bytes": 67625,
+     "openMs": 0.027399999999943248,
+     "opened": 200,
+     "openNewestMs": 0.0017000000000280124,
+     "compareMs": 0.6142999999999574,
+     "compared": 60,
+     "marked": 526,
+     "searchMs": 0.20230000000003656,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 12247,
+      "packed": 5498,
+      "long": 5125
+     }
+    },
+    {
+     "calibration": [
+      74.53600000000006,
+      70.4796
+     ],
+     "editUs": 1.791919191918389,
+     "bytes": 67593,
+     "openMs": 0.027100000000018554,
+     "opened": 200,
+     "openNewestMs": 0.0017000000000280124,
+     "compareMs": 0.5126000000000204,
+     "compared": 60,
+     "marked": 526,
+     "searchMs": 0.1917999999999438,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 12247,
+      "packed": 5498,
+      "long": 5125
+     }
+    },
+    {
+     "calibration": [
+      71.56409999999994,
+      70.48469999999998
+     ],
+     "editUs": 3.0686868686871094,
+     "bytes": 67593,
+     "openMs": 0.03019999999992251,
+     "opened": 200,
+     "openNewestMs": 0.0017000000000280124,
+     "compareMs": 0.5782999999998992,
+     "compared": 60,
+     "marked": 526,
+     "searchMs": 0.18409999999994398,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 12247,
+      "packed": 5498,
+      "long": 5125
+     }
+    },
+    {
+     "calibration": [
+      72.11030000000005,
+      70.82020000000011
+     ],
+     "editUs": 1.8363636363631606,
+     "bytes": 67625,
+     "openMs": 0.0402000000000271,
+     "opened": 200,
+     "openNewestMs": 0.0027999999999792635,
+     "compareMs": 0.5392000000000507,
+     "compared": 60,
+     "marked": 526,
+     "searchMs": 0.1812999999999647,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 12247,
+      "packed": 5498,
+      "long": 5125
+     }
+    },
+    {
+     "calibration": [
+      74.1499,
+      70.86670000000004
+     ],
+     "editUs": 1.757575757575537,
+     "bytes": 67593,
+     "openMs": 0.026600000000030377,
+     "opened": 200,
+     "openNewestMs": 0.0016999999999143256,
+     "compareMs": 0.5208000000000084,
+     "compared": 60,
+     "marked": 526,
+     "searchMs": 0.18870000000003984,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 12247,
+      "packed": 5498,
+      "long": 5125
+     }
+    }
+   ],
+   "repeated": 2,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 10000,
+   "versions": 100,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      71.8519,
+      72.21949999999993
+     ],
+     "editUs": 1.8535353535351606,
+     "bytes": 67593,
+     "openMs": 0.028500000000008185,
+     "opened": 200,
+     "openNewestMs": 0.0017000000000280124,
+     "compareMs": 0.4814000000000078,
+     "compared": 60,
+     "marked": 526,
+     "searchMs": 0.28890000000001237,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 12247,
+      "packed": 5498,
+      "long": 5125
+     }
+    },
+    {
+     "calibration": [
+      71.09320000000002,
+      70.65409999999997
+     ],
+     "editUs": 1.7767676767683804,
+     "bytes": 67593,
+     "openMs": 0.03599999999994452,
+     "opened": 200,
+     "openNewestMs": 0.0015000000000782165,
+     "compareMs": 0.47699999999997544,
+     "compared": 60,
+     "marked": 526,
+     "searchMs": 0.23429999999996198,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 12247,
+      "packed": 5498,
+      "long": 5125
+     }
+    },
+    {
+     "calibration": [
+      76.2331999999999,
+      72.08270000000005
+     ],
+     "editUs": 2.711111111110391,
+     "bytes": 67593,
+     "openMs": 0.026799999999980173,
+     "opened": 200,
+     "openNewestMs": 0.0017000000000280124,
+     "compareMs": 0.6315000000000737,
+     "compared": 60,
+     "marked": 526,
+     "searchMs": 0.4410000000000309,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 12247,
+      "packed": 5498,
+      "long": 5125
+     }
+    },
+    {
+     "calibration": [
+      73.76480000000004,
+      71.54820000000007
+     ],
+     "editUs": 1.8020202020203087,
+     "bytes": 67593,
+     "openMs": 0.029699999999934334,
+     "opened": 200,
+     "openNewestMs": 0.0015999999999394277,
+     "compareMs": 0.5251999999999271,
+     "compared": 60,
+     "marked": 526,
+     "searchMs": 0.22690000000000055,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 12247,
+      "packed": 5498,
+      "long": 5125
+     }
+    },
+    {
+     "calibration": [
+      73.48599999999999,
+      70.76689999999996
+     ],
+     "editUs": 1.7787878787880753,
+     "bytes": 67625,
+     "openMs": 0.026099999999928514,
+     "opened": 200,
+     "openNewestMs": 0.0018000000000029104,
+     "compareMs": 0.537900000000036,
+     "compared": 60,
+     "marked": 526,
+     "searchMs": 0.3087000000000444,
+     "answer": "c379a365f20b869f",
+     "file": {
+      "plain": 12247,
+      "packed": 5498,
+      "long": 5125
+     }
+    }
+   ],
+   "repeated": 2,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 10000,
+   "versions": 1000,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      71.75879999999995,
+      72.93139999999994
+     ],
+     "editUs": 8.396596596596694,
+     "bytes": 2135552,
+     "openMs": 0.005400000000008731,
+     "opened": 200,
+     "openNewestMs": 0.005199999999945248,
+     "compareMs": 8.922599999999875,
+     "compared": 60,
+     "marked": 3044,
+     "searchMs": 5.299800000000005,
+     "file": {
+      "plain": 1009352,
+      "packed": 250899,
+      "long": 186447
+     },
+     "answer": "e5442eb75d19413c"
+    },
+    {
+     "calibration": [
+      74.15449999999998,
+      73.60259999999971
+     ],
+     "editUs": 8.104404404404447,
+     "bytes": 2135520,
+     "openMs": 0.005400000000008731,
+     "opened": 200,
+     "openNewestMs": 0.004900000000020555,
+     "compareMs": 8.882299999999987,
+     "compared": 60,
+     "marked": 3044,
+     "searchMs": 9.51279999999997,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 1009352,
+      "packed": 250899,
+      "long": 186447
+     }
+    },
+    {
+     "calibration": [
+      74.05770000000007,
+      71.68460000000005
+     ],
+     "editUs": 9.39269269269277,
+     "bytes": 2135552,
+     "openMs": 0.0050999999999703505,
+     "opened": 200,
+     "openNewestMs": 0.004900000000020555,
+     "compareMs": 9.511799999999994,
+     "compared": 60,
+     "marked": 3044,
+     "searchMs": 5.7304000000003725,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 1009352,
+      "packed": 250899,
+      "long": 186447
+     }
+    },
+    {
+     "calibration": [
+      72.44349999999997,
+      79.02540000000022
+     ],
+     "editUs": 8.567767767767801,
+     "bytes": 2135552,
+     "openMs": 0.005600000000072214,
+     "opened": 200,
+     "openNewestMs": 0.005200000000058935,
+     "compareMs": 8.90910000000008,
+     "compared": 60,
+     "marked": 3044,
+     "searchMs": 8.710800000000063,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 1009352,
+      "packed": 250899,
+      "long": 186447
+     }
+    },
+    {
+     "calibration": [
+      72.98270000000002,
+      72.22160000000031
+     ],
+     "editUs": 7.8260260260260734,
+     "bytes": 2135552,
+     "openMs": 0.005499999999983629,
+     "opened": 200,
+     "openNewestMs": 0.005200000000058935,
+     "compareMs": 8.873399999999947,
+     "compared": 60,
+     "marked": 3044,
+     "searchMs": 5.333399999999983,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 1009352,
+      "packed": 250899,
+      "long": 186447
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 10000,
+   "versions": 1000,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      74.52499999999998,
+      71.74139999999989
+     ],
+     "editUs": 3.956356356356368,
+     "bytes": 10868048,
+     "openMs": 0.0003000000000383807,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 2.1008000000000493,
+     "compared": 60,
+     "marked": 4080,
+     "searchMs": 9.910700000000134,
+     "file": {
+      "plain": 10981373,
+      "packed": 84792,
+      "long": 11853
+     },
+     "answer": "e5442eb75d19413c"
+    },
+    {
+     "calibration": [
+      71.84749999999997,
+      71.55930000000012
+     ],
+     "editUs": 3.615815815815732,
+     "bytes": 10868112,
+     "openMs": 0.00029999999992469384,
+     "opened": 200,
+     "openNewestMs": 0.00020000000006348273,
+     "compareMs": 2.2503000000000384,
+     "compared": 60,
+     "marked": 4080,
+     "searchMs": 9.883400000000165,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 10981373,
+      "packed": 84792,
+      "long": 11853
+     }
+    },
+    {
+     "calibration": [
+      71.67089999999996,
+      70.89149999999995
+     ],
+     "editUs": 3.749349349349317,
+     "bytes": 10868048,
+     "openMs": 0.0003000000000383807,
+     "opened": 200,
+     "openNewestMs": 0.00020000000006348273,
+     "compareMs": 2.175299999999993,
+     "compared": 60,
+     "marked": 4080,
+     "searchMs": 11.159700000000043,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 10981373,
+      "packed": 84792,
+      "long": 11853
+     }
+    },
+    {
+     "calibration": [
+      71.69499999999994,
+      71.39120000000003
+     ],
+     "editUs": 3.3907907907907475,
+     "bytes": 10868048,
+     "openMs": 0.0004000000000132786,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 2.1920000000000073,
+     "compared": 60,
+     "marked": 4080,
+     "searchMs": 9.801800000000071,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 10981373,
+      "packed": 84792,
+      "long": 11853
+     }
+    },
+    {
+     "calibration": [
+      73.2322999999999,
+      70.75890000000004
+     ],
+     "editUs": 3.565665665665766,
+     "bytes": 10868048,
+     "openMs": 0.0003000000000383807,
+     "opened": 200,
+     "openNewestMs": 0.00020000000006348273,
+     "compareMs": 2.1994999999999436,
+     "compared": 60,
+     "marked": 4080,
+     "searchMs": 9.903499999999894,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 10981373,
+      "packed": 84792,
+      "long": 11853
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 10000,
+   "versions": 1000,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      72.2378,
+      74.42100000000005
+     ],
+     "editUs": 2.9070070070069782,
+     "bytes": 157801,
+     "openMs": 0.1270999999999276,
+     "opened": 200,
+     "openNewestMs": 0.006300000000010186,
+     "compareMs": 3.4525999999999613,
+     "compared": 60,
+     "marked": 4080,
+     "searchMs": 3.478700000000117,
+     "file": {
+      "plain": 32735,
+      "packed": 13714,
+      "long": 12913
+     },
+     "answer": "e5442eb75d19413c"
+    },
+    {
+     "calibration": [
+      78.27019999999993,
+      71.59980000000019
+     ],
+     "editUs": 1.5928928928928257,
+     "bytes": 157801,
+     "openMs": 0.09770000000003165,
+     "opened": 200,
+     "openNewestMs": 0.005300000000033833,
+     "compareMs": 2.8524999999999636,
+     "compared": 60,
+     "marked": 4080,
+     "searchMs": 1.5847999999998592,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 32735,
+      "packed": 13714,
+      "long": 12913
+     }
+    },
+    {
+     "calibration": [
+      71.82600000000002,
+      71.48680000000013
+     ],
+     "editUs": 1.6385385385385072,
+     "bytes": 157801,
+     "openMs": 0.0946999999999889,
+     "opened": 200,
+     "openNewestMs": 0.005199999999945248,
+     "compareMs": 2.5656000000000176,
+     "compared": 60,
+     "marked": 4080,
+     "searchMs": 2.2544000000000324,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 32735,
+      "packed": 13714,
+      "long": 12913
+     }
+    },
+    {
+     "calibration": [
+      74.75030000000004,
+      73.23960000000011
+     ],
+     "editUs": 1.5984984984985036,
+     "bytes": 157833,
+     "openMs": 0.092899999999986,
+     "opened": 200,
+     "openNewestMs": 0.005200000000058935,
+     "compareMs": 2.5860000000000127,
+     "compared": 60,
+     "marked": 4080,
+     "searchMs": 2.205400000000054,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 32735,
+      "packed": 13714,
+      "long": 12913
+     }
+    },
+    {
+     "calibration": [
+      85.14710000000002,
+      71.67579999999998
+     ],
+     "editUs": 1.6493493493493354,
+     "bytes": 157801,
+     "openMs": 0.10109999999997399,
+     "opened": 200,
+     "openNewestMs": 0.005299999999920146,
+     "compareMs": 2.5896000000000186,
+     "compared": 60,
+     "marked": 4080,
+     "searchMs": 2.2629000000001724,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 32735,
+      "packed": 13714,
+      "long": 12913
+     }
+    }
+   ],
+   "repeated": 1,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 10000,
+   "versions": 1000,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      72.53690000000006,
+      71.69010000000003
+     ],
+     "editUs": 1.5224224224224057,
+     "bytes": 255537,
+     "openMs": 0.05779999999992924,
+     "opened": 200,
+     "openNewestMs": 0.005100000000084037,
+     "compareMs": 1.873199999999997,
+     "compared": 60,
+     "marked": 4080,
+     "searchMs": 2.417799999999943,
+     "file": {
+      "plain": 131826,
+      "packed": 22294,
+      "long": 16994
+     },
+     "answer": "e5442eb75d19413c"
+    },
+    {
+     "calibration": [
+      76.80899999999997,
+      72.51580000000013
+     ],
+     "editUs": 1.6855855855855797,
+     "bytes": 255505,
+     "openMs": 0.05560000000002674,
+     "opened": 200,
+     "openNewestMs": 0.005199999999945248,
+     "compareMs": 1.8523000000000138,
+     "compared": 60,
+     "marked": 4080,
+     "searchMs": 2.386199999999917,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 131826,
+      "packed": 22294,
+      "long": 16994
+     }
+    },
+    {
+     "calibration": [
+      71.78239999999994,
+      71.36770000000001
+     ],
+     "editUs": 1.9360360360360938,
+     "bytes": 255537,
+     "openMs": 0.05260000000009768,
+     "opened": 200,
+     "openNewestMs": 0.005199999999945248,
+     "compareMs": 1.8678999999999633,
+     "compared": 60,
+     "marked": 4080,
+     "searchMs": 2.5399999999999636,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 131826,
+      "packed": 22294,
+      "long": 16994
+     }
+    },
+    {
+     "calibration": [
+      73.59159999999997,
+      71.64599999999996
+     ],
+     "editUs": 1.7538538538538953,
+     "bytes": 255505,
+     "openMs": 0.05489999999997508,
+     "opened": 200,
+     "openNewestMs": 0.005199999999945248,
+     "compareMs": 1.7037000000000262,
+     "compared": 60,
+     "marked": 4080,
+     "searchMs": 2.6028000000001157,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 131826,
+      "packed": 22294,
+      "long": 16994
+     }
+    },
+    {
+     "calibration": [
+      73.476,
+      71.4683
+     ],
+     "editUs": 1.6488488488488469,
+     "bytes": 255537,
+     "openMs": 0.05570000000000164,
+     "opened": 200,
+     "openNewestMs": 0.005200000000058935,
+     "compareMs": 1.873199999999997,
+     "compared": 60,
+     "marked": 4080,
+     "searchMs": 2.3970999999999094,
+     "answer": "e5442eb75d19413c",
+     "file": {
+      "plain": 131826,
+      "packed": 22294,
+      "long": 16994
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 10000,
+   "versions": 10000,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      73.71709999999996,
+      71.07300000000032
+     ],
+     "editUs": 9.823042304230421,
+     "bytes": 26034912,
+     "openMs": 0.01269999999999527,
+     "opened": 200,
+     "openNewestMs": 0.012400000000070577,
+     "compareMs": 194.21510000000035,
+     "compared": 34,
+     "marked": 17013,
+     "searchMs": 49.70589999999902,
+     "file": {
+      "plain": 12400097,
+      "packed": 3549183,
+      "long": 1967757
+     },
+     "answer": "a82d06586e486bab"
+    },
+    {
+     "calibration": [
+      71.57159999999999,
+      72.15749999999935
+     ],
+     "editUs": 9.877657765776567,
+     "bytes": 26055768,
+     "openMs": 0.0141999999999598,
+     "opened": 200,
+     "openNewestMs": 0.01269999999999527,
+     "compareMs": 189.14679999999998,
+     "compared": 34,
+     "marked": 17013,
+     "searchMs": 51.596299999999246,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 12400097,
+      "packed": 3549183,
+      "long": 1967757
+     }
+    },
+    {
+     "calibration": [
+      73.05539999999996,
+      70.87169999999969
+     ],
+     "editUs": 10.584158415841586,
+     "bytes": 26056144,
+     "openMs": 0.014400000000023283,
+     "opened": 200,
+     "openNewestMs": 0.01269999999999527,
+     "compareMs": 182.13239999999996,
+     "compared": 34,
+     "marked": 17013,
+     "searchMs": 49.78849999999875,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 12400097,
+      "packed": 3549183,
+      "long": 1967757
+     }
+    },
+    {
+     "calibration": [
+      76.73320000000001,
+      71.9976999999999
+     ],
+     "editUs": 9.940804080408041,
+     "bytes": 26034144,
+     "openMs": 0.01310000000000855,
+     "opened": 200,
+     "openNewestMs": 0.012500000000045475,
+     "compareMs": 189.49710000000005,
+     "compared": 34,
+     "marked": 17013,
+     "searchMs": 50.28859999999986,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 12400097,
+      "packed": 3549183,
+      "long": 1967757
+     }
+    },
+    {
+     "calibration": [
+      76.00170000000003,
+      71.02459999999883
+     ],
+     "editUs": 10.234583458345835,
+     "bytes": 26056240,
+     "openMs": 0.01310000000000855,
+     "opened": 200,
+     "openNewestMs": 0.01269999999999527,
+     "compareMs": 189.72270000000026,
+     "compared": 34,
+     "marked": 17013,
+     "searchMs": 55.008099999999104,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 12400097,
+      "packed": 3549183,
+      "long": 1967757
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 10000,
+   "versions": 10000,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      72.18710000000004,
+      70.55310000000009
+     ],
+     "editUs": 10.697059705970604,
+     "bytes": 160332032,
+     "openMs": 0.0004000000000132786,
+     "opened": 200,
+     "openNewestMs": 0.00010000000008858478,
+     "compareMs": 40.38359999999989,
+     "compared": 60,
+     "marked": 27855,
+     "searchMs": 147.65430000000015,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 161418706,
+      "packed": 1212494,
+      "long": 89051
+     }
+    },
+    {
+     "calibration": [
+      72.0573,
+      85.88149999999996
+     ],
+     "editUs": 10.986008600860076,
+     "bytes": 160332032,
+     "openMs": 0.0004000000000132786,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 39.31989999999996,
+     "compared": 60,
+     "marked": 27855,
+     "searchMs": 134.7814000000003,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 161418706,
+      "packed": 1212494,
+      "long": 89051
+     }
+    },
+    {
+     "calibration": [
+      73.63959999999997,
+      71.10429999999997
+     ],
+     "editUs": 10.87893789378938,
+     "bytes": 160332032,
+     "openMs": 0.0004000000000132786,
+     "opened": 200,
+     "openNewestMs": 0.00020000000006348273,
+     "compareMs": 40.19010000000003,
+     "compared": 60,
+     "marked": 27855,
+     "searchMs": 134.34810000000016,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 161418706,
+      "packed": 1212494,
+      "long": 89051
+     }
+    },
+    {
+     "calibration": [
+      72.32219999999995,
+      72.22220000000016
+     ],
+     "editUs": 11.342324232423238,
+     "bytes": 160332032,
+     "openMs": 0.0004000000000132786,
+     "opened": 200,
+     "openNewestMs": 0.00020000000006348273,
+     "compareMs": 40.315200000000004,
+     "compared": 60,
+     "marked": 27855,
+     "searchMs": 133.98399999999947,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 161418706,
+      "packed": 1212494,
+      "long": 89051
+     }
+    },
+    {
+     "calibration": [
+      72.99890000000005,
+      70.89559999999983
+     ],
+     "editUs": 11.055865586558655,
+     "bytes": 160332032,
+     "openMs": 0.0004000000000132786,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 41.44259999999986,
+     "compared": 60,
+     "marked": 27855,
+     "searchMs": 133.34919999999966,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 161418706,
+      "packed": 1212494,
+      "long": 89051
+     }
+    }
+   ],
+   "repeated": 1,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 10000,
+   "versions": 10000,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      71.65779999999995,
+      70.70080000000007
+     ],
+     "editUs": 2.0762076207620757,
+     "bytes": 1026758,
+     "openMs": 0.4882999999999811,
+     "opened": 200,
+     "openNewestMs": 0.002299999999991087,
+     "compareMs": 41.56860000000006,
+     "compared": 60,
+     "marked": 27855,
+     "searchMs": 15.755300000000261,
+     "file": {
+      "plain": 251777,
+      "packed": 95903,
+      "long": 91441
+     },
+     "answer": "a82d06586e486bab"
+    },
+    {
+     "calibration": [
+      74.74659999999994,
+      73.88370000000032
+     ],
+     "editUs": 2.3996699669967065,
+     "bytes": 1026702,
+     "openMs": 0.4777000000001408,
+     "opened": 200,
+     "openNewestMs": 0.0024000000000796717,
+     "compareMs": 41.135299999999916,
+     "compared": 60,
+     "marked": 27855,
+     "searchMs": 16.714899999999943,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 251777,
+      "packed": 95903,
+      "long": 91441
+     }
+    },
+    {
+     "calibration": [
+      72.42730000000006,
+      71.86120000000028
+     ],
+     "editUs": 2.183888388838879,
+     "bytes": 1026758,
+     "openMs": 0.47690000000000055,
+     "opened": 200,
+     "openNewestMs": 0.002300000000104774,
+     "compareMs": 41.61740000000009,
+     "compared": 60,
+     "marked": 27855,
+     "searchMs": 16.435899999999947,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 251777,
+      "packed": 95903,
+      "long": 91441
+     }
+    },
+    {
+     "calibration": [
+      71.97389999999996,
+      71.2234999999996
+     ],
+     "editUs": 2.451465146514652,
+     "bytes": 1026702,
+     "openMs": 0.47069999999996526,
+     "opened": 200,
+     "openNewestMs": 0.002300000000104774,
+     "compareMs": 40.0903000000003,
+     "compared": 60,
+     "marked": 27855,
+     "searchMs": 13.510400000000118,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 251777,
+      "packed": 95903,
+      "long": 91441
+     }
+    },
+    {
+     "calibration": [
+      75.37530000000004,
+      72.0302000000006
+     ],
+     "editUs": 2.1490149014901547,
+     "bytes": 1027542,
+     "openMs": 0.4823999999999842,
+     "opened": 200,
+     "openNewestMs": 0.002299999999991087,
+     "compareMs": 40.41020000000026,
+     "compared": 60,
+     "marked": 27855,
+     "searchMs": 16.04970000000003,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 251777,
+      "packed": 95903,
+      "long": 91441
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 10000,
+   "versions": 10000,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      72.53300000000007,
+      71.05279999999993
+     ],
+     "editUs": 2.5866186618661886,
+     "bytes": 2661222,
+     "openMs": 0.03370000000006712,
+     "opened": 200,
+     "openNewestMs": 0.0024000000000796717,
+     "compareMs": 38.337400000000116,
+     "compared": 60,
+     "marked": 27855,
+     "searchMs": 17.030399999999645,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 1911018,
+      "packed": 161373,
+      "long": 134320
+     }
+    },
+    {
+     "calibration": [
+      72.22569999999996,
+      70.72679999999991
+     ],
+     "editUs": 2.3959395939593953,
+     "bytes": 2676102,
+     "openMs": 0.039800000000013824,
+     "opened": 200,
+     "openNewestMs": 0.009299999999939246,
+     "compareMs": 38.11699999999996,
+     "compared": 60,
+     "marked": 27855,
+     "searchMs": 16.67579999999998,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 1911018,
+      "packed": 161373,
+      "long": 134320
+     }
+    },
+    {
+     "calibration": [
+      74.96969999999999,
+      71.0943000000002
+     ],
+     "editUs": 2.680918091809184,
+     "bytes": 2662550,
+     "openMs": 0.03589999999996962,
+     "opened": 200,
+     "openNewestMs": 0.002499999999940883,
+     "compareMs": 40.476700000000164,
+     "compared": 60,
+     "marked": 27855,
+     "searchMs": 16.83730000000014,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 1911018,
+      "packed": 161373,
+      "long": 134320
+     }
+    },
+    {
+     "calibration": [
+      73.1092000000001,
+      70.86789999999974
+     ],
+     "editUs": 2.644634463446348,
+     "bytes": 2661222,
+     "openMs": 0.03450000000009368,
+     "opened": 200,
+     "openNewestMs": 0.002299999999991087,
+     "compareMs": 38.83019999999988,
+     "compared": 60,
+     "marked": 27855,
+     "searchMs": 17.15430000000015,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 1911018,
+      "packed": 161373,
+      "long": 134320
+     }
+    },
+    {
+     "calibration": [
+      73.8470000000001,
+      71.18899999999985
+     ],
+     "editUs": 2.615311531153112,
+     "bytes": 2661222,
+     "openMs": 0.03269999999997708,
+     "opened": 200,
+     "openNewestMs": 0.002599999999915781,
+     "compareMs": 38.265699999999924,
+     "compared": 60,
+     "marked": 27855,
+     "searchMs": 16.85590000000002,
+     "answer": "a82d06586e486bab",
+     "file": {
+      "plain": 1911018,
+      "packed": 161373,
+      "long": 134320
+     }
+    }
+   ],
+   "repeated": 1,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 100000,
+   "versions": 100,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      85.33850000000007,
+      70.41309999999999
+     ],
+     "editUs": 18.588888888888448,
+     "bytes": 546856,
+     "openMs": 0.0402000000000271,
+     "opened": 200,
+     "openNewestMs": 0.033999999999991815,
+     "compareMs": 0.5430000000000064,
+     "compared": 60,
+     "marked": 334,
+     "searchMs": 0.8742999999999483,
+     "file": {
+      "plain": 298603,
+      "packed": 95966,
+      "long": 60679
+     },
+     "answer": "76c7d7a466ecfc88"
+    },
+    {
+     "calibration": [
+      75.40390000000002,
+      71.63700000000017
+     ],
+     "editUs": 18.330303030303195,
+     "bytes": 546856,
+     "openMs": 0.03559999999993124,
+     "opened": 200,
+     "openNewestMs": 0.03569999999990614,
+     "compareMs": 0.4575999999999567,
+     "compared": 60,
+     "marked": 334,
+     "searchMs": 1.1970999999999776,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 298603,
+      "packed": 95966,
+      "long": 60679
+     }
+    },
+    {
+     "calibration": [
+      73.15919999999994,
+      73.904
+     ],
+     "editUs": 19.527272727273296,
+     "bytes": 546856,
+     "openMs": 0.03920000000005075,
+     "opened": 200,
+     "openNewestMs": 0.03440000000000509,
+     "compareMs": 0.490099999999984,
+     "compared": 60,
+     "marked": 334,
+     "searchMs": 0.7740000000000009,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 298603,
+      "packed": 95966,
+      "long": 60679
+     }
+    },
+    {
+     "calibration": [
+      72.66250000000002,
+      70.54719999999998
+     ],
+     "editUs": 18.2424242424235,
+     "bytes": 546856,
+     "openMs": 0.0402000000000271,
+     "opened": 200,
+     "openNewestMs": 0.036400000000071486,
+     "compareMs": 0.5828999999999951,
+     "compared": 60,
+     "marked": 334,
+     "searchMs": 0.7483999999999469,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 298603,
+      "packed": 95966,
+      "long": 60679
+     }
+    },
+    {
+     "calibration": [
+      72.1087,
+      70.15120000000002
+     ],
+     "editUs": 19.683838383838694,
+     "bytes": 546856,
+     "openMs": 0.037299999999959255,
+     "opened": 200,
+     "openNewestMs": 0.03520000000003165,
+     "compareMs": 0.48710000000005493,
+     "compared": 60,
+     "marked": 334,
+     "searchMs": 0.759200000000078,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 298603,
+      "packed": 95966,
+      "long": 60679
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 100000,
+   "versions": 100,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      72.3039,
+      70.81859999999995
+     ],
+     "editUs": 27.11717171717218,
+     "bytes": 10036008,
+     "openMs": 0.0004000000000132786,
+     "opened": 200,
+     "openNewestMs": 0.00020000000006348273,
+     "compareMs": 0.7776999999999816,
+     "compared": 60,
+     "marked": 342,
+     "searchMs": 11.815699999999993,
+     "file": {
+      "plain": 10164309,
+      "packed": 2778750,
+      "long": 16217
+     },
+     "answer": "76c7d7a466ecfc88"
+    },
+    {
+     "calibration": [
+      72.56020000000001,
+      71.97919999999999
+     ],
+     "editUs": 29.45454545454485,
+     "bytes": 10036040,
+     "openMs": 0.0003000000000383807,
+     "opened": 200,
+     "openNewestMs": 0.00029999999992469384,
+     "compareMs": 0.7866999999999962,
+     "compared": 60,
+     "marked": 342,
+     "searchMs": 11.39829999999995,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 10164309,
+      "packed": 2778750,
+      "long": 16217
+     }
+    },
+    {
+     "calibration": [
+      75.58669999999995,
+      72.4085
+     ],
+     "editUs": 29.704040404040327,
+     "bytes": 10036040,
+     "openMs": 0.0004000000000132786,
+     "opened": 200,
+     "openNewestMs": 0.00020000000006348273,
+     "compareMs": 0.8174000000000206,
+     "compared": 60,
+     "marked": 342,
+     "searchMs": 11.265800000000013,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 10164309,
+      "packed": 2778750,
+      "long": 16217
+     }
+    },
+    {
+     "calibration": [
+      75.9099,
+      73.14920000000006
+     ],
+     "editUs": 25.994949494950312,
+     "bytes": 10036040,
+     "openMs": 0.00029999999992469384,
+     "opened": 200,
+     "openNewestMs": 0.00020000000006348273,
+     "compareMs": 0.8907999999998992,
+     "compared": 60,
+     "marked": 342,
+     "searchMs": 11.589699999999993,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 10164309,
+      "packed": 2778750,
+      "long": 16217
+     }
+    },
+    {
+     "calibration": [
+      75.98609999999996,
+      72.03469999999993
+     ],
+     "editUs": 26.470707070706744,
+     "bytes": 10036040,
+     "openMs": 0.00029999999992469384,
+     "opened": 200,
+     "openNewestMs": 0.00020000000006348273,
+     "compareMs": 0.8476000000000568,
+     "compared": 60,
+     "marked": 342,
+     "searchMs": 11.504000000000019,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 10164309,
+      "packed": 2778750,
+      "long": 16217
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 100000,
+   "versions": 100,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      72.74380000000008,
+      70.73770000000002
+     ],
+     "editUs": 2.3757575757572065,
+     "bytes": 253218,
+     "openMs": 0.10130000000003747,
+     "opened": 200,
+     "openNewestMs": 0.01089999999999236,
+     "compareMs": 1.0337000000000671,
+     "compared": 60,
+     "marked": 342,
+     "searchMs": 0.4032999999999447,
+     "file": {
+      "plain": 103866,
+      "packed": 38179,
+      "long": 15734
+     },
+     "answer": "76c7d7a466ecfc88"
+    },
+    {
+     "calibration": [
+      73.40229999999997,
+      72.33659999999998
+     ],
+     "editUs": 2.357575757575359,
+     "bytes": 253250,
+     "openMs": 0.10109999999997399,
+     "opened": 200,
+     "openNewestMs": 0.010400000000004184,
+     "compareMs": 1.0329000000000406,
+     "compared": 60,
+     "marked": 342,
+     "searchMs": 0.4071999999999889,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 103866,
+      "packed": 38179,
+      "long": 15734
+     }
+    },
+    {
+     "calibration": [
+      73.22469999999998,
+      71.50239999999985
+     ],
+     "editUs": 2.3313131313135833,
+     "bytes": 254578,
+     "openMs": 0.11050000000000182,
+     "opened": 200,
+     "openNewestMs": 0.01059999999995398,
+     "compareMs": 0.9393999999999778,
+     "compared": 60,
+     "marked": 342,
+     "searchMs": 0.4371999999999616,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 103866,
+      "packed": 38179,
+      "long": 15734
+     }
+    },
+    {
+     "calibration": [
+      74.57819999999992,
+      71.11579999999992
+     ],
+     "editUs": 2.364646464646588,
+     "bytes": 253218,
+     "openMs": 0.10230000000001382,
+     "opened": 200,
+     "openNewestMs": 0.009999999999990905,
+     "compareMs": 0.9699000000000524,
+     "compared": 60,
+     "marked": 342,
+     "searchMs": 0.4007000000000289,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 103866,
+      "packed": 38179,
+      "long": 15734
+     }
+    },
+    {
+     "calibration": [
+      71.7278,
+      70.47199999999998
+     ],
+     "editUs": 2.4575757575755204,
+     "bytes": 253250,
+     "openMs": 0.106899999999996,
+     "opened": 200,
+     "openNewestMs": 0.01059999999995398,
+     "compareMs": 1.006900000000087,
+     "compared": 60,
+     "marked": 342,
+     "searchMs": 0.40459999999995944,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 103866,
+      "packed": 38179,
+      "long": 15734
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 100000,
+   "versions": 100,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      72.71690000000001,
+      74.21490000000017
+     ],
+     "editUs": 1.523232323232362,
+     "bytes": 254578,
+     "openMs": 0.10090000000002419,
+     "opened": 200,
+     "openNewestMs": 0.010800000000017462,
+     "compareMs": 1.2080999999999449,
+     "compared": 60,
+     "marked": 342,
+     "searchMs": 0.5090999999999894,
+     "file": {
+      "plain": 103866,
+      "packed": 38179,
+      "long": 15734
+     },
+     "answer": "76c7d7a466ecfc88"
+    },
+    {
+     "calibration": [
+      71.8057,
+      72.87569999999994
+     ],
+     "editUs": 2.3404040404045072,
+     "bytes": 253250,
+     "openMs": 0.09710000000006858,
+     "opened": 200,
+     "openNewestMs": 0.010700000000042564,
+     "compareMs": 0.9811999999999443,
+     "compared": 60,
+     "marked": 342,
+     "searchMs": 0.445699999999988,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 103866,
+      "packed": 38179,
+      "long": 15734
+     }
+    },
+    {
+     "calibration": [
+      72.52239999999995,
+      72.3863
+     ],
+     "editUs": 2.359595959596202,
+     "bytes": 253218,
+     "openMs": 0.10199999999997544,
+     "opened": 200,
+     "openNewestMs": 0.010200000000054388,
+     "compareMs": 1.072300000000041,
+     "compared": 60,
+     "marked": 342,
+     "searchMs": 0.4855000000000018,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 103866,
+      "packed": 38179,
+      "long": 15734
+     }
+    },
+    {
+     "calibration": [
+      72.90899999999999,
+      72.07589999999993
+     ],
+     "editUs": 2.182828282828112,
+     "bytes": 253250,
+     "openMs": 0.09699999999997999,
+     "opened": 200,
+     "openNewestMs": 0.010699999999928878,
+     "compareMs": 0.9972999999999956,
+     "compared": 60,
+     "marked": 342,
+     "searchMs": 0.42079999999998563,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 103866,
+      "packed": 38179,
+      "long": 15734
+     }
+    },
+    {
+     "calibration": [
+      72.12979999999993,
+      70.75190000000009
+     ],
+     "editUs": 2.3505050505052782,
+     "bytes": 253218,
+     "openMs": 0.10069999999996071,
+     "opened": 200,
+     "openNewestMs": 0.011199999999917054,
+     "compareMs": 1.040399999999977,
+     "compared": 60,
+     "marked": 342,
+     "searchMs": 0.4519999999999982,
+     "answer": "76c7d7a466ecfc88",
+     "file": {
+      "plain": 103866,
+      "packed": 38179,
+      "long": 15734
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 100000,
+   "versions": 1000,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      73.06780000000003,
+      71.36220000000003
+     ],
+     "editUs": 13.979279279279234,
+     "bytes": 2685112,
+     "openMs": 0.0787000000000262,
+     "opened": 200,
+     "openNewestMs": 0.04330000000004475,
+     "compareMs": 2.8695000000000164,
+     "compared": 60,
+     "marked": 3248,
+     "searchMs": 6.526000000000067,
+     "file": {
+      "plain": 1534875,
+      "packed": 451603,
+      "long": 314843
+     },
+     "answer": "68e69cac8416048f"
+    },
+    {
+     "calibration": [
+      72.21709999999996,
+      70.6074000000001
+     ],
+     "editUs": 11.685485485485401,
+     "bytes": 2685080,
+     "openMs": 0.08000000000004093,
+     "opened": 200,
+     "openNewestMs": 0.04359999999996944,
+     "compareMs": 2.7479000000000724,
+     "compared": 60,
+     "marked": 3248,
+     "searchMs": 6.433999999999969,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 1534875,
+      "packed": 451603,
+      "long": 314843
+     }
+    },
+    {
+     "calibration": [
+      74.33669999999995,
+      72.80289999999991
+     ],
+     "editUs": 12.422022022021977,
+     "bytes": 2685248,
+     "openMs": 0.08100000000001728,
+     "opened": 200,
+     "openNewestMs": 0.04349999999999454,
+     "compareMs": 2.9774999999999636,
+     "compared": 60,
+     "marked": 3248,
+     "searchMs": 6.159599999999955,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 1534875,
+      "packed": 451603,
+      "long": 314843
+     }
+    },
+    {
+     "calibration": [
+      72.8981,
+      70.64900000000011
+     ],
+     "editUs": 12.131931931931986,
+     "bytes": 2685080,
+     "openMs": 0.0807999999999538,
+     "opened": 200,
+     "openNewestMs": 0.043800000000032924,
+     "compareMs": 2.816000000000031,
+     "compared": 60,
+     "marked": 3248,
+     "searchMs": 6.201200000000199,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 1534875,
+      "packed": 451603,
+      "long": 314843
+     }
+    },
+    {
+     "calibration": [
+      75.4402,
+      71.82159999999999
+     ],
+     "editUs": 11.473673673673725,
+     "bytes": 2685080,
+     "openMs": 0.08439999999995962,
+     "opened": 200,
+     "openNewestMs": 0.04369999999994434,
+     "compareMs": 2.908700000000067,
+     "compared": 60,
+     "marked": 3248,
+     "searchMs": 6.220700000000079,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 1534875,
+      "packed": 451603,
+      "long": 314843
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 100000,
+   "versions": 1000,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      71.88260000000002,
+      70.9813999999999
+     ],
+     "editUs": 65.16026026026027,
+     "bytes": 100868080,
+     "openMs": 0.0004000000000132786,
+     "opened": 200,
+     "openNewestMs": 0.00010000000008858478,
+     "compareMs": 3.5172999999999774,
+     "compared": 60,
+     "marked": 3815,
+     "searchMs": 117.81809999999996,
+     "file": {
+      "plain": 102407033,
+      "packed": 29174579,
+      "long": 32312
+     },
+     "answer": "68e69cac8416048f"
+    },
+    {
+     "calibration": [
+      72.0224,
+      68.86500000000001
+     ],
+     "editUs": 66.22412412412416,
+     "bytes": 100868016,
+     "openMs": 0.0004000000000132786,
+     "opened": 200,
+     "openNewestMs": 0.00020000000006348273,
+     "compareMs": 3.808899999999994,
+     "compared": 60,
+     "marked": 3815,
+     "searchMs": 118.98410000000013,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 102407033,
+      "packed": 29174579,
+      "long": 32312
+     }
+    },
+    {
+     "calibration": [
+      71.69780000000003,
+      71.02209999999991
+     ],
+     "editUs": 67.83573573573578,
+     "bytes": 100868016,
+     "openMs": 0.0004000000000132786,
+     "opened": 200,
+     "openNewestMs": 0.00020000000006348273,
+     "compareMs": 3.7424000000000888,
+     "compared": 60,
+     "marked": 3815,
+     "searchMs": 117.29769999999985,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 102407033,
+      "packed": 29174579,
+      "long": 32312
+     }
+    },
+    {
+     "calibration": [
+      72.05949999999996,
+      71.13549999999987
+     ],
+     "editUs": 63.41831831831836,
+     "bytes": 100868016,
+     "openMs": 0.0003000000000383807,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 4.3596,
+     "compared": 60,
+     "marked": 3815,
+     "searchMs": 116.6993,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 102407033,
+      "packed": 29174579,
+      "long": 32312
+     }
+    },
+    {
+     "calibration": [
+      71.67700000000002,
+      72.92279999999982
+     ],
+     "editUs": 70.55655655655654,
+     "bytes": 100868080,
+     "openMs": 0.0004999999999881766,
+     "opened": 200,
+     "openNewestMs": 0.0004000000000132786,
+     "compareMs": 3.8795000000000073,
+     "compared": 60,
+     "marked": 3815,
+     "searchMs": 117.49680000000012,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 102407033,
+      "packed": 29174579,
+      "long": 32312
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 100000,
+   "versions": 1000,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      74.68459999999993,
+      72.96989999999983
+     ],
+     "editUs": 2.3558558558559097,
+     "bytes": 341610,
+     "openMs": 0.24869999999998527,
+     "opened": 200,
+     "openNewestMs": 0.010099999999965803,
+     "compareMs": 4.107099999999946,
+     "compared": 60,
+     "marked": 3815,
+     "searchMs": 3.361799999999903,
+     "file": {
+      "plain": 126039,
+      "packed": 46839,
+      "long": 24004
+     },
+     "answer": "68e69cac8416048f"
+    },
+    {
+     "calibration": [
+      72.68600000000004,
+      70.66859999999997
+     ],
+     "editUs": 2.389389389389447,
+     "bytes": 342938,
+     "openMs": 0.25720000000001164,
+     "opened": 200,
+     "openNewestMs": 0.010800000000017462,
+     "compareMs": 4.151299999999992,
+     "compared": 60,
+     "marked": 3815,
+     "searchMs": 3.7404999999998836,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 126039,
+      "packed": 46839,
+      "long": 24004
+     }
+    },
+    {
+     "calibration": [
+      75.9183999999999,
+      72.17740000000003
+     ],
+     "editUs": 2.168568568568636,
+     "bytes": 341610,
+     "openMs": 0.248299999999972,
+     "opened": 200,
+     "openNewestMs": 0.011300000000005639,
+     "compareMs": 3.867200000000139,
+     "compared": 60,
+     "marked": 3815,
+     "searchMs": 3.5256999999999152,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 126039,
+      "packed": 46839,
+      "long": 24004
+     }
+    },
+    {
+     "calibration": [
+      82.15509999999995,
+      71.32460000000015
+     ],
+     "editUs": 2.0829829829830255,
+     "bytes": 341610,
+     "openMs": 0.2481000000000222,
+     "opened": 200,
+     "openNewestMs": 0.010300000000029286,
+     "compareMs": 4.06880000000001,
+     "compared": 60,
+     "marked": 3815,
+     "searchMs": 3.2683999999999287,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 126039,
+      "packed": 46839,
+      "long": 24004
+     }
+    },
+    {
+     "calibration": [
+      71.71930000000009,
+      73.24000000000001
+     ],
+     "editUs": 2.2677677677677424,
+     "bytes": 341610,
+     "openMs": 0.27290000000004966,
+     "opened": 200,
+     "openNewestMs": 0.009900000000016007,
+     "compareMs": 4.067800000000034,
+     "compared": 60,
+     "marked": 3815,
+     "searchMs": 3.501199999999926,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 126039,
+      "packed": 46839,
+      "long": 24004
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 100000,
+   "versions": 1000,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      72.52779999999996,
+      73.47790000000009
+     ],
+     "editUs": 2.434334334334376,
+     "bytes": 1249314,
+     "openMs": 0.1491999999999507,
+     "opened": 200,
+     "openNewestMs": 0.01089999999999236,
+     "compareMs": 4.504599999999982,
+     "compared": 60,
+     "marked": 3815,
+     "searchMs": 3.7574999999999363,
+     "file": {
+      "plain": 1047964,
+      "packed": 317961,
+      "long": 31396
+     },
+     "answer": "68e69cac8416048f"
+    },
+    {
+     "calibration": [
+      71.80470000000003,
+      73.92239999999993
+     ],
+     "editUs": 2.2958958958958653,
+     "bytes": 1249314,
+     "openMs": 0.15379999999993288,
+     "opened": 200,
+     "openNewestMs": 0.009699999999952524,
+     "compareMs": 4.039700000000039,
+     "compared": 60,
+     "marked": 3815,
+     "searchMs": 3.4166999999999916,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 1047964,
+      "packed": 317961,
+      "long": 31396
+     }
+    },
+    {
+     "calibration": [
+      73.60340000000008,
+      89.85280000000012
+     ],
+     "editUs": 2.4501501501502045,
+     "bytes": 1249282,
+     "openMs": 0.151299999999992,
+     "opened": 200,
+     "openNewestMs": 0.009500000000002728,
+     "compareMs": 4.414299999999912,
+     "compared": 60,
+     "marked": 3815,
+     "searchMs": 3.66170000000011,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 1047964,
+      "packed": 317961,
+      "long": 31396
+     }
+    },
+    {
+     "calibration": [
+      52.61040000000003,
+      51.44069999999988
+     ],
+     "editUs": 2.663463463463458,
+     "bytes": 1249314,
+     "openMs": 0.12039999999990414,
+     "opened": 200,
+     "openNewestMs": 0.011300000000005639,
+     "compareMs": 3.005800000000022,
+     "compared": 60,
+     "marked": 3815,
+     "searchMs": 1.8777999999999793,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 1047964,
+      "packed": 317961,
+      "long": 31396
+     }
+    },
+    {
+     "calibration": [
+      71.25400000000002,
+      73.7215000000001
+     ],
+     "editUs": 2.3980980980980178,
+     "bytes": 1249314,
+     "openMs": 0.1553000000000111,
+     "opened": 200,
+     "openNewestMs": 0.009999999999990905,
+     "compareMs": 4.149199999999837,
+     "compared": 60,
+     "marked": 3815,
+     "searchMs": 3.4069999999999254,
+     "answer": "68e69cac8416048f",
+     "file": {
+      "plain": 1047964,
+      "packed": 317961,
+      "long": 31396
+     }
+    }
+   ],
+   "repeated": 3,
+   "disturbed": 1
+  },
+  {
+   "trace": "scattered",
+   "size": 100000,
+   "versions": 10000,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      50.225599999999986,
+      49.02969999999914
+     ],
+     "editUs": 6.146714671467148,
+     "bytes": 22835176,
+     "openMs": 0.0866999999999507,
+     "opened": 200,
+     "openNewestMs": 0.03449999999997999,
+     "compareMs": 30.716699999999946,
+     "compared": 60,
+     "marked": 22661,
+     "searchMs": 37.095900000000256,
+     "file": {
+      "plain": 13308371,
+      "packed": 3914631,
+      "long": 2729433
+     },
+     "answer": "1e837fbc1db8ecc5"
+    },
+    {
+     "calibration": [
+      52.30080000000004,
+      50.30090000000018
+     ],
+     "editUs": 6.516411641164117,
+     "bytes": 22834488,
+     "openMs": 0.1168999999999869,
+     "opened": 200,
+     "openNewestMs": 0.04130000000009204,
+     "compareMs": 37.63249999999971,
+     "compared": 60,
+     "marked": 22661,
+     "searchMs": 38.1971999999987,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 13308371,
+      "packed": 3914631,
+      "long": 2729433
+     }
+    },
+    {
+     "calibration": [
+      49.57820000000004,
+      50.99699999999939
+     ],
+     "editUs": 6.961536153615358,
+     "bytes": 22806920,
+     "openMs": 0.08769999999992706,
+     "opened": 200,
+     "openNewestMs": 0.03770000000008622,
+     "compareMs": 32.394900000000234,
+     "compared": 60,
+     "marked": 22661,
+     "searchMs": 43.29140000000007,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 13308371,
+      "packed": 3914631,
+      "long": 2729433
+     }
+    },
+    {
+     "calibration": [
+      50.00290000000001,
+      49.9322000000011
+     ],
+     "editUs": 8.52579257925793,
+     "bytes": 22800008,
+     "openMs": 0.0847999999999729,
+     "opened": 200,
+     "openNewestMs": 0.03739999999993415,
+     "compareMs": 30.885600000000522,
+     "compared": 60,
+     "marked": 22661,
+     "searchMs": 37.48630000000048,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 13308371,
+      "packed": 3914631,
+      "long": 2729433
+     }
+    },
+    {
+     "calibration": [
+      50.1379,
+      51.43339999999989
+     ],
+     "editUs": 6.090679067906794,
+     "bytes": 22834328,
+     "openMs": 0.07979999999997744,
+     "opened": 200,
+     "openNewestMs": 0.03710000000000946,
+     "compareMs": 34.42239999999947,
+     "compared": 60,
+     "marked": 22661,
+     "searchMs": 50.15509999999995,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 13308371,
+      "packed": 3914631,
+      "long": 2729433
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 100000,
+   "versions": 10000,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      49.1567,
+      48.128400000000056
+     ],
+     "editUs": 50.608200820082004,
+     "bytes": 1060281392,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 18.57009999999991,
+     "compared": 60,
+     "marked": 34337,
+     "searchMs": 860.4751999999999,
+     "file": {
+      "plain": 1075401344,
+      "packed": 366105944,
+      "long": 207265
+     },
+     "answer": "1e837fbc1db8ecc5"
+    },
+    {
+     "calibration": [
+      49.23740000000004,
+      49.9987000000001
+     ],
+     "editUs": 49.946604660466065,
+     "bytes": 1060281448,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 18.222499999999854,
+     "compared": 60,
+     "marked": 34337,
+     "searchMs": 857.1307999999999,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 1075401344,
+      "packed": 366105944,
+      "long": 207265
+     }
+    },
+    {
+     "calibration": [
+      50.63130000000001,
+      49.945500000000266
+     ],
+     "editUs": 51.6106710671067,
+     "bytes": 1060281448,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 19.416999999999916,
+     "compared": 60,
+     "marked": 34337,
+     "searchMs": 864.3251,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 1075401344,
+      "packed": 366105944,
+      "long": 207265
+     }
+    },
+    {
+     "calibration": [
+      50.15369999999996,
+      49.74980000000005
+     ],
+     "editUs": 52.49457945794579,
+     "bytes": 1060281448,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 19.630099999999857,
+     "compared": 60,
+     "marked": 34337,
+     "searchMs": 860.6307999999999,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 1075401344,
+      "packed": 366105944,
+      "long": 207265
+     }
+    },
+    {
+     "calibration": [
+      49.6995,
+      49.16210000000001
+     ],
+     "editUs": 52.02339233923393,
+     "bytes": 1060281448,
+     "openMs": 0.00020000000017716957,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 19.741199999999935,
+     "compared": 60,
+     "marked": 34337,
+     "searchMs": 899.393,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 1075401344,
+      "packed": 366105944,
+      "long": 207265
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 100000,
+   "versions": 10000,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      51.21809999999999,
+      50.08750000000009
+     ],
+     "editUs": 1.7588858885888667,
+     "bytes": 1207838,
+     "openMs": 1.019399999999905,
+     "opened": 200,
+     "openNewestMs": 0.009599999999977626,
+     "compareMs": 19.82140000000004,
+     "compared": 60,
+     "marked": 34337,
+     "searchMs": 12.874299999999948,
+     "file": {
+      "plain": 356925,
+      "packed": 133667,
+      "long": 107059
+     },
+     "answer": "1e837fbc1db8ecc5"
+    },
+    {
+     "calibration": [
+      49.67719999999997,
+      48.93650000000025
+     ],
+     "editUs": 1.7459745974597543,
+     "bytes": 1207854,
+     "openMs": 1.0153000000000247,
+     "opened": 200,
+     "openNewestMs": 0.011499999999955435,
+     "compareMs": 18.335199999999986,
+     "compared": 60,
+     "marked": 34337,
+     "searchMs": 12.824500000000171,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 356925,
+      "packed": 133667,
+      "long": 107059
+     }
+    },
+    {
+     "calibration": [
+      49.79880000000003,
+      48.76369999999997
+     ],
+     "editUs": 1.6907090709070893,
+     "bytes": 1207854,
+     "openMs": 1.02699999999993,
+     "opened": 200,
+     "openNewestMs": 0.010099999999965803,
+     "compareMs": 19.97939999999994,
+     "compared": 60,
+     "marked": 34337,
+     "searchMs": 12.516500000000178,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 356925,
+      "packed": 133667,
+      "long": 107059
+     }
+    },
+    {
+     "calibration": [
+      49.47579999999999,
+      49.570000000000164
+     ],
+     "editUs": 1.6342034203420388,
+     "bytes": 1207910,
+     "openMs": 0.9901999999999589,
+     "opened": 200,
+     "openNewestMs": 0.010800000000017462,
+     "compareMs": 19.417799999999943,
+     "compared": 60,
+     "marked": 34337,
+     "searchMs": 12.909699999999702,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 356925,
+      "packed": 133667,
+      "long": 107059
+     }
+    },
+    {
+     "calibration": [
+      50.92529999999999,
+      50.64390000000003
+     ],
+     "editUs": 1.6698869886988765,
+     "bytes": 1207742,
+     "openMs": 1.0083000000000766,
+     "opened": 200,
+     "openNewestMs": 0.010499999999979082,
+     "compareMs": 19.607200000000034,
+     "compared": 60,
+     "marked": 34337,
+     "searchMs": 12.863400000000183,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 356925,
+      "packed": 133667,
+      "long": 107059
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 100000,
+   "versions": 10000,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      51.271000000000015,
+      50.61990000000014
+     ],
+     "editUs": 2.6788278827882834,
+     "bytes": 12021670,
+     "openMs": 0.09810000000004493,
+     "opened": 200,
+     "openNewestMs": 0.03449999999997999,
+     "compareMs": 18.88130000000001,
+     "compared": 60,
+     "marked": 34337,
+     "searchMs": 15.546299999999974,
+     "file": {
+      "plain": 11338727,
+      "packed": 3892680,
+      "long": 183961
+     },
+     "answer": "1e837fbc1db8ecc5"
+    },
+    {
+     "calibration": [
+      49.8451,
+      48.61809999999991
+     ],
+     "editUs": 2.4578057805780587,
+     "bytes": 12021558,
+     "openMs": 0.09770000000003165,
+     "opened": 200,
+     "openNewestMs": 0.02470000000005257,
+     "compareMs": 17.935600000000022,
+     "compared": 60,
+     "marked": 34337,
+     "searchMs": 13.67100000000005,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 11338727,
+      "packed": 3892680,
+      "long": 183961
+     }
+    },
+    {
+     "calibration": [
+      51.95980000000003,
+      48.77209999999968
+     ],
+     "editUs": 2.7416241624162416,
+     "bytes": 12020334,
+     "openMs": 0.10340000000007876,
+     "opened": 200,
+     "openNewestMs": 0.023500000000012733,
+     "compareMs": 18.706199999999967,
+     "compared": 60,
+     "marked": 34337,
+     "searchMs": 14.028199999999742,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 11338727,
+      "packed": 3892680,
+      "long": 183961
+     }
+    },
+    {
+     "calibration": [
+      51.655100000000004,
+      50.17589999999973
+     ],
+     "editUs": 3.388458845884581,
+     "bytes": 12021558,
+     "openMs": 0.1106000000000904,
+     "opened": 200,
+     "openNewestMs": 0.038300000000049295,
+     "compareMs": 20.315099999999802,
+     "compared": 60,
+     "marked": 34337,
+     "searchMs": 14.097999999999956,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 11338727,
+      "packed": 3892680,
+      "long": 183961
+     }
+    },
+    {
+     "calibration": [
+      52.08370000000002,
+      50.98190000000022
+     ],
+     "editUs": 2.8400340034003437,
+     "bytes": 12021782,
+     "openMs": 0.09839999999996962,
+     "opened": 200,
+     "openNewestMs": 0.031000000000062755,
+     "compareMs": 19.253000000000156,
+     "compared": 60,
+     "marked": 34337,
+     "searchMs": 14.452300000000378,
+     "answer": "1e837fbc1db8ecc5",
+     "file": {
+      "plain": 11338727,
+      "packed": 3892680,
+      "long": 183961
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 1000000,
+   "versions": 100,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      51.01079999999996,
+      49.15319999999997
+     ],
+     "editUs": 18.565656565656216,
+     "bytes": 2871400,
+     "openMs": 0.2884999999999991,
+     "opened": 200,
+     "openNewestMs": 0.23630000000002838,
+     "compareMs": 0.34810000000004493,
+     "compared": 60,
+     "marked": 366,
+     "searchMs": 2.0044000000000324,
+     "file": {
+      "plain": 1743594,
+      "packed": 593621,
+      "long": 206025
+     },
+     "answer": "6d8e026b1523fdca"
+    },
+    {
+     "calibration": [
+      49.79250000000002,
+      49.202499999999986
+     ],
+     "editUs": 17.97777777777801,
+     "bytes": 2866568,
+     "openMs": 0.2755000000000791,
+     "opened": 200,
+     "openNewestMs": 0.28120000000001255,
+     "compareMs": 0.34350000000006276,
+     "compared": 60,
+     "marked": 366,
+     "searchMs": 1.9225999999999885,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 1743594,
+      "packed": 593621,
+      "long": 206025
+     }
+    },
+    {
+     "calibration": [
+      48.25799999999998,
+      48.2894
+     ],
+     "editUs": 17.128282828282707,
+     "bytes": 2871336,
+     "openMs": 0.23899999999991905,
+     "opened": 200,
+     "openNewestMs": 0.2300999999999931,
+     "compareMs": 0.34229999999990923,
+     "compared": 60,
+     "marked": 366,
+     "searchMs": 1.9187999999999192,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 1743594,
+      "packed": 593621,
+      "long": 206025
+     }
+    },
+    {
+     "calibration": [
+      49.98970000000003,
+      49.301000000000045
+     ],
+     "editUs": 24.751515151514596,
+     "bytes": 2871800,
+     "openMs": 0.28350000000000364,
+     "opened": 200,
+     "openNewestMs": 0.2837000000000671,
+     "compareMs": 0.3492999999999711,
+     "compared": 60,
+     "marked": 366,
+     "searchMs": 1.9080000000000155,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 1743594,
+      "packed": 593621,
+      "long": 206025
+     }
+    },
+    {
+     "calibration": [
+      49.315800000000024,
+      47.58870000000002
+     ],
+     "editUs": 18.143434343434333,
+     "bytes": 2867536,
+     "openMs": 0.2806999999999107,
+     "opened": 200,
+     "openNewestMs": 0.22900000000004184,
+     "compareMs": 0.33769999999992706,
+     "compared": 60,
+     "marked": 366,
+     "searchMs": 1.9548000000000911,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 1743594,
+      "packed": 593621,
+      "long": 206025
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 1000000,
+   "versions": 100,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      51.86940000000004,
+      49.54110000000003
+     ],
+     "editUs": 260.60101010100976,
+     "bytes": 100035160,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00010000000008858478,
+     "compareMs": 2.4560000000000173,
+     "compared": 60,
+     "marked": 636,
+     "searchMs": 86.67449999999997,
+     "file": {
+      "plain": 101614969,
+      "packed": 35411383,
+      "long": 20742
+     },
+     "answer": "6d8e026b1523fdca"
+    },
+    {
+     "calibration": [
+      51.3064,
+      48.770599999999945
+     ],
+     "editUs": 254.67575757575747,
+     "bytes": 100035160,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 2.3793000000000575,
+     "compared": 60,
+     "marked": 636,
+     "searchMs": 85.80359999999996,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 101614969,
+      "packed": 35411383,
+      "long": 20742
+     }
+    },
+    {
+     "calibration": [
+      49.68979999999999,
+      49.273199999999974
+     ],
+     "editUs": 253.2636363636359,
+     "bytes": 100035160,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 2.4391999999999143,
+     "compared": 60,
+     "marked": 636,
+     "searchMs": 86.4488,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 101614969,
+      "packed": 35411383,
+      "long": 20742
+     }
+    },
+    {
+     "calibration": [
+      50.324599999999975,
+      48.980699999999956
+     ],
+     "editUs": 257.02626262626274,
+     "bytes": 100039808,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 2.424099999999953,
+     "compared": 60,
+     "marked": 636,
+     "searchMs": 86.62800000000004,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 101614969,
+      "packed": 35411383,
+      "long": 20742
+     }
+    },
+    {
+     "calibration": [
+      49.875099999999975,
+      49.57540000000006
+     ],
+     "editUs": 261.3060606060601,
+     "bytes": 100039760,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00009999999997489795,
+     "compareMs": 2.4443999999999733,
+     "compared": 60,
+     "marked": 636,
+     "searchMs": 85.56079999999997,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 101614969,
+      "packed": 35411383,
+      "long": 20742
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 1000000,
+   "versions": 100,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      49.92519999999996,
+      49.613699999999994
+     ],
+     "editUs": 9.634343434343446,
+     "bytes": 2111724,
+     "openMs": 0.4017000000000053,
+     "opened": 200,
+     "openNewestMs": 0.01779999999996562,
+     "compareMs": 3.4174999999999045,
+     "compared": 60,
+     "marked": 636,
+     "searchMs": 1.8365999999999758,
+     "file": {
+      "plain": 1018564,
+      "packed": 359236,
+      "long": 15823
+     },
+     "answer": "6d8e026b1523fdca"
+    },
+    {
+     "calibration": [
+      49.059500000000014,
+      48.252700000000004
+     ],
+     "editUs": 9.527272727272054,
+     "bytes": 2111724,
+     "openMs": 0.407799999999952,
+     "opened": 200,
+     "openNewestMs": 0.017600000000015825,
+     "compareMs": 3.3614000000000033,
+     "compared": 60,
+     "marked": 636,
+     "searchMs": 1.7776000000000067,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 1018564,
+      "packed": 359236,
+      "long": 15823
+     }
+    },
+    {
+     "calibration": [
+      48.65429999999998,
+      48.51409999999987
+     ],
+     "editUs": 9.350505050505113,
+     "bytes": 2111724,
+     "openMs": 0.3716999999999189,
+     "opened": 200,
+     "openNewestMs": 0.01999999999998181,
+     "compareMs": 3.431100000000015,
+     "compared": 60,
+     "marked": 636,
+     "searchMs": 1.7869999999999209,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 1018564,
+      "packed": 359236,
+      "long": 15823
+     }
+    },
+    {
+     "calibration": [
+      50.7697,
+      48.478399999999965
+     ],
+     "editUs": 9.236363636363642,
+     "bytes": 2111724,
+     "openMs": 0.3727999999999838,
+     "opened": 200,
+     "openNewestMs": 0.028500000000008185,
+     "compareMs": 3.2712999999999965,
+     "compared": 60,
+     "marked": 636,
+     "searchMs": 1.9320999999999913,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 1018564,
+      "packed": 359236,
+      "long": 15823
+     }
+    },
+    {
+     "calibration": [
+      48.89779999999996,
+      48.07569999999998
+     ],
+     "editUs": 9.325252525252036,
+     "bytes": 2111724,
+     "openMs": 0.38369999999997617,
+     "opened": 200,
+     "openNewestMs": 0.01759999999990214,
+     "compareMs": 3.4873999999999796,
+     "compared": 60,
+     "marked": 636,
+     "searchMs": 1.7576999999999998,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 1018564,
+      "packed": 359236,
+      "long": 15823
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 1000000,
+   "versions": 100,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      50.510099999999966,
+      49.40279999999984
+     ],
+     "editUs": 9.366666666667266,
+     "bytes": 2111724,
+     "openMs": 0.38630000000000564,
+     "opened": 200,
+     "openNewestMs": 0.031799999999975626,
+     "compareMs": 3.467700000000036,
+     "compared": 60,
+     "marked": 636,
+     "searchMs": 1.7764000000000806,
+     "file": {
+      "plain": 1018564,
+      "packed": 359236,
+      "long": 15823
+     },
+     "answer": "6d8e026b1523fdca"
+    },
+    {
+     "calibration": [
+      50.184000000000026,
+      48.16229999999996
+     ],
+     "editUs": 9.282828282828108,
+     "bytes": 2111724,
+     "openMs": 0.3935000000000173,
+     "opened": 200,
+     "openNewestMs": 0.017399999999952342,
+     "compareMs": 3.5570000000000164,
+     "compared": 60,
+     "marked": 636,
+     "searchMs": 1.8600000000000136,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 1018564,
+      "packed": 359236,
+      "long": 15823
+     }
+    },
+    {
+     "calibration": [
+      49.15100000000001,
+      49.26220000000012
+     ],
+     "editUs": 11.279797979798355,
+     "bytes": 2111724,
+     "openMs": 0.3894000000000233,
+     "opened": 200,
+     "openNewestMs": 0.019000000000005457,
+     "compareMs": 3.602700000000027,
+     "compared": 60,
+     "marked": 636,
+     "searchMs": 1.8222000000000662,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 1018564,
+      "packed": 359236,
+      "long": 15823
+     }
+    },
+    {
+     "calibration": [
+      48.730500000000006,
+      49.689700000000016
+     ],
+     "editUs": 9.56666666666644,
+     "bytes": 2111724,
+     "openMs": 0.38610000000005584,
+     "opened": 200,
+     "openNewestMs": 0.017200000000002547,
+     "compareMs": 3.516999999999939,
+     "compared": 60,
+     "marked": 636,
+     "searchMs": 2.4120000000000346,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 1018564,
+      "packed": 359236,
+      "long": 15823
+     }
+    },
+    {
+     "calibration": [
+      49.44569999999999,
+      48.75489999999991
+     ],
+     "editUs": 9.437373737372665,
+     "bytes": 2111724,
+     "openMs": 0.40989999999999327,
+     "opened": 200,
+     "openNewestMs": 0.01999999999998181,
+     "compareMs": 3.37620000000004,
+     "compared": 60,
+     "marked": 636,
+     "searchMs": 1.7632999999999583,
+     "answer": "6d8e026b1523fdca",
+     "file": {
+      "plain": 1018564,
+      "packed": 359236,
+      "long": 15823
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 1000000,
+   "versions": 1000,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      49.94200000000001,
+      52.54239999999993
+     ],
+     "editUs": 12.260060060060045,
+     "bytes": 5606312,
+     "openMs": 0.3947000000000571,
+     "opened": 200,
+     "openNewestMs": 0.3631000000000313,
+     "compareMs": 2.5306000000000495,
+     "compared": 60,
+     "marked": 3347,
+     "searchMs": 6.215599999999995,
+     "file": {
+      "plain": 3509183,
+      "packed": 1096681,
+      "long": 600641
+     },
+     "answer": "de12963c0aa4fc99"
+    },
+    {
+     "calibration": [
+      49.139899999999955,
+      48.39250000000004
+     ],
+     "editUs": 12.698398398398396,
+     "bytes": 5606328,
+     "openMs": 0.3775999999999158,
+     "opened": 200,
+     "openNewestMs": 0.37789999999995416,
+     "compareMs": 2.6381999999999834,
+     "compared": 60,
+     "marked": 3347,
+     "searchMs": 9.01120000000003,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 3509183,
+      "packed": 1096681,
+      "long": 600641
+     }
+    },
+    {
+     "calibration": [
+      50.2174,
+      49.164999999999964
+     ],
+     "editUs": 13.485585585585653,
+     "bytes": 5606160,
+     "openMs": 0.37399999999990996,
+     "opened": 200,
+     "openNewestMs": 0.36599999999998545,
+     "compareMs": 2.8018999999999323,
+     "compared": 60,
+     "marked": 3347,
+     "searchMs": 6.588000000000079,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 3509183,
+      "packed": 1096681,
+      "long": 600641
+     }
+    },
+    {
+     "calibration": [
+      50.188000000000045,
+      48.79589999999985
+     ],
+     "editUs": 15.57257257257259,
+     "bytes": 5606160,
+     "openMs": 0.3513999999998987,
+     "opened": 200,
+     "openNewestMs": 0.34579999999994016,
+     "compareMs": 2.8473000000000184,
+     "compared": 60,
+     "marked": 3347,
+     "searchMs": 6.386899999999969,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 3509183,
+      "packed": 1096681,
+      "long": 600641
+     }
+    },
+    {
+     "calibration": [
+      52.192800000000034,
+      50.29469999999992
+     ],
+     "editUs": 12.702002002002004,
+     "bytes": 5606096,
+     "openMs": 0.3573999999999842,
+     "opened": 200,
+     "openNewestMs": 0.36219999999991614,
+     "compareMs": 2.7591999999999643,
+     "compared": 60,
+     "marked": 3347,
+     "searchMs": 6.299900000000093,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 3509183,
+      "packed": 1096681,
+      "long": 600641
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 1000000,
+   "versions": 1000,
+   "method": "copies",
+   "runs": [
+    {
+     "calibration": [
+      49.058899999999994,
+      48.809600000000046
+     ],
+     "editUs": 259.5733733733734,
+     "bytes": 1000871848,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.00020000000006348273,
+     "compareMs": 5.657900000000041,
+     "compared": 60,
+     "marked": 4970,
+     "searchMs": 881.8953000000001,
+     "file": {
+      "plain": 1016913933,
+      "packed": 355122926,
+      "long": 147401
+     },
+     "answer": "de12963c0aa4fc99"
+    },
+    {
+     "calibration": [
+      51.392499999999984,
+      56.63700000000017
+     ],
+     "editUs": 302.59239239239236,
+     "bytes": 1000871848,
+     "openMs": 0.0001999999999497959,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 6.405399999999872,
+     "compared": 60,
+     "marked": 4970,
+     "searchMs": 1155.1791,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 1016913933,
+      "packed": 355122926,
+      "long": 147401
+     }
+    },
+    {
+     "calibration": [
+      54.50369999999998,
+      50.60680000000002
+     ],
+     "editUs": 261.3750750750751,
+     "bytes": 1000868016,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 5.149400000000014,
+     "compared": 60,
+     "marked": 4970,
+     "searchMs": 874.8523999999998,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 1016913933,
+      "packed": 355122926,
+      "long": 147401
+     }
+    },
+    {
+     "calibration": [
+      49.10590000000002,
+      48.29190000000017
+     ],
+     "editUs": 295.81801801801805,
+     "bytes": 1000868016,
+     "openMs": 0.00029999999992469384,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 6.393699999999853,
+     "compared": 60,
+     "marked": 4970,
+     "searchMs": 864.2287999999999,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 1016913933,
+      "packed": 355122926,
+      "long": 147401
+     }
+    },
+    {
+     "calibration": [
+      49.81280000000004,
+      50.183700000000044
+     ],
+     "editUs": 271.95405405405404,
+     "bytes": 1000868016,
+     "openMs": 0.00020000000006348273,
+     "opened": 200,
+     "openNewestMs": 0.0001999999999497959,
+     "compareMs": 5.822599999999966,
+     "compared": 60,
+     "marked": 4970,
+     "searchMs": 888.0160000000003,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 1016913933,
+      "packed": 355122926,
+      "long": 147401
+     }
+    }
+   ],
+   "repeated": 1,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 1000000,
+   "versions": 1000,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      54.03409999999997,
+      50.25599999999986
+     ],
+     "editUs": 9.519919919919925,
+     "bytes": 2206044,
+     "openMs": 1.3516000000000759,
+     "opened": 200,
+     "openNewestMs": 0.019499999999993634,
+     "compareMs": 8.847899999999981,
+     "compared": 60,
+     "marked": 4970,
+     "searchMs": 8.648799999999937,
+     "file": {
+      "plain": 1042537,
+      "packed": 368245,
+      "long": 24650
+     },
+     "answer": "de12963c0aa4fc99"
+    },
+    {
+     "calibration": [
+      49.67670000000004,
+      57.38540000000012
+     ],
+     "editUs": 8.6247247247248,
+     "bytes": 2206100,
+     "openMs": 1.3437999999999874,
+     "opened": 200,
+     "openNewestMs": 0.018699999999967076,
+     "compareMs": 10.123199999999997,
+     "compared": 60,
+     "marked": 4970,
+     "searchMs": 13.730199999999968,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 1042537,
+      "packed": 368245,
+      "long": 24650
+     }
+    },
+    {
+     "calibration": [
+      49.45760000000001,
+      50.003299999999854
+     ],
+     "editUs": 8.443843843843801,
+     "bytes": 2206100,
+     "openMs": 1.2907000000000153,
+     "opened": 200,
+     "openNewestMs": 0.019000000000005457,
+     "compareMs": 8.795500000000061,
+     "compared": 60,
+     "marked": 4970,
+     "searchMs": 10.496099999999842,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 1042537,
+      "packed": 368245,
+      "long": 24650
+     }
+    },
+    {
+     "calibration": [
+      54.24530000000004,
+      49.12580000000003
+     ],
+     "editUs": 8.044244244244252,
+     "bytes": 2206044,
+     "openMs": 1.330600000000004,
+     "opened": 200,
+     "openNewestMs": 0.024400000000014188,
+     "compareMs": 9.868099999999913,
+     "compared": 60,
+     "marked": 4970,
+     "searchMs": 10.51319999999987,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 1042537,
+      "packed": 368245,
+      "long": 24650
+     }
+    },
+    {
+     "calibration": [
+      50.85800000000006,
+      52.121399999999994
+     ],
+     "editUs": 8.005005005005076,
+     "bytes": 2206044,
+     "openMs": 1.4323000000000548,
+     "opened": 200,
+     "openNewestMs": 0.019900000000006912,
+     "compareMs": 9.7670999999998,
+     "compared": 60,
+     "marked": 4970,
+     "searchMs": 11.04970000000003,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 1042537,
+      "packed": 368245,
+      "long": 24650
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 1000000,
+   "versions": 1000,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      50.56110000000001,
+      53.31989999999996
+     ],
+     "editUs": 9.45905905905909,
+     "bytes": 11216036,
+     "openMs": 0.616100000000074,
+     "opened": 200,
+     "openNewestMs": 0.05520000000001346,
+     "compareMs": 6.595700000000079,
+     "compared": 60,
+     "marked": 4970,
+     "searchMs": 10.457699999999932,
+     "file": {
+      "plain": 10195024,
+      "packed": 3568503,
+      "long": 49396
+     },
+     "answer": "de12963c0aa4fc99"
+    },
+    {
+     "calibration": [
+      50.24849999999998,
+      50.0467000000001
+     ],
+     "editUs": 9.822822822822925,
+     "bytes": 11213780,
+     "openMs": 0.6121999999999161,
+     "opened": 200,
+     "openNewestMs": 0.07159999999998945,
+     "compareMs": 6.794100000000071,
+     "compared": 60,
+     "marked": 4970,
+     "searchMs": 10.746499999999969,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 10195024,
+      "packed": 3568503,
+      "long": 49396
+     }
+    },
+    {
+     "calibration": [
+      54.22729999999996,
+      48.72700000000009
+     ],
+     "editUs": 13.179179179179235,
+     "bytes": 11213780,
+     "openMs": 0.6387999999999465,
+     "opened": 200,
+     "openNewestMs": 0.0905999999999949,
+     "compareMs": 6.961500000000115,
+     "compared": 60,
+     "marked": 4970,
+     "searchMs": 10.8603999999998,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 10195024,
+      "packed": 3568503,
+      "long": 49396
+     }
+    },
+    {
+     "calibration": [
+      50.21469999999994,
+      49.74939999999992
+     ],
+     "editUs": 9.561061061061094,
+     "bytes": 11213748,
+     "openMs": 0.5860000000000127,
+     "opened": 200,
+     "openNewestMs": 0.05269999999995889,
+     "compareMs": 6.783399999999915,
+     "compared": 60,
+     "marked": 4970,
+     "searchMs": 10.77430000000004,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 10195024,
+      "packed": 3568503,
+      "long": 49396
+     }
+    },
+    {
+     "calibration": [
+      49.119099999999946,
+      57.3904
+     ],
+     "editUs": 12.087887887887847,
+     "bytes": 11213748,
+     "openMs": 0.643100000000004,
+     "opened": 200,
+     "openNewestMs": 0.05510000000003856,
+     "compareMs": 7.808400000000006,
+     "compared": 60,
+     "marked": 4970,
+     "searchMs": 11.07549999999992,
+     "answer": "de12963c0aa4fc99",
+     "file": {
+      "plain": 10195024,
+      "packed": 3568503,
+      "long": 49396
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 1000000,
+   "versions": 10000,
+   "method": "ours",
+   "runs": [
+    {
+     "calibration": [
+      58.94459999999992,
+      48.25700000000006
+     ],
+     "editUs": 11.768676867686777,
+     "bytes": 30466800,
+     "openMs": 1.0266000000000304,
+     "opened": 200,
+     "openNewestMs": 1.2687000000000808,
+     "compareMs": 17.60069999999996,
+     "compared": 60,
+     "marked": 22945,
+     "searchMs": 58.27270000000044,
+     "file": {
+      "plain": 20309413,
+      "packed": 5799285,
+      "long": 4385252
+     },
+     "answer": "b9072a1495d2dcd7"
+    },
+    {
+     "calibration": [
+      50.976,
+      49.0600000000004
+     ],
+     "editUs": 9.543934393439343,
+     "bytes": 30468720,
+     "openMs": 0.5885999999999285,
+     "opened": 200,
+     "openNewestMs": 0.52800000000002,
+     "compareMs": 16.04029999999989,
+     "compared": 60,
+     "marked": 22945,
+     "searchMs": 54.763400000000274,
+     "answer": "b9072a1495d2dcd7",
+     "file": {
+      "plain": 20309413,
+      "packed": 5799285,
+      "long": 4385252
+     }
+    },
+    {
+     "calibration": [
+      51.15459999999996,
+      55.61630000000014
+     ],
+     "editUs": 10.585898589858983,
+     "bytes": 30467640,
+     "openMs": 0.6084999999999354,
+     "opened": 200,
+     "openNewestMs": 0.5293000000000347,
+     "compareMs": 16.48770000000013,
+     "compared": 60,
+     "marked": 22945,
+     "searchMs": 57.99489999999969,
+     "answer": "b9072a1495d2dcd7",
+     "file": {
+      "plain": 20309413,
+      "packed": 5799285,
+      "long": 4385252
+     }
+    },
+    {
+     "calibration": [
+      52.287300000000016,
+      49.16830000000027
+     ],
+     "editUs": 10.279337933793379,
+     "bytes": 30467792,
+     "openMs": 0.6713000000000875,
+     "opened": 200,
+     "openNewestMs": 0.695699999999988,
+     "compareMs": 16.41749999999979,
+     "compared": 60,
+     "marked": 22945,
+     "searchMs": 55.11110000000008,
+     "answer": "b9072a1495d2dcd7",
+     "file": {
+      "plain": 20309413,
+      "packed": 5799285,
+      "long": 4385252
+     }
+    },
+    {
+     "calibration": [
+      50.75399999999996,
+      60.46589999999969
+     ],
+     "editUs": 9.388618861886188,
+     "bytes": 30467712,
+     "openMs": 0.6041000000000167,
+     "opened": 200,
+     "openNewestMs": 0.5267000000000053,
+     "compareMs": 16.889599999999973,
+     "compared": 60,
+     "marked": 22945,
+     "searchMs": 54.380899999999656,
+     "answer": "b9072a1495d2dcd7",
+     "file": {
+      "plain": 20309413,
+      "packed": 5799285,
+      "long": 4385252
+     }
+    }
+   ],
+   "repeated": 1,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 1000000,
+   "versions": 10000,
+   "method": "copies",
+   "runs": [],
+   "repeated": 0,
+   "disturbed": 0,
+   "calculated": {
+    "bytes": 10008680160,
+    "why": "would need about 10 GB"
+   }
+  },
+  {
+   "trace": "scattered",
+   "size": 1000000,
+   "versions": 10000,
+   "method": "changes",
+   "runs": [
+    {
+     "calibration": [
+      51.38389999999998,
+      49.02800000000025
+     ],
+     "editUs": 10.154875487548752,
+     "bytes": 3175100,
+     "openMs": 10.301600000000008,
+     "opened": 200,
+     "openNewestMs": 0.06209999999964566,
+     "compareMs": 103.22030000000086,
+     "compared": 51,
+     "marked": 29707,
+     "searchMs": 91.78600000000006,
+     "file": {
+      "plain": 1290274,
+      "packed": 459059,
+      "long": 113071
+     },
+     "answer": "b9072a1495d2dcd7"
+    },
+    {
+     "calibration": [
+      54.14789999999999,
+      49.925499999999374
+     ],
+     "editUs": 10.979267926792678,
+     "bytes": 3175100,
+     "openMs": 9.883800000000065,
+     "opened": 200,
+     "openNewestMs": 0.058800000000246655,
+     "compareMs": 89.15639999999985,
+     "compared": 54,
+     "marked": 29707,
+     "searchMs": 95.95899999999892,
+     "answer": "b9072a1495d2dcd7",
+     "file": {
+      "plain": 1290274,
+      "packed": 459059,
+      "long": 113071
+     }
+    },
+    {
+     "calibration": [
+      49.7047,
+      48.92979999999989
+     ],
+     "editUs": 9.904740474047408,
+     "bytes": 3176524,
+     "openMs": 9.464799999999968,
+     "opened": 200,
+     "openNewestMs": 0.058399999999892316,
+     "compareMs": 99.85120000000097,
+     "compared": 55,
+     "marked": 29707,
+     "searchMs": 93.41640000000007,
+     "answer": "b9072a1495d2dcd7",
+     "file": {
+      "plain": 1290274,
+      "packed": 459059,
+      "long": 113071
+     }
+    },
+    {
+     "calibration": [
+      50.16229999999996,
+      50.13979999999901
+     ],
+     "editUs": 9.944074407440741,
+     "bytes": 3176524,
+     "openMs": 9.604800000000068,
+     "opened": 200,
+     "openNewestMs": 0.08410000000003492,
+     "compareMs": 98.39789999999994,
+     "compared": 56,
+     "marked": 29707,
+     "searchMs": 95.09000000000015,
+     "answer": "b9072a1495d2dcd7",
+     "file": {
+      "plain": 1290274,
+      "packed": 459059,
+      "long": 113071
+     }
+    },
+    {
+     "calibration": [
+      51.0138,
+      49.71510000000126
+     ],
+     "editUs": 10.89307930793079,
+     "bytes": 3175212,
+     "openMs": 11.064399999999978,
+     "opened": 200,
+     "openNewestMs": 0.07650000000012369,
+     "compareMs": 100.21140000000014,
+     "compared": 55,
+     "marked": 29707,
+     "searchMs": 91.24339999999938,
+     "answer": "b9072a1495d2dcd7",
+     "file": {
+      "plain": 1290274,
+      "packed": 459059,
+      "long": 113071
+     }
+    }
+   ],
+   "repeated": 1,
+   "disturbed": 0
+  },
+  {
+   "trace": "scattered",
+   "size": 1000000,
+   "versions": 10000,
+   "method": "changes100",
+   "runs": [
+    {
+     "calibration": [
+      49.5206,
+      50.782500000001164
+     ],
+     "editUs": 12.210661066106606,
+     "bytes": 105798188,
+     "openMs": 0.6031999999999016,
+     "opened": 200,
+     "openNewestMs": 0.19030000000009295,
+     "compareMs": 80.35019999999986,
+     "compared": 60,
+     "marked": 29707,
+     "searchMs": 132.38780000000042,
+     "file": {
+      "plain": 105550329,
+      "packed": 37283420,
+      "long": 535794
+     },
+     "answer": "b9072a1495d2dcd7"
+    },
+    {
+     "calibration": [
+      52.001599999999996,
+      51.06390000000101
+     ],
+     "editUs": 11.681508150815072,
+     "bytes": 105798164,
+     "openMs": 0.6069999999999709,
+     "opened": 200,
+     "openNewestMs": 0.15709999999990032,
+     "compareMs": 75.69620000000032,
+     "compared": 60,
+     "marked": 29707,
+     "searchMs": 92.09819999999854,
+     "answer": "b9072a1495d2dcd7",
+     "file": {
+      "plain": 105550329,
+      "packed": 37283420,
+      "long": 535794
+     }
+    },
+    {
+     "calibration": [
+      49.670500000000004,
+      49.83380000000034
+     ],
+     "editUs": 11.764816481648163,
+     "bytes": 105798164,
+     "openMs": 0.6236000000000104,
+     "opened": 200,
+     "openNewestMs": 0.1430000000000291,
+     "compareMs": 77.99349999999959,
+     "compared": 60,
+     "marked": 29707,
+     "searchMs": 95.11479999999938,
+     "answer": "b9072a1495d2dcd7",
+     "file": {
+      "plain": 105550329,
+      "packed": 37283420,
+      "long": 535794
+     }
+    },
+    {
+     "calibration": [
+      53.75110000000001,
+      50.27170000000115
+     ],
+     "editUs": 11.862986298629869,
+     "bytes": 105798164,
+     "openMs": 0.6391999999999598,
+     "opened": 200,
+     "openNewestMs": 0.1594000000000051,
+     "compareMs": 77.8798999999999,
+     "compared": 60,
+     "marked": 29707,
+     "searchMs": 92.98729999999887,
+     "answer": "b9072a1495d2dcd7",
+     "file": {
+      "plain": 105550329,
+      "packed": 37283420,
+      "long": 535794
+     }
+    },
+    {
+     "calibration": [
+      49.20400000000001,
+      50.10599999999977
+     ],
+     "editUs": 12.292209220922082,
+     "bytes": 105798132,
+     "openMs": 0.6354999999999791,
+     "opened": 200,
+     "openNewestMs": 0.16609999999991487,
+     "compareMs": 85.65650000000005,
+     "compared": 60,
+     "marked": 29707,
+     "searchMs": 93.35519999999997,
+     "answer": "b9072a1495d2dcd7",
+     "file": {
+      "plain": 105550329,
+      "packed": 37283420,
+      "long": 535794
+     }
+    }
+   ],
+   "repeated": 0,
+   "disturbed": 0
+  }
+ ]
+}
