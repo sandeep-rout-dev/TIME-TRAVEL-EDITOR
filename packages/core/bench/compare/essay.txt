@@ -130,11 +130,11 @@ Every rope node remembers the version that created it (its birth stamp). Version
 
 That turns "which parts did not change?" into a number comparison. To compare A with its descendant B:
 
-Walk B from the root. Stop at any node with birth ≤ A: that whole subtree is shared. Remember it.
+Walk B from the root. Stop at any node with birth at most A: that whole subtree is shared. Remember it.
 Walk A. Stop at those remembered nodes.
 What lies between consecutive shared subtrees is what changed.
 
-Only nodes on edited paths are visited. In the benchmark, a typical parent → child diff of a 1 MB document visited 48 nodes.
+Only nodes on edited paths are visited. In the benchmark, a typical parent to child diff of a 1 MB document visited 48 nodes.
 
 Making it precise: Myers
 
@@ -144,9 +144,9 @@ Picture a grid with A along one axis and B along the other. Moving right deletes
 
 Different branches: go through the common ancestor
 
-For A and B on different branches, find their lowest common ancestor L (binary lifting, Phase 2). L→A and L→B are each ancestor diffs. Put both lists of changes on L's ruler and group those that overlap or touch into regions:
+For A and B on different branches, find their lowest common ancestor L (binary lifting, Phase 2). LtoA and LtoB are each ancestor diffs. Put both lists of changes on L's ruler and group those that overlap or touch into regions:
 
-Diff A → B reads each region's text in A and in B.
+Diff A to B reads each region's text in A and in B.
 Merge decides per region:
 
 Merging the same branch twice. The base must be the *last merge*, not the original split. Otherwise, changes merged earlier look new again and can conflict with later edits. A merge version has two parents, so mergeBase follows both. Parents always have smaller ids than children, so it scans ids downwards and stops at the first version reached from both sides.
@@ -155,7 +155,7 @@ Search through time
 
 To find "when did *needle* appear?", the slow way scans every version in full.
 
-The fast way: a match that an edit could create or destroy must lie entirely within q−1 characters of that edit, where q is the query length. So:
+The fast way: a match that an edit could create or destroy must lie entirely within q-1 characters of that edit, where q is the query length. So:
 
 Windows that overlap are joined first, so no match is counted twice. Every version needs only a few small searches.
 
@@ -170,16 +170,16 @@ n = characters, k = edited spots between two versions, M = leaf size (256), q = 
 5 interview questions
 
 1. How is your diff faster than Myers?
-Myers must at least scan both texts, which is O(n) for 1 MB. Mine knows which subtrees are shared, using birth stamps, and skips them, so it only runs Myers inside the regions that changed. A parent → child diff of a 1 MB document took about 0.1 ms against about 2 ms for Myers. Random pairs took about 3 ms against about 400 ms, and Myers gave up on 16 of 40 pairs.
+Myers must at least scan both texts, which is O(n) for 1 MB. Mine knows which subtrees are shared, using birth stamps, and skips them, so it only runs Myers inside the regions that changed. A parent to child diff of a 1 MB document took about 0.1 ms against about 2 ms for Myers. Random pairs took about 3 ms against about 400 ms, and Myers gave up on 16 of 40 pairs.
 
 2. Is your diff as good as Myers?
-For parent → child it found exactly the same number of edits (776 against 776). Across distant versions it was 0.8% larger, because regions are aligned on shared subtrees first rather than globally. A property test checks that my diff is never *smaller* than Myers' minimum, which would mean one of them is wrong.
+For parent to child it found exactly the same number of edits (776 against 776). Across distant versions it was 0.8% larger, because regions are aligned on shared subtrees first rather than globally. A property test checks that my diff is never *smaller* than Myers' minimum, which would mean one of them is wrong.
 
 3. Why is the birth-stamp rule true, and when would it break?
 A child's rope is made from its parent's by path copying, and new nodes get the child's id. Ids only grow. So a node with an old stamp in B was inherited along B's ancestry. If it was born before A, and A is on that ancestry, it was in A. It would break if we reused nodes from elsewhere, for example by hash-consing. That is why we skipped hash-consing.
 
 4. How do you count matches in every version without scanning each one?
-Each version's count is its parent's plus a delta. Only matches within q−1 characters of an edit can change, so I count inside those windows before and after. Overlapping windows are merged to avoid double counting; a planted bug that removed the merging was caught by a test. It was about 220–430× faster across 7,652 versions.
+Each version's count is its parent's plus a delta. Only matches within q-1 characters of an edit can change, so I count inside those windows before and after. Overlapping windows are merged to avoid double counting; a planted bug that removed the merging was caught by a test. It was about 220-430× faster across 7,652 versions.
 
 5. How does your three-way merge decide conflicts?
 It finds the newest version both sides already include, counting earlier merges, and lines up both sides' changes on that version's text. A region changed by one side is taken, and identical changes are taken once. Different changes to the same or touching region are conflicts, resolved explicitly: ours, theirs, both, or new text. Merged text keeps its original authors for blame.
@@ -218,7 +218,7 @@ On load, hashes are recomputed bottom-up and compared. A change anywhere below c
 
 Recovering from damage
 
-Version ids are also birth stamps, so they can't be renumbered. The loader keeps versions 0, 1, 2 … up to the first bad one and reports the rest. The dropped records are moved to a quarantine store before deletion, so nothing is destroyed silently.
+Version ids are also birth stamps, so they can't be renumbered. The loader keeps versions 0, 1, 2 ... up to the first bad one and reports the rest. The dropped records are moved to a quarantine store before deletion, so nothing is destroyed silently.
 
 Complexity
 
@@ -267,7 +267,7 @@ Only the engine remembers. When you type, the editor tells the engine what chang
 
 Example: one word, five events
 
-Typing नमस्ते with an input method, the browser reports:
+Typing namaste with an input method, the browser reports:
 
 To the old engine, each replacement looked like a new edit: 5 versions for one word. Now all updates of one composition carry the same number, and the open version remembers where the word starts and ends. An update inside that range joins it. One word, one version.
 
@@ -283,7 +283,7 @@ Laying out the map
 
 Each line occupies a span: from the version it branched off, to its last version or last merge. Lines whose spans don't overlap can share a row. This is interval partitioning: take lines by start, and give each the first free row.
 
-Zoomed out, 7,600 versions don't fit in 1,200 pixels. Versions are grouped in blocks of 1, 2, 4, 8 … ids, using the smallest block at least 10 px wide. Blocks start at fixed ids, so panning never changes the groups.
+Zoomed out, 7,600 versions don't fit in 1,200 pixels. Versions are grouped in blocks of 1, 2, 4, 8 ... ids, using the smallest block at least 10 px wide. Blocks start at fixed ids, so panning never changes the groups.
 
 Complexity
 
@@ -346,7 +346,7 @@ Two unrelated sentences share their spaces, so the shortest diff keeps every spa
 
 Searching between two frames
 
-Searching 7,600 versions takes 45–97 ms in one go, which would drop several frames. But one version takes at most 0.3 ms, because only the text near its edit is searched. So the search works for 4 ms, lets the browser draw, and continues. New versions are picked up the same way, so the results follow your writing.
+Searching 7,600 versions takes 45-97 ms in one go, which would drop several frames. But one version takes at most 0.3 ms, because only the text near its edit is searched. So the search works for 4 ms, lets the browser draw, and continues. New versions are picked up the same way, so the results follow your writing.
 
 Complexity
 
@@ -454,9 +454,9 @@ Letting an update take over at once: simpler, but it can break other open tabs.
 
 Phase 0: Research and gap analysis
 
-Research date: 8–9 December 2026. No code has been written yet.
+Research date: 8-9 December 2026. No code has been written yet.
 
-How to read the evidence. Statements with a link come from that page. Statements marked † are general knowledge that I did not confirm in this research. Statements marked *estimate* are calculations to be replaced by Phase 6 benchmarks. "Not found" means one search session did not find it; it does not prove that nothing exists.
+How to read the evidence. Statements with a link come from that page. Statements marked * are general knowledge that I did not confirm in this research. Statements marked *estimate* are calculations to be replaced by Phase 6 benchmarks. "Not found" means one search session did not find it; it does not prove that nothing exists.
 
 ---
 
@@ -484,13 +484,13 @@ Mainstream tools
 
 Close competitors (these matter most)
 
-Engines: Zed's rope is a copy-on-write B+ tree (chunks ≤ 128 characters). Loro offers time travel through a CRDT. sparkles PR 701 (D language) pairs persistent text with a branching undo tree. CodeMirror 6's own Text is already an immutable tree. Our engine is an educational from-scratch build, not an invention.
+Engines: Zed's rope is a copy-on-write B+ tree (chunks at most 128 characters). Loro offers time travel through a CRDT. sparkles PR 701 (D language) pairs persistent text with a branching undo tree. CodeMirror 6's own Text is already an immutable tree. Our engine is an educational from-scratch build, not an invention.
 
 ---
 
 Gap matrix
 
-✅ yes · 🟡 partial or limited · ❌ no · ? not verified. Cells without a source above are †. The last column is a *plan*, not a result.
+Y yes · P partial or limited · N no · ? not verified. Cells without a source above are *. The last column is a *plan*, not a result.
 
 Where the field is weak: mainstream tools are coarse, expiring and linear; undo trees are in expert tools and rarely merge or search; Git has the best queries but only on what you remembered to commit.
 
@@ -498,7 +498,7 @@ Where the field is weak: mainstream tools are coarse, expiring and linear; undo 
 
 Technical checks that change the plan
 
-4.1 "Memory stays tiny" is only half true. Path copying costs roughly a leaf plus about log n nodes per version: on the order of 1–2 KB on a 1 MB document (*estimate*). Over 10,000 versions that is 10–20 MB, against 10 GB for full snapshots. But a delta log needs only tens of bytes per edit and will beat us on memory. Its weakness is replay time when jumping. Our honest claim is the trade-off: near-snapshot jump speed at a tiny fraction of snapshot memory. Phase 6 must show deltas winning on memory.
+4.1 "Memory stays tiny" is only half true. Path copying costs roughly a leaf plus about log n nodes per version: on the order of 1-2 KB on a 1 MB document (*estimate*). Over 10,000 versions that is 10-20 MB, against 10 GB for full snapshots. But a delta log needs only tens of bytes per edit and will beat us on memory. Its weakness is replay time when jumping. Our honest claim is the trade-off: near-snapshot jump speed at a tiny fraction of snapshot memory. Phase 6 must show deltas winning on memory.
 
 4.2 O(1) jumps apply to the engine, not the screen. Swapping a root is O(1), but CodeMirror must still receive the text. We should send it only the structural diff; 60 fps is a target to test.
 

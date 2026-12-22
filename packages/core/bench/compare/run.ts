@@ -74,7 +74,7 @@ function once(method: MethodName, trace: string, size: number, versions: number)
 /** From the same trace with a tenth of the versions: copies grow in proportion to the text they hold. */
 function estimateCopies(results: Results, trace: string, size: number, versions: number): number {
   const smaller = results.cells.find((c) => c.trace === trace && c.size === size && c.versions === versions / 10 && c.method === 'copies' && c.runs.length > 0)
-  const perVersion = smaller ? median(smaller.runs.map((r) => r.bytes)) / smaller.versions : size * 2
+  const perVersion = smaller ? median(smaller.runs.map((r) => r.bytes)) / smaller.versions : size
   return perVersion * versions
 }
 

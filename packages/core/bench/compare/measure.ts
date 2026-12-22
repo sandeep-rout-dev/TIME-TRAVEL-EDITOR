@@ -12,11 +12,19 @@ import { essayTrace, scatteredTrace, type Trace } from './traces.ts'
 const [name, traceName, size, versions, seed] = [process.argv[2] as MethodName, process.argv[3]!, ...process.argv.slice(4, 7).map(Number)] as [MethodName, string, number, number, number]
 const make = traceName === 'essay' ? essayTrace : scatteredTrace
 const gc = (globalThis as { gc?: () => void }).gc!
+/**
+ * Memory in use once nothing more can be freed. Code and caches that are no longer used go only
+ * after several collections: freed between two readings, they would be taken off the method's bill.
+ */
 const memory = () => {
-  gc()
-  gc()
-  const m = process.memoryUsage()
-  return m.heapUsed + m.external + m.arrayBuffers
+  let low = Infinity
+  for (let same = 0; same < 8; same++) {
+    gc()
+    const m = process.memoryUsage()
+    const used = m.heapUsed + m.external // external includes array buffers
+    if (used < low - 2000) [low, same] = [used, 0]
+  }
+  return low
 }
 const now = () => performance.now()
 let random = seed
@@ -59,13 +67,14 @@ for (let i = 0; i < 3; i++) {
 }
 
 const calibration = median3(calibrate)
-const trace = make(size, versions, seed)
+const trace = JSON.parse(JSON.stringify(make(size, versions, seed))) as Trace // texts of its own, not parts of the essay
 const before = memory()
 const m = METHODS[name]()
 const t0 = now()
 build(m, trace)
 const editUs = ((now() - t0) * 1000) / trace.steps.length
 const bytes = memory() - before
+if (bytes < size) throw new Error(`${name} cannot hold ${size} letters in ${bytes} bytes: the memory reading is wrong`)
 
 const randomVersions = Array.from({ length: 200 }, () => pick(versions))
 const open = timeEach(randomVersions, (v) => m.open(v), 8000)

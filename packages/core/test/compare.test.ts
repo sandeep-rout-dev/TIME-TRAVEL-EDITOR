@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { METHODS, type MethodName, wordDiff } from '../bench/compare/methods.ts'
+import { METHODS, type MethodName, own, wordDiff } from '../bench/compare/methods.ts'
 import { essayTrace, scatteredTrace, type Trace } from '../bench/compare/traces.ts'
 import { applyChanges } from '../src/index.ts'
 import { tokenize } from '../src/diff.ts'
@@ -50,6 +50,25 @@ test.each(Object.keys(METHODS) as MethodName[])('%s counts matches that overlap'
   expect(m.count('aa')).toEqual([3, 4])
 })
 
+test.each(Object.keys(METHODS) as MethodName[])('%s counts matches that an edit joins or breaks', (name) => {
+  const text = (max: number) => fc.string({ unit: fc.constantFrom('a', 'b'), maxLength: max })
+  fc.assert(fc.property(text(12), fc.array(fc.tuple(fc.nat(), fc.nat(), fc.nat(4), text(3)), { maxLength: 12 }), text(4).filter(Boolean), (start, edits, q) => {
+    const m = METHODS[name]()
+    m.start(start)
+    const texts = [start]
+    for (const [p, at, cut, added] of edits) {
+      const parent = p % texts.length
+      const old = texts[parent]!
+      const from = at % (old.length + 1)
+      const to = Math.min(old.length, from + cut)
+      if (from === to && !added) continue
+      m.edit(parent, { from, to, text: added })
+      texts.push(old.slice(0, from) + added + old.slice(to))
+    }
+    expect(m.count(q)).toEqual(texts.map((x) => count(x, q)))
+  }), { numRuns: 300 })
+})
+
 // Rootline must not win because the others were written badly. Each margin is far wider than the
 // noise of a busy machine: the careless version would miss it many times over.
 describe('the simple methods are given their best form', () => {
@@ -69,6 +88,18 @@ describe('the simple methods are given their best form', () => {
     const m = built('copies', scatteredTrace(1_000_000, 20, 1))
     const copying = time(5, () => JSON.parse(JSON.stringify(m.open(5))))
     expect(time(2000, () => m.open(5))).toBeLessThan(copying / 10)
+  })
+  test('a real copy is made the quick way', () => {
+    const a = essayTrace(1_000_000, 2, 1).start
+    const edited = () => `${a.slice(0, 400_000)}x${a.slice(400_000)}`
+    expect(own(edited())).toBe(edited())
+    expect(time(5, () => own(edited()))).toBeLessThan(time(5, () => JSON.parse(JSON.stringify(edited()))) / 1.7)
+  })
+  test('a list of changes is searched around its edits, not all over again', () => {
+    const m = built('changes', scatteredTrace(500_000, 200, 1))
+    const text = m.open(199)
+    const once = time(3, () => text.split('the ').length)
+    expect(time(1, () => m.count('the '))).toBeLessThan(once * 200 / 2)
   })
   test('a list of changes keeps the newest text ready, and regular copies shorten the replay', () => {
     const t = essayTrace(20_000, 4000, 5)
@@ -107,6 +138,11 @@ describe('traces', () => {
     for (const x of long) expect(essay).toContain(x.trim())
     expect(t.steps.some((s) => s.change.to > s.change.from && s.change.text !== '')).toBe(true) // rewrites
   })
+  test('the sample text is plain letters, which cost a full copy one byte each', () => {
+    // A single arrow or emoji makes JavaScript store the whole copy with two bytes per letter.
+    const essay = readFileSync(new URL('../bench/compare/essay.txt', import.meta.url), 'utf8')
+    expect([...essay].filter((c) => c.charCodeAt(0) > 255)).toEqual([])
+  })
   test('scattered edits land all over the text', () => {
     const t = scatteredTrace(100_000, 1000, 2)
     const places = t.steps.map((s) => Math.floor(s.change.from / 10_000))
@@ -129,6 +165,7 @@ describe('the runner', () => {
     const copies = run('copies')
     const ours = run('ours')
     expect(copies.bytes).toBeGreaterThan(100_000 * 300 * 0.95)
+    expect(copies.bytes).toBeLessThan(100_000 * 300 * 1.1) // and no more than their text
     expect(ours.bytes).toBeLessThan(copies.bytes / 10)
     expect(ours.answer).toBe(copies.answer)
     // Rootline's own memory, measured a second time by a program that shares no code with the benchmark's.
@@ -144,6 +181,14 @@ describe('the runner', () => {
       gc(); gc(); console.log(process.memoryUsage().heapUsed - before + 0 * h.size)`], { encoding: 'utf8' }))
     expect(ours.bytes / again).toBeGreaterThan(0.75)
     expect(ours.bytes / again).toBeLessThan(1.35)
+  }, 120_000)
+
+  test('memory is what a list of changes must hold: two texts and its changes', async () => {
+    const { execFileSync } = await import('node:child_process')
+    const { bytes } = JSON.parse(execFileSync(process.execPath, ['--expose-gc', '--no-warnings', new URL('../bench/compare/measure.ts', import.meta.url).pathname.replace(/^\/(\w:)/, '$1'), 'changes', 'scattered', '100000', '10000', '7'], { encoding: 'utf8' })) as { bytes: number }
+    const records = 10_000 * 6 * 4 // six fields of at least four bytes
+    expect(bytes).toBeGreaterThan(200_000 + records)
+    expect(bytes).toBeLessThan(200_000 + 10 * records)
   }, 120_000)
 
   test('a small run makes a complete result file, and can be resumed', async () => {
