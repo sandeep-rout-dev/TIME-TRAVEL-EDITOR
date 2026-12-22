@@ -19,4 +19,4 @@ Thumbs.db
 # browser test output
 test-results/
 playwright-report/
-bench/compare/quick.json
+packages/core/bench/compare/quick.json
