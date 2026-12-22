@@ -10,8 +10,8 @@ export interface Measured {
 
 export const NUMBERS: Measured[] = [
   {
-    value: '12.6 MB', what: 'to store 7,619 versions of a 1 MB document. Full copies would take 7,619 MB (calculated).',
-    facts: ['7,619 versions', '1 MB document', '7,619 MB'], source: 'Phase 4: saving and loading',
+    value: '31.7 MB', what: 'in Chrome to store 7,600 versions of a 1 MB document. Full copies would take 7.6 GB (calculated).',
+    facts: ['7,600 versions', '1 MB document', '7.6 GB'], source: 'Phase 6: beside simpler methods',
   },
   {
     value: '0.5–0.6 µs', what: 'to switch a 1 MB document to any of its 15,377 versions, before drawing the text.',
@@ -28,13 +28,13 @@ export interface Table { title: string; note: string; source: string; rows: [wha
 /** The tables of the benchmarks page, checked in the same way. */
 export const TABLES: Table[] = [
   {
-    title: 'Keeping every version', source: 'Phase 4: saving and loading',
-    note: 'A 1 MB document with 7,619 versions, written by a simulated writer.',
+    title: 'Keeping every version', source: 'Phase 6: beside simpler methods',
+    note: 'A 1 MB document with 7,600 versions, in Chrome.',
     rows: [
-      ['Stored size of all versions', '12.6 MB'],
-      ['Full copies of every version (calculated)', '7,619 MB'],
-      ['Whole history as a compressed file', '2.3 MB'],
-      ['Preparing an autosave after 10 key presses', '0.32–0.39 ms'],
+      ['Space used for all versions', '31.7 MB'],
+      ['Full copies of every version (calculated)', '7.6 GB'],
+      ['Whole history as a compressed file', '2.2 MB'],
+      ['Saving after a typed word', '1.3–1.5 ms'],
     ],
   },
   {

@@ -14,7 +14,7 @@ const TRACES: Record<string, string> = { essay: 'Someone writing', scattered: 'S
 export function tables(s: Summary): string {
   const rows = [...new Map(s.cells.map((c) => [`${c.trace} ${c.size} ${c.versions}`, c])).values()]
   const out = (Object.keys(MEASURES) as Measure[]).flatMap((measure) => [
-    `### ${MEASURES[measure].title}`, '',
+    `#### ${MEASURES[measure].title}`, '',
     `| Writing | Text | Versions | ${METHOD_ORDER.map((m) => METHOD_NAMES[m]).join(' | ')} |`,
     `|---|---:|---:|${METHOD_ORDER.map(() => '---:|').join('')}`,
     ...rows.map((r) => `| ${TRACES[r.trace] ?? r.trace} | ${formatBytes(r.size)} | ${r.versions.toLocaleString('en')} | ${METHOD_ORDER.map((m) => say(s.cells.find((c) => c.trace === r.trace && c.size === r.size && c.versions === r.versions && c.method === m), measure)).join(' | ')} |`),

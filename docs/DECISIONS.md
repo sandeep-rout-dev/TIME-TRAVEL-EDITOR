@@ -88,3 +88,6 @@
 | 84 | The tables in the docs and the charts on the site are both made from one results file | Copy the numbers | Copied numbers drift apart |
 | 85 | Charts are our own SVG, with a table under each and a marker shape per method | A chart library | Three kinds of drawing don't need one, and the pages stay small |
 | 86 | The docs pages load apart from the start page | One bundle for all reading pages | The charts pushed the start page over its limit of 150 KB |
+| 87 | Every memory reading must be at least what the method has to hold, or the run stops | Trust the reading | Two full runs had readings that were too low. Only the ones below zero looked wrong |
+| 88 | The simple methods get plain text, quick copies and a search that counts only around each change | Leave them as first written | All three flattered Rootline. The comparison is only worth something if they are at their best |
+| 89 | The start page shows the space Chrome really uses | The size of our own records | People see what their browser uses, which is two and a half times as much |

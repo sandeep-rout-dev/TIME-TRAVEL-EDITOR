@@ -636,7 +636,9 @@ None of them wins everywhere. It is a trade between space and time.
 | Trap | What we did |
 |---|---|
 | The first runs are slow, because JavaScript optimises code while it runs | Every process warms up on other data |
-| Memory still holds rubbish from before | A new process for each measurement, and a full clean-up before reading |
+| Memory still holds rubbish from before | A new process for each measurement, and cleaning up until nothing more is freed |
+| The program frees something of its own while you measure | Keep it from doing so, and refuse a reading below what the method must hold |
+| The sample text is unusual | Plain letters: one emoji doubles the size of every full copy |
 | The same method always goes first, or always when the laptop is hot | The order is shuffled on each run |
 | Another program is working | Wait until the machine is quiet, and discard a run that ended while it was busy |
 | One lucky run | Five runs, shown as the median with the lowest and highest |
@@ -667,12 +669,15 @@ All methods must give the same texts. Tests check that each rival does no needle
 The values run from about a megabyte to more than a gigabyte. On an ordinary scale everything but the largest would lie flat on the axis. The price is that differences look smaller than they are, so the pages say what a step means.
 
 **5. How do you measure memory in JavaScript?**
-Ask for a full clean-up, read the heap and what lies outside it, build the data, clean up and read again. In a fresh process, because anything left from before spoils it. A second program, sharing no code with the first, checks Rootline's figure.
+Ask for a full clean-up, read the heap and what lies outside it, build the data, clean up and read again. In a fresh process, because anything left from before spoils it. A second program, sharing no code with the first, checks Rootline's figure. And compare the reading with what the data must take at least: that is how we found that ours was wrong.
 
 ### What testing found
 
 - Six planted bugs that made the *other* methods look worse, or Rootline better, passed all tests at first. Checking only for right answers doesn't notice slow ones. All are caught now.
 - The first version of those new tests failed now and then on a busy laptop. Averages were to blame; the fastest of eight tries is steady.
+- The first full run said that a list of changes used *less than nothing*. Node had thrown away 4 MB of its own code during the build. A small error of that kind would have gone unnoticed; only the impossible one gave it away. Now every reading is compared with the least the method must hold.
+- Making a real copy of a text through JSON was up to five times slower than needed. It made every simpler method look slow at editing, and no test for right answers could notice.
+- Our own estimate of the space used in the browser was too low: 12.6 MB of records take 31.7 MB in Chrome.
 - The charts' tables could not be scrolled with the keyboard, and on phones a popup covered the marks. One was found by the accessibility check, the other only by looking.
 - The charts made the start page download code it never uses. The test for its size caught that.
 

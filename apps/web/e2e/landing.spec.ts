@@ -118,7 +118,7 @@ test('the diagram, the numbers and the questions', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'How it works' })).toBeInViewport()
   await expect(page.getByRole('img', { name: /versions 7 and 8/ })).toBeVisible()
   await page.getByRole('button', { name: 'Show again' }).click()
-  await expect(page.getByText('12.6 MB')).toBeVisible()
+  await expect(page.getByText('31.7 MB')).toBeVisible()
   await expect(page.getByText('(calculated)').first()).toBeVisible()
   await page.getByText('Where is my writing kept?').click()
   await expect(page.getByText('in this browser, on this device')).toBeVisible()
