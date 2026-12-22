@@ -1,6 +1,7 @@
 /** Real figures for one stored document, and the trees of two of its versions. */
 import { Census, type DocMeta, type History, magnify, type Node } from '@rootline/core'
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Comparison, MEASURED } from '../charts/Comparison.tsx'
 import { plural, storage } from '../engine/app.ts'
 import { readDocument } from '../engine/read.ts'
 import { buildSample } from '../features/sample.ts'
@@ -69,6 +70,13 @@ export function UnderTheHood() {
         {trouble ? <p role="alert" className="mt-8 rounded-panel border border-line bg-del p-5">{trouble}</p>
           : !read ? <p role="status" className="mt-8 text-soft">Reading the document</p>
             : <Inside key={read.id ?? 'sample'} h={read.history} doc={doc} />}
+        {MEASURED.cells.length > 0 && (
+          <section aria-labelledby="beside" className="mt-14 max-w-3xl">
+            <h2 id="beside" className="text-2xl font-bold tracking-tight">Beside simpler methods</h2>
+            <p className="mt-3 text-soft">Measured on this project’s own laptop, not on your document. <a href="/docs/benchmarks#comparison" className="underline">How it was measured, and all results</a></p>
+            <Comparison measures={['memory', 'open']} />
+          </section>
+        )}
       </main>
     </Frame>
   )

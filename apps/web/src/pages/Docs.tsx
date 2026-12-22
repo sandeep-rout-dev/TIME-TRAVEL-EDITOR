@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Comparison, MEASURED } from '../charts/Comparison.tsx'
 import { cx } from '../ui/basic.tsx'
 import { Frame, SOURCE } from './Frame.tsx'
 import { TABLES } from './numbers.ts'
@@ -118,12 +119,22 @@ export function Benchmarks() {
           </table>
         </section>
       ))}
+      {MEASURED.cells.length > 0 && (
+        <>
+          <h2 id="comparison">Beside simpler methods</h2>
+          <p>The two usual ways to keep history are a full copy of every version, and a list of changes to replay. A third keeps the list and adds a full copy every 100 versions. All four replayed the same writing and had to give the same texts.</p>
+          <p>No method wins everywhere. Each step of a scale is ten times the last.</p>
+          <Comparison measures={['memory', 'open', 'search', 'file']} />
+        </>
+      )}
       <h2>Limits</h2>
       <ul>
         <li><strong>Opening a very long history takes a few seconds,</strong> because every node is read and checked.</li>
         <li><strong>A jump between distant versions can miss a few frames,</strong> and typing or dragging in a document this long drops one now and then.</li>
         <li><strong>Only Chrome was measured.</strong> Other browsers and phones have not been tested.</li>
-        <li><strong>Full copies were calculated, not built.</strong> A measured comparison with full copies and with lists of changes is planned.</li>
+        {MEASURED.cells.length > 0
+          ? <li><strong>The simpler methods are our own versions of them,</strong> written with care but not taken from a product.</li>
+          : <li><strong>Full copies were calculated, not built.</strong> A measured comparison with full copies and with lists of changes is planned.</li>}
       </ul>
       <p className="more"><a href={file('docs/BENCHMARKS.md')}>All results, and how to run them yourself</a></p>
     </Doc>

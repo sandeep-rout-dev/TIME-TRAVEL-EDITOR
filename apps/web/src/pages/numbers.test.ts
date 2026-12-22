@@ -23,7 +23,8 @@ describe.each(TABLES)('table “$title”', ({ rows, source }) => {
 })
 
 test.each(paths)('every measurement in the text of %s is in the benchmarks', (path) => {
-  const text = draw(path).html.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ')
+  // Marks on a chart's scale are not measurements; its table is checked.
+  const text = draw(path).html.replace(/<svg.*?<\/svg>/gs, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ')
   const found = text.match(/\d[\d.,]*(–\d[\d.,]*)?\s?(ms|µs|KB|MB|GB|seconds)(?![a-z])/g) ?? []
   // Settings are choices, not measurements. They are listed here so that nothing else slips by.
   const settings = ['500 ms', '3 seconds', '4 ms', '8 ms', '16 ms', '1 MB', '60 seconds']

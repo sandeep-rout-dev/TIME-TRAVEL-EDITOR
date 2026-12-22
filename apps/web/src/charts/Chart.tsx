@@ -4,7 +4,8 @@
  * chart has the same numbers in a table below it.
  */
 import { type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
-import { formatBytes, logScale, METHOD_NAMES, METHOD_ORDER, type MethodName, type Point, type Series, spread } from './scale.ts'
+import { formatBytes, formatMs, METHOD_NAMES, METHOD_ORDER, type MethodName } from '../../../../packages/core/bench/compare/summary.ts'
+import { logScale, type Point, type Series, spread } from './scale.ts'
 
 const COLOUR: Record<MethodName, string> = { ours: 'var(--chart-1)', copies: 'var(--chart-2)', changes: 'var(--chart-3)', changes100: 'var(--chart-4)' }
 
@@ -20,8 +21,8 @@ export function Marker({ method, x, y, hollow = false, size = 5 }: { method: Met
 
 export function Legend({ methods = METHOD_ORDER }: { methods?: readonly MethodName[] }) {
   return (
-    <ul aria-hidden="true" className="flex flex-wrap gap-x-5 gap-y-1 text-[15px] text-soft">
-      {methods.map((m) => <li key={m} className="flex items-center gap-2"><svg width="16" height="16"><Marker method={m} x={8} y={8} /></svg>{METHOD_NAMES[m]}</li>)}
+    <ul aria-hidden="true" className="m-0! flex list-none flex-wrap gap-x-5 gap-y-1 p-0! text-[15px] text-soft">
+      {methods.map((m) => <li key={m} className="m-0! flex items-center gap-2"><svg width="16" height="16"><Marker method={m} x={8} y={8} /></svg>{METHOD_NAMES[m]}</li>)}
     </ul>
   )
 }
@@ -39,13 +40,13 @@ function useWidth(initial = 640) {
 }
 
 const HEIGHT = 300
-const PAD = { top: 16, right: 150, bottom: 40, left: 64 }
+const PAD = { top: 16, right: 188, bottom: 40, left: 64 }
 
 /** Versions across, a measure up; both scales grow by ten times a step. */
 export function LineChart({ title, series, format, note }: { title: string; series: Series[]; format: (v: number) => string; note?: ReactNode }) {
   const [box, width] = useWidth()
-  const narrow = width < 520
-  const pad = { ...PAD, right: narrow ? 16 : PAD.right, left: narrow ? 56 : PAD.left }
+  const narrow = width < 560
+  const pad = { ...PAD, right: narrow ? 28 : PAD.right, left: narrow ? 56 : PAD.left }
   const all = series.flatMap((s) => s.points)
   const versions = [...new Set(all.map((p) => p.versions))].sort((a, b) => a - b)
   const [hover, setHover] = useState<number | null>(null)
@@ -107,26 +108,30 @@ export function LineChart({ title, series, format, note }: { title: string; seri
           </div>
         )}
       </div>
-      <Table series={series} format={format} />
+      <Table title={title} series={series} format={format} />
       {note && <p className="mt-2 text-sm text-soft">{note}</p>}
     </figure>
   )
 }
 
 /** The same numbers as the chart above it, with the range of the runs. */
-function Table({ series, format }: { series: Series[]; format: (v: number) => string }) {
+function Table({ title, series, format }: { title: string; series: Series[]; format: (v: number) => string }) {
   const versions = [...new Set(series.flatMap((s) => s.points.map((p) => p.versions)))].sort((a, b) => a - b)
-  const cell = (p: Point | undefined) => !p ? '–' : p.calculated ? `${format(p.value)} (calculated)` : p.high > p.low ? `${format(p.value)} (${format(p.low)}–${format(p.high)})` : format(p.value)
+  const cell = (p: Point | undefined) => {
+    if (!p) return '–'
+    const range = p.calculated ? '(calculated)' : format(p.high) !== format(p.low) && `(${format(p.low)} to ${format(p.high)})`
+    return <>{format(p.value)}{range && <> <span className="block text-[13px] text-soft">{range}</span></>}</>
+  }
   return (
     <details className="mt-2 text-sm">
       <summary className="cursor-pointer text-soft">The numbers as a table</summary>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" role="region" aria-label={`${title}, as a table`} tabIndex={0}>
         <table className="mt-2 w-full border-collapse whitespace-nowrap">
-          <thead><tr><th scope="col" className="py-1 pr-4 text-left font-normal text-soft">Versions</th>{series.map((s) => <th key={s.method} scope="col" className="py-1 pr-4 text-left font-normal text-soft">{METHOD_NAMES[s.method]}</th>)}</tr></thead>
+          <thead><tr><th scope="col" className="py-1 pr-4 text-left font-normal text-soft">Versions</th>{series.map((s) => <th key={s.method} scope="col" className="py-1 pr-0! pl-5! text-right! font-normal text-soft">{METHOD_NAMES[s.method]}</th>)}</tr></thead>
           <tbody>{versions.map((v) => (
             <tr key={v} className="border-t border-line">
               <th scope="row" className="py-1 pr-4 text-left font-mono font-normal">{v.toLocaleString('en')}</th>
-              {series.map((s) => <td key={s.method} className="py-1 pr-4 font-mono">{cell(s.points.find((p) => p.versions === v))}</td>)}
+              {series.map((s) => <td key={s.method} className="py-1 pl-5! text-right! font-mono">{cell(s.points.find((p) => p.versions === v))}</td>)}
             </tr>
           ))}</tbody>
         </table>
@@ -145,7 +150,7 @@ export function TradeOff({ title, places, missing }: { title: string; places: Pl
   const pad = { top: 20, right: 24, bottom: 44, left: 64 }
   const x = logScale([Math.min(...places.map((p) => p.bytes)), Math.max(...places.map((p) => p.bytes))], [pad.left, width - pad.right])
   const y = logScale([Math.min(...places.map((p) => p.ms)), Math.max(...places.map((p) => p.ms))], [HEIGHT - pad.bottom, pad.top])
-  const from = (p: Place) => `${METHOD_NAMES[p.method]}: ${formatBytes(p.bytes)}, opens a version in ${formatTime(p.ms)}`
+  const from = (p: Place) => `${METHOD_NAMES[p.method]}: ${formatBytes(p.bytes)}, opens a version in ${formatMs(p.ms)}`
   return (
     <figure className="mt-6">
       <figcaption className="font-semibold">{title}</figcaption>
@@ -153,7 +158,7 @@ export function TradeOff({ title, places, missing }: { title: string; places: Pl
       <div ref={box} className="relative mt-2">
         <svg width={width} height={HEIGHT} role="img" aria-label={`${title}. ${places.map(from).join('. ')}.`} className="block">
           {x.ticks.map((t) => <g key={`x${t}`}><line x1={x(t)} x2={x(t)} y1={pad.top} y2={HEIGHT - pad.bottom} stroke="var(--line)" /><text x={x(t)} y={HEIGHT - pad.bottom + 18} textAnchor="middle" fontSize={12.5} fill="var(--soft)">{formatBytes(t)}</text></g>)}
-          {y.ticks.map((t) => <g key={`y${t}`}><line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke="var(--line)" /><text x={pad.left - 8} y={y(t) + 4} textAnchor="end" fontSize={12.5} fill="var(--soft)">{formatTime(t)}</text></g>)}
+          {y.ticks.map((t) => <g key={`y${t}`}><line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke="var(--line)" /><text x={pad.left - 8} y={y(t) + 4} textAnchor="end" fontSize={12.5} fill="var(--soft)">{formatMs(t)}</text></g>)}
           <text x={(pad.left + width - pad.right) / 2} y={HEIGHT - 6} textAnchor="middle" fontSize={12.5} fill="var(--soft)">memory for all versions</text>
           {places.map((p) => {
             const [px, py] = [x(p.bytes), y(p.ms)]
@@ -167,11 +172,9 @@ export function TradeOff({ title, places, missing }: { title: string; places: Pl
             )
           })}
         </svg>
-        {hover && <div role="status" className="pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-panel border border-line bg-sheet px-3 py-2 text-sm shadow-float">{from(places.find((p) => p.method === hover)!)}</div>}
       </div>
+      <p role="status" className="mt-1! min-h-12 text-sm text-soft">{hover ? from(places.find((p) => p.method === hover)!) : 'Point at a mark for its figures.'}</p>
       {missing && <p className="mt-2 text-sm text-soft">{missing}</p>}
     </figure>
   )
 }
-
-const formatTime = (ms: number) => (ms < 0.001 ? `${+(ms * 1000).toPrecision(2)} µs` : ms < 1 ? `${+ms.toPrecision(2)} ms` : ms < 1000 ? `${+ms.toPrecision(3)} ms` : `${+(ms / 1000).toPrecision(2)} s`)

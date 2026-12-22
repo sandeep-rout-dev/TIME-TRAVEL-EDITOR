@@ -1,9 +1,5 @@
 /** Scales, numbers and the shaping of benchmark results, as plain functions. */
-import type { Cell, Results, Run } from '../../../../packages/core/bench/compare/run.ts'
-
-export type MethodName = Cell['method']
-export const METHOD_ORDER: MethodName[] = ['ours', 'copies', 'changes', 'changes100']
-export const METHOD_NAMES: Record<MethodName, string> = { ours: 'Rootline', copies: 'Full copies', changes: 'List of changes', changes100: 'Changes + copy every 100' }
+import { METHOD_ORDER, type Measure, type MethodName, type Summary } from '../../../../packages/core/bench/compare/summary.ts'
 
 export interface LogScale { (v: number): number; ticks: number[]; domain: [number, number] }
 
@@ -17,21 +13,6 @@ export function logScale([lo, hi]: [number, number], [from, to]: [number, number
   s.ticks = Array.from({ length: b - a + 1 }, (_, i) => 10 ** (a + i))
   s.domain = [10 ** a, 10 ** b]
   return s
-}
-
-const trim = (n: number) => String(+n.toPrecision(n < 10 ? 2 : 3))
-
-export function formatBytes(b: number): string {
-  if (b < 1000) return `${Math.round(b)} bytes`
-  const [unit, size] = b < 1e6 ? ['KB', 1e3] : b < 1e9 ? ['MB', 1e6] : ['GB', 1e9]
-  return `${trim(b / size)} ${unit}`
-}
-
-export function formatMs(ms: number): string {
-  if (ms < 0.001) return `${trim(ms * 1000)} µs`
-  if (ms < 1) return `${+ms.toPrecision(2)} ms`
-  if (ms < 1000) return `${trim(ms)} ms`
-  return `${trim(ms / 1000)} s`
 }
 
 /**
@@ -71,18 +52,19 @@ export function spread(ys: readonly number[], gap: number, [top, bottom]: [numbe
 export interface Point { versions: number; value: number; low: number; high: number; calculated: boolean }
 export interface Series { method: MethodName; points: Point[] }
 
-/** One line per method: the median of each cell's runs, its range, or a worked-out value. */
-export function seriesOf(results: Results, { trace, size, value, calculated }: { trace: string; size: number; value: (r: Run) => number; calculated?: (c: Cell) => number | undefined }): Series[] {
+/** One line per method: the median of each cell's runs and their range, or for memory a worked-out value. */
+export function seriesOf({ cells }: Summary, { trace, size, measure }: { trace: string; size: number; measure: Measure }): Series[] {
   return METHOD_ORDER.map((method) => ({
     method,
-    points: results.cells
+    points: cells
       .filter((c) => c.trace === trace && c.size === size && c.method === method)
       .sort((a, b) => a.versions - b.versions)
       .flatMap((c): Point[] => {
-        const worked = calculated?.(c)
-        if (c.runs.length === 0) return worked === undefined ? [] : [{ versions: c.versions, value: worked, low: worked, high: worked, calculated: true }]
-        const xs = c.runs.map(value).sort((a, b) => a - b)
-        return [{ versions: c.versions, value: xs.length % 2 ? xs[xs.length >> 1]! : (xs[xs.length / 2 - 1]! + xs[xs.length / 2]!) / 2, low: xs[0]!, high: xs.at(-1)!, calculated: false }]
+        if (c.values) {
+          const [value, low, high] = c.values[measure]
+          return [{ versions: c.versions, value, low, high, calculated: false }]
+        }
+        return measure === 'memory' && c.calculated ? [{ versions: c.versions, value: c.calculated, low: c.calculated, high: c.calculated, calculated: true }] : []
       }),
   }))
 }

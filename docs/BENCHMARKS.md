@@ -237,3 +237,19 @@ Two more runs after the review's fixes stayed under 16 ms with every time featur
 **Under the hood,** in Node: choosing and laying out the trees of two versions of a 1 MB document takes 10.6 ms (median of 43 pairs), 24.4 ms at worst.
 
 **The editor's speed has not changed.** Two runs each, in turn with `main`, longest single task: typing 7.9–12.1 ms on `main` and 10.3–13.8 ms here; dragging 3.7–4.4 and 6.2–6.5 ms; typing with word ages and a search on 5.7–18.4 and 9.1–20.3 ms. One run of each had a step over 16 ms.
+
+## Phase 6: beside simpler methods
+
+Four ways to keep every version replay the same writing: Rootline, a full copy of every version, a list of changes, and a list of changes with a full copy every 100 versions. The run stops if two of them ever give different texts or search results.
+
+**How it is measured.** Every measurement runs in a fresh Node process, five times per cell, with the order of the methods shuffled each time. Tables show the median, with the lowest and highest in brackets. A measurement starts only when other programs use less than 20% of the processor and at least 3 GB of memory is free. It is thrown away and repeated if that is no longer true when it ends. What would need more than 4 GB is calculated and says so.
+
+**The writing.** One trace types sentences from this project's own notes (38 KB, used in turn when a longer text is needed), with typing mistakes, rewrites and branches. The other makes small edits all over the text, the worst case for sharing.
+
+**To repeat it:** `npm run compare -w @rootline/core`, then `node packages/core/bench/compare/report.ts`.
+
+<!-- comparison: made by bench/compare/report.ts -->
+
+The full run has not finished yet.
+
+<!-- end of comparison -->
