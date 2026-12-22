@@ -2,7 +2,7 @@
 
 A text editor where you can revisit, branch and search every moment of your writing, built on a persistent rope written from scratch.
 
-**Status:** Phase 5 of 7, complete. The website works: write, travel through history on the line map, branch, compare any two versions, search through time, see the age of every word, and merge. It has a start page with a live demo, a page that shows how versions share their nodes, docs, and works offline. Phase 6, in review, measures it beside three simpler methods. Deployment (Phase 7) comes next.
+**Status:** Phase 6 of 7, complete. The website works: write, travel through history on the line map, branch, compare any two versions, search through time, see the age of every word, and merge. It has a start page with a live demo, a page that shows how versions share their nodes, docs, and works offline. Phase 6 measured it beside three simpler methods. Deployment (Phase 7) comes next.
 
 **Measured** on a 1 MB text with 10,000 versions, on one laptop:
 
