@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, normalize } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { fileOf } from '../src/offline/pages.ts'
+import { headersFor } from './host.ts'
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -13,7 +14,8 @@ const TYPES: Record<string, string> = {
 const packed = new Map<string, Uint8Array>()
 
 /** Text goes out compressed, as any real host would send it. */
-function send(req: IncomingMessage, res: ServerResponse, file: string, status: number, headers: Record<string, string>): void {
+function send(req: IncomingMessage, res: ServerResponse, file: string, status: number, path: string): void {
+  let headers = headersFor(path)
   const type = TYPES[extname(file)] ?? 'application/octet-stream'
   let data: Uint8Array = readFileSync(file)
   if (/text|json|svg|javascript/.test(type) && /\bgzip\b/.test(String(req.headers['accept-encoding']))) {
@@ -30,7 +32,7 @@ export const isPage = (path: string) => !/\.[a-z0-9]+$/i.test(path)
 
 export function sendPage(dir: string, path: string, req: IncomingMessage, res: ServerResponse): void {
   const file = fileOf(path, (f) => existsSync(join(dir, f)))
-  send(req, res, join(dir, file), file === '/404.html' ? 404 : 200, { 'cache-control': 'no-cache' })
+  send(req, res, join(dir, file), file === '/404.html' ? 404 : 200, path)
 }
 
 export const serveSite = (dir: string) => (req: IncomingMessage, res: ServerResponse): void => {
@@ -41,5 +43,5 @@ export const serveSite = (dir: string) => (req: IncomingMessage, res: ServerResp
     res.writeHead(404).end()
     return
   }
-  send(req, res, file, 200, { 'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' })
+  send(req, res, file, 200, path)
 }
