@@ -1,35 +1,45 @@
-// How much space Chrome really uses for a long history. Not a timing, so a busy machine doesn't change it.
-// Run alone: `npx playwright test storage --workers=1`. Writes test-results/storage.json.
+// What a long history costs in Chrome: the space it takes, and how long saving and opening take.
+// Run alone, on a quiet machine: `npx playwright test storage --workers=1`. Writes test-results/storage.json.
 import { writeFileSync } from 'node:fs'
-import { exportHistory, gzip, History } from '@rootline/core'
+import { exportHistory, gzip } from '@rootline/core'
 import { expect, type Page, test } from '@playwright/test'
+import { bigHistory } from './big.ts'
 import { saved } from './helpers.ts'
 
 test.setTimeout(240_000)
-
-/** The same 1 MB document with 7,600 versions as the speed test. */
-function bigHistory(): History {
-  let t = Date.now() - 7600 * 5000
-  const words = 'the quick brown fox jumps over a lazy dog and then it rests under the old oak tree\n'
-  const h = new History(words.repeat(Math.ceil(1_000_000 / words.length)).slice(0, 1_000_000), { now: () => (t += 60) })
-  let seed = 7
-  const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n
-  let at = 500_000
-  while (h.size < 7600) {
-    for (const c of 'some more words ') h.insert(at++, c)
-    if (random(12) === 0) at = random(h.head.rope.length)
-    if (random(13) === 0) h.checkout(random(h.size))
-    at = Math.min(at, h.head.rope.length)
-  }
-  return h
-}
 
 const used = (page: Page) => page.evaluate(async () => {
   const e = await navigator.storage.estimate() as StorageEstimate & { usageDetails?: { indexedDB?: number } }
   return e.usageDetails?.indexedDB ?? e.usage ?? 0
 })
 
-test('space used in Chrome for 1 MB and 7,600 versions', async ({ page }) => {
+type Call = { op: string; ms: number }
+/** Notes how long the storage worker takes to answer each request. */
+const timeRequests = (page: Page) => page.addInitScript(() => {
+  const calls: Call[] = ((window as unknown as { calls: Call[] }).calls = [])
+  const Real = Worker
+  window.Worker = class extends Real {
+    asked = new Map<number, { op: string; at: number }>()
+    constructor(url: string | URL, options?: WorkerOptions) {
+      super(url, options)
+      this.addEventListener('message', ({ data }) => {
+        const ask = this.asked.get(data.n)
+        if (ask && 'ok' in data) calls.push({ op: ask.op, ms: performance.now() - ask.at })
+      })
+    }
+    override postMessage(m: { n: number; op: string }) {
+      this.asked.set(m.n, { op: m.op, at: performance.now() })
+      super.postMessage(m)
+    }
+  }
+})
+const spread = (xs: number[]) => {
+  const s = xs.map((x) => +x.toFixed(1)).sort((a, b) => a - b)
+  return { median: s[s.length >> 1], least: s[0], most: s.at(-1), times: s.length }
+}
+
+test('space, saving and opening in Chrome for 1 MB and 7,600 versions', async ({ page }) => {
+  await timeRequests(page)
   const h = bigHistory()
   const file = await gzip(exportHistory(h, 'Big'))
   await page.goto('/app')
@@ -41,8 +51,36 @@ test('space used in Chrome for 1 MB and 7,600 versions', async ({ page }) => {
   await saved(page)
   await page.waitForTimeout(3000) // past the clean-up after opening
   const after = await used(page)
-  const result = { versions: h.size, characters: h.head.rope.length, storedBytes: after - before, fullCopiesBytes: Array.from({ length: h.size }, (_, v) => h.version(v).rope.length).reduce((a, b) => a + b, 0), downloadBytes: file.length }
+
+  // Saving: one word at a time, each saved before the next.
+  const writes = () => page.evaluate(() => (window as unknown as { calls: Call[] }).calls.filter((c) => c.op === 'write').map((c) => c.ms))
+  const earlier = (await writes()).length
+  await page.getByLabel('Document text').focus()
+  for (let i = 0; i < 25; i++) {
+    await page.keyboard.type('tide ')
+    await expect.poll(async () => (await writes()).length).toBeGreaterThan(earlier + i)
+    await saved(page)
+  }
+  const saving = spread((await writes()).slice(earlier))
+
+  // Opening: the whole page from nothing, five times.
+  const opening: { text: number; ready: number }[] = []
+  for (let i = 0; i < 5; i++) {
+    await page.reload({ waitUntil: 'commit' })
+    opening.push(await page.evaluate(() => new Promise<{ text: number; ready: number }>((ok) => {
+      let text = 0
+      const look = () => {
+        if (!text && document.querySelector('.cm-line')?.textContent?.includes('quick')) text = performance.now()
+        if (text && document.querySelector('[data-testid=save]')?.textContent?.startsWith('Saved')) ok({ text, ready: performance.now() })
+        else requestAnimationFrame(look)
+      }
+      look()
+    })))
+    await page.waitForTimeout(3000)
+  }
+  const result = { savingMs: saving, textReadableMs: spread(opening.map((o) => o.text)), readyMs: spread(opening.map((o) => o.ready)), versions: h.size, characters: h.head.rope.length, storedBytes: after - before, fullCopiesBytes: Array.from({ length: h.size }, (_, v) => h.version(v).rope.length).reduce((a, b) => a + b, 0), downloadBytes: file.length }
   console.log(JSON.stringify(result))
   writeFileSync('test-results/storage.json', JSON.stringify(result, null, 2))
+  expect(saving.times).toBeGreaterThanOrEqual(25)
   expect(result.storedBytes).toBeGreaterThan(1_000_000)
 })
