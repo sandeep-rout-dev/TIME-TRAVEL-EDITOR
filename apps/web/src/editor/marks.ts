@@ -57,11 +57,15 @@ export function ageSpans(h: History, shown: number, from: number, to: number): A
 /** A word, and the version that wrote the character pointed at. */
 export interface Written { word: string; version: number }
 
+/** How long the pointer must rest on a word, in ms, so that the words it passes on its way elsewhere don't count. */
+const REST = 100
+
 /** What the marks need from the editor: the engine, and the version on screen. */
 export interface Source { readonly history: History; readonly shown: number }
 
 /**
- * Colours words by age, and reports the word under the pointer, or else at the caret.
+ * Colours words by age, and reports the word the pointer last rested on, or else the one at the
+ * caret. It stays when the pointer leaves the text, so that its button can be reached.
  * `colour` gives a line's colour as a CSS value.
  */
 export function ageMarks(source: Source, colour: (line: number) => string, on: (w: Written | null) => void): Extension {
@@ -103,6 +107,7 @@ export function ageMarks(source: Source, colour: (line: number) => string, on: (
     private shown = source.shown
     private last = ''
     private frame = 0
+    private resting: ReturnType<typeof setTimeout> | undefined
     private pointer: { x: number; y: number } | null = null
     private readonly view: EditorView
     constructor(view: EditorView) {
@@ -113,15 +118,19 @@ export function ageMarks(source: Source, colour: (line: number) => string, on: (
     update(u: ViewUpdate) {
       const moved = this.shown !== source.shown
       // Writing and moving the caret take over from a mouse that only rests there.
-      if (u.docChanged || u.selectionSet) this.pointer = null
+      if (u.docChanged || u.selectionSet) this.point(null)
       if (u.docChanged || u.viewportChanged || moved) this.decorations = build(u.view)
       if (u.docChanged || u.selectionSet || moved) this.later()
       this.shown = source.shown
     }
+    /** Null forgets the pointer at once. */
     point(p: { x: number; y: number } | null) {
-      this.pointer = p
-      this.later()
+      clearTimeout(this.resting)
+      if (!p) this.pointer = null
+      else this.resting = setTimeout(() => { this.pointer = p; this.later() }, REST)
     }
+    /** The pointer went elsewhere before it came to rest. */
+    leave() { clearTimeout(this.resting) }
     /** Once per frame, and never in the middle of an update. */
     later() {
       cancelAnimationFrame(this.frame)
@@ -136,12 +145,15 @@ export function ageMarks(source: Source, colour: (line: number) => string, on: (
         on(w)
       })
     }
-    destroy() { cancelAnimationFrame(this.frame) }
+    destroy() {
+      cancelAnimationFrame(this.frame)
+      clearTimeout(this.resting)
+    }
   }, {
     decorations: (p) => p.decorations,
     eventHandlers: {
       mousemove(e) { if (e.buttons === 0) this.point({ x: e.clientX, y: e.clientY }) },
-      mouseleave() { this.point(null) },
+      mouseleave() { this.leave() },
     },
   })
 }

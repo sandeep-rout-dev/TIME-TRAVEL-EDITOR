@@ -44,11 +44,36 @@ test('colours words, names the one pointed at, and goes to its version', async (
   await expect(strip(page)).toHaveCount(0)
 })
 
+test('the word pointed at stays while the mouse goes to its button at a normal pace', async ({ page }) => {
+  await page.clock.install() // so that a busy machine can't turn passing over a word into resting on it
+  await openSample(page)
+  await page.getByRole('button', { name: 'Word ages' }).click()
+  await point(page, 'radio')
+  await expect(strip(page)).toContainText('“radio”')
+  const from = await body(page).boundingBox()
+  const button = (await strip(page).getByRole('button', { name: 'Go to it' }).boundingBox())!
+  const [x, y] = [button.x + button.width / 2, button.y + button.height / 2]
+  await page.clock.pauseAt(Date.now() + 1000)
+  // Over other words on the way, 16 ms a step, then out of the text.
+  for (let i = 24; i >= 0; i--) {
+    await page.mouse.move(x + ((from!.x + 200 - x) * i) / 24, y + ((from!.y + 60 - y) * i) / 24)
+    await page.clock.runFor(16)
+  }
+  await page.clock.runFor(400)
+  await page.clock.resume()
+  await expect(strip(page)).toContainText('“radio”')
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(map(page)).toHaveAttribute('aria-valuenow', '8')
+})
+
 test('follows the caret, typing and travelling', async ({ page }) => {
-  await newDocument(page, 'first ')
+  await newDocument(page)
+  await page.keyboard.insertText('first ') // at once: slow typing would count as pauses
+  await saved(page)
   await page.keyboard.press('Alt+b')
   await page.waitForTimeout(1100) // a pause starts a new version
-  await page.keyboard.type('second')
+  await page.keyboard.insertText('second')
   await expect(strip(page)).toContainText('“second”')
   await expect(strip(page)).toContainText('Version 2')
   await page.keyboard.press('Home')
