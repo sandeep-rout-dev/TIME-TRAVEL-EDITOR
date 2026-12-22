@@ -161,7 +161,7 @@ The benchmark checks that both methods give identical counts for every version.
 
 **Takeaways:**
 
-- **Structural sharing carries through to disk.** Our records add up to about 12.6 MB: 1.7 KB per version, against 1 MB per version for full copies. **Chrome needs more to keep them:** 31.7 MB, measured in Phase 6.
+- **Structural sharing carries through to disk.** Our records add up to about 12.6 MB: 1.7 KB per version, against 1 MB per version for full copies. **Chrome needs more to keep them:** 32.0 MB, measured in Phase 6.
 - **Autosave is cheap,** because it writes only the new nodes.
 - **Loading is not instant for long histories:** about 0.6 s for 7,619 versions of a 1 MB document, because every node is hash-checked and rebuilt. Options for Phase 5: load in a Web Worker so the page stays responsive, or load the current version first and the rest in the background.
 
@@ -242,36 +242,71 @@ Two more runs after the review's fixes stayed under 16 ms with every time featur
 
 Four ways to keep every version replay the same writing: Rootline, a full copy of every version, a list of changes, and a list of changes with a full copy every 100 versions. The run stops if two of them ever give different texts or search results.
 
-**How it is measured.** Every measurement runs in a fresh Node process, five times per cell, with the order of the methods shuffled each time. Tables show the median, with the lowest and highest in brackets. A measurement starts only when other programs use less than 20% of the processor and at least 3 GB of memory is free. It is thrown away and repeated if that is no longer true when it ends. What would need more than 4 GB is calculated and says so.
+**How it is measured.** Every measurement runs in a fresh Node process, five times per cell, with the order of the methods shuffled each time. Tables show the median, with the lowest and highest in brackets. A measurement starts only when other programs use less than 20% of the processor and at least 3 GB of memory is free. It is thrown away and repeated if that is no longer true when it ends, or if the processor was more than 35% busy during it. What would need more than 4 GB is calculated and says so.
 
 **The writing.** One trace types sentences from this project's own notes (38 KB, used in turn when a longer text is needed), with typing mistakes, rewrites and branches. The other makes small edits all over the text, the worst case for sharing.
 
-**What was corrected on the way.** Two earlier full runs were thrown away. Their memory readings were too low, because Node freed some of its own code during long builds. And in the first, three things favoured Rootline: a slow way of forcing real copies, a list of changes that searched every text from the start, and a few arrows and emoji in the sample, which make JavaScript keep two bytes for every letter of a full copy. Each has a test now.
+**What was corrected on the way.** Every earlier full run was thrown away, and the claims made from them are withdrawn. An independent review found the comparison unfair to the simpler methods:
+
+- The list of changes built a whole new text at every step. It is now an undo log that edits one text in place, as simple editors do, and starts from the newest version or a stored copy, whichever is nearer. Opening an old version of a long text became hundreds of times faster.
+- Rootline was not charged for its own starting text.
+- The plain text comparison gave up early and marked far too much as changed.
+- Compressed sizes were given with gzip only, which cannot see repeats more than 32 KB apart.
+
+Before that, memory readings were too low because Node freed some of its own code during long builds, and three smaller things favoured Rootline. Each has a test now.
 
 ### What it shows
 
-Medians for someone writing in a 1 MB text, 10,000 versions:
+Medians for a 1 MB text with 10,000 versions. The best measured value of each row is bold.
 
 | | Rootline | List of changes | Changes + copy every 100 | Full copies |
 |---|---:|---:|---:|---:|
-| Memory | 26.3 MB | **3.2 MB** | 106 MB | 10 GB (calculated) |
-| Open a random version | **0.37 ms** | 1 s | 10.4 ms | – |
-| Compare two random versions | **10.7 ms** | 2.3 s | 218 ms | – |
-| Search every version | **36.2 ms** | 2.9 s | 3.2 s | – |
+| **Someone writing** | | | | |
+| Memory | 27.5 MB | **3.3 MB** | 106 MB | 10 GB (calculated) |
+| Open a random version | 0.39 ms | 1.2 ms | **0.33 ms** | – |
+| Open the newest version | 0.46 ms | **0.072 ms** | 0.16 ms | – |
+| Compare two random versions | **12.1 ms** | 17.4 ms | 14.9 ms | – |
+| Search every version | 42.5 ms | **13.1 ms** | 13.4 ms | – |
 | History as a file | 16.4 MB | **1.4 MB** | 105 MB | – |
+| **Small edits all over the text** | | | | |
+| Memory | 30.5 MB | **3.2 MB** | 106 MB | 10 GB (calculated) |
+| Open a random version | **0.61 ms** | 9.9 ms | 0.62 ms | – |
+| Open the newest version | 0.53 ms | **0.062 ms** | 0.16 ms | – |
+| Compare two random versions | **16.5 ms** | 99.8 ms | 78 ms | – |
+| Search every version | **55.1 ms** | 93.4 ms | 93.4 ms | – |
+| History as a file | 20.3 MB | **1.3 MB** | 106 MB | – |
 
-- **Rootline reaches any moment of a long text quickly without paying for full copies.** That is what it is for.
-- **It rarely uses the least space.** A list of changes takes less memory in every case but one kind (1 MB with only 100 versions), and always makes the smallest file.
-- **Its lead depends on the length of the text.** The other methods have to handle the whole text again, Rootline only the pieces that changed. With a short text there is little to save.
+- **Rootline sits between the simpler methods.** On long texts with many versions it opens any version about as fast as changes with regular copies, with about a quarter of the memory. A list of changes needs about a ninth of Rootline's memory, and is slower to open old versions.
+- **Full copies are the only method it beats by a wide margin in space.** At 1 MB and 1,000 versions, both measured, it uses 5.1 MB against 1 GB.
+- **It compares long texts well.** At 1 MB it is the fastest in every case, by a little for ordinary writing and by several times for scattered edits. At every length it marks as few letters as changed as the others or fewer, up to 42% fewer.
+- **A well-written list of changes is good enough for many editors.** Even its slowest case here, 9.9 ms to open a version, is faster than one frame on a screen.
 
 ### When a simpler method is better
 
-- **Short texts.** At 10 KB and 10,000 versions, changes with a copy every 100 use a sixth of Rootline's memory (3.7 MB against 22.1 MB) and still open any version in 0.086 ms. Nobody would notice the difference.
-- **Up to 100 KB, if memory matters most.** The same method uses about half of Rootline's memory there. It opens versions ten times slower, but still in under half a millisecond.
-- **When old versions are rarely opened.** A list of changes is the smallest in memory and as a file: at 1 MB and 10,000 versions, 8 times less memory and a file 12 times smaller.
-- **Few versions.** Full copies open any version at once, and a hundred copies of 10 KB take 1 MB.
-- **The newest version.** All three simpler methods have its text ready. Rootline puts it together, in up to about half a millisecond at 1 MB.
-- **Edits all over a short text.** At 10 KB, Rootline compares two distant versions no faster than the others.
+- **Whenever space matters most.** A list of changes takes the least memory and makes the smallest file in every case, alone or level with the same list plus copies.
+- **Short texts.** At 10 KB and 10,000 versions, changes with a copy every 100 use a sixth of Rootline's memory or less (3.5 MB against 22.2 MB for writing) and open any version in under 0.04 ms. At 100 KB they use about half.
+- **Comparing versions of a short text.** At 10 KB and 10,000 versions Rootline needs 75.1 ms for writing and 190 ms for scattered edits. The others need about 22 and 40 ms. At 100 KB and 10,000 versions it is slower too.
+- **Searching.** Both lists of changes search faster in nearly every case, 1.6 to 4 times for ordinary writing. Rootline wins only at 1 MB with 1,000 or more scattered edits. Full copies are the slowest to search.
+- **Typing.** The lists of changes record an edit faster, except at 1 MB with 10,000 scattered edits, where they are level. Rootline never averaged more than 0.025 ms per edit, so nobody would notice.
+- **The newest version.** The simpler methods have its text ready or nearly so. Rootline puts it together, in about half a millisecond at 1 MB.
+- **Opening at once.** Full copies open any version in under a microsecond. With few versions of a short text they are the simplest choice: a hundred copies of 10 KB take 1.1 MB.
+
+### Compressed files
+
+Rootline's own download uses gzip, which remembers only the last 32 KB. When a text is longer than that, gzip cannot see that the next copy repeats it, so full copies look enormous: 353 MB for 1,000 versions of 1 MB. Brotli, set to remember 16 MB, stores the same copies in 37.3 KB.
+
+**With brotli, Rootline's file is the largest in every case measured,** at 434 KB in that example. Checksums and the links between nodes hardly compress. So "smaller than compressed full copies" is true only with gzip, and Rootline does not claim it. The long texts here repeat a 38 KB sample, which also helps brotli; real writing would compress less, whatever the method.
+
+### Claims that hold in every run
+
+The least favourable of all runs and both kinds of writing: Rootline's worst run against the other method's best.
+
+| Rootline at 1 MB | Compared with | Versions | At least |
+|---|---|---:|---:|
+| Less memory | Full copies | 1,000 | 179 times |
+| Faster search of every version | Full copies | 1,000 | 95 times |
+| Less memory | Changes + copy every 100 | 10,000 | 3.4 times |
+| Faster opening of a random version | List of changes | 10,000 | 2.2 times |
 
 ### Limits of this comparison
 
@@ -281,19 +316,19 @@ Medians for someone writing in a 1 MB text, 10,000 versions:
 
 ### In Chrome
 
-`cd apps/web && npx playwright test storage --workers=1`, a 1 MB document with 7,600 versions, 4 runs:
+`cd apps/web && npx playwright test storage --workers=1 --repeat-each=4`, a 1 MB document with 7,600 versions, 4 runs:
 
 | | Result |
 |---|---:|
-| Space Chrome uses for it | 31.7 MB |
+| Space Chrome uses for it | 32.0 MB |
 | Full copies of every version (calculated) | 7.6 GB |
-| Whole history as a compressed file | 2.2 MB |
-| Saving after a typed word, until the storage worker answers (100 saves) | 1.3–1.5 ms |
-| Slowest of those saves | 185 ms |
-| Loading the page until the text can be read (20 loads) | 2.4–2.8 s |
-| Slowest of those loads | 6.9 s |
+| Whole history as a compressed file | 2.8 MB |
+| Saving after a typed word, until the storage worker answers (100 saves) | 1.4–1.6 ms |
+| Slowest of those saves | 155 ms |
+| Loading the page until the text can be read (20 loads) | 2.1–2.3 s |
+| Slowest of those loads | 2.9 s |
 
-The ranges are the medians of the 4 runs. Two saves of 100 took longer than 5 ms. Saving runs in a worker, so a slow one doesn't hold up typing.
+The ranges are the medians of the 4 runs. The slowest save of each run took 4, 32, 96 and 155 ms. Saving runs in a worker, so a slow one doesn't hold up typing.
 
 ### Every result
 
@@ -305,139 +340,139 @@ The ranges are the medians of the 4 runs. Two saves of 100 took longer than 5 ms
 
 | Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
-| Someone writing | 10 KB | 100 | 223 KB (220 KB to 226 KB) | 1.1 MB | 60.4 KB (60.3 KB to 60.4 KB) | 60.3 KB (60.3 KB to 60.4 KB) |
-| Someone writing | 10 KB | 1,000 | 2.1 MB | 12 MB | 180 KB (168 KB to 180 KB) | 288 KB (276 KB to 288 KB) |
-| Someone writing | 10 KB | 10,000 | 22.1 MB | 242 MB | 1.2 MB | 3.7 MB |
-| Someone writing | 100 KB | 100 | 385 KB (385 KB to 388 KB) | 10.1 MB | 251 KB (240 KB to 251 KB) | 251 KB |
-| Someone writing | 100 KB | 1,000 | 2.5 MB | 102 MB | 359 KB (358 KB to 359 KB) | 1.3 MB |
-| Someone writing | 100 KB | 10,000 | 23.1 MB | 1.1 GB | 1.4 MB | 12.9 MB |
-| Someone writing | 1 MB | 100 | 1.8 MB | 100 MB | 2.1 MB | 2.1 MB |
-| Someone writing | 1 MB | 1,000 | 4.1 MB | 1 GB | 2.2 MB | 11.2 MB |
-| Someone writing | 1 MB | 10,000 | 26.3 MB (26.2 MB to 26.3 MB) | 10 GB (calculated) | 3.2 MB | 106 MB |
-| Small edits all over the text | 10 KB | 100 | 250 KB (250 KB to 251 KB) | 1 MB | 59.1 KB | 59.1 KB |
-| Small edits all over the text | 10 KB | 1,000 | 2.1 MB | 10.9 MB | 167 KB | 266 KB (254 KB to 267 KB) |
-| Small edits all over the text | 10 KB | 10,000 | 26 MB | 160 MB | 1.1 MB | 2.8 MB |
-| Small edits all over the text | 100 KB | 100 | 439 KB (433 KB to 439 KB) | 10 MB | 239 KB | 250 KB |
-| Small edits all over the text | 100 KB | 1,000 | 2.6 MB | 101 MB | 347 KB | 1.3 MB (1.2 MB to 1.3 MB) |
-| Small edits all over the text | 100 KB | 10,000 | 22.7 MB (22.6 MB to 22.7 MB) | 1.1 GB | 1.3 MB | 12.1 MB |
-| Small edits all over the text | 1 MB | 100 | 1.9 MB | 100 MB | 2 MB | 2 MB |
-| Small edits all over the text | 1 MB | 1,000 | 4.6 MB | 1 GB | 2.1 MB | 11.2 MB (11.1 MB to 11.2 MB) |
-| Small edits all over the text | 1 MB | 10,000 | 29.2 MB | 10 GB (calculated) | 3.1 MB | 106 MB |
+| Someone writing | 10 KB | 100 | 241 KB (241 KB to 244 KB) | 1.1 MB | 71.5 KB | 71.5 KB |
+| Someone writing | 10 KB | 1,000 | 2.2 MB | 12 MB | 170 KB | 278 KB |
+| Someone writing | 10 KB | 10,000 | 22.2 MB | 242 MB | 1.1 MB | 3.5 MB |
+| Someone writing | 100 KB | 100 | 493 KB (493 KB to 497 KB) | 10.1 MB | 257 KB | 257 KB |
+| Someone writing | 100 KB | 1,000 | 2.6 MB | 102 MB | 352 KB | 1.3 MB |
+| Someone writing | 100 KB | 10,000 | 23.4 MB | 1.1 GB | 1.3 MB | 12.8 MB |
+| Someone writing | 1 MB | 100 | 2.8 MB | 100 MB | 2.1 MB | 2.1 MB |
+| Someone writing | 1 MB | 1,000 | 5.1 MB | 1 GB | 2.2 MB | 11.2 MB |
+| Someone writing | 1 MB | 10,000 | 27.5 MB (27.5 MB to 27.6 MB) | 10 GB (calculated) | 3.3 MB | 106 MB |
+| Small edits all over the text | 10 KB | 100 | 268 KB | 1 MB | 67.6 KB | 67.6 KB |
+| Small edits all over the text | 10 KB | 1,000 | 2.1 MB | 10.9 MB | 158 KB | 256 KB |
+| Small edits all over the text | 10 KB | 10,000 | 26.1 MB (26 MB to 26.1 MB) | 160 MB | 1 MB | 2.7 MB |
+| Small edits all over the text | 100 KB | 100 | 547 KB | 10 MB | 253 KB (253 KB to 255 KB) | 253 KB (253 KB to 255 KB) |
+| Small edits all over the text | 100 KB | 1,000 | 2.7 MB | 101 MB | 342 KB (342 KB to 343 KB) | 1.2 MB |
+| Small edits all over the text | 100 KB | 10,000 | 22.8 MB | 1.1 GB | 1.2 MB | 12 MB |
+| Small edits all over the text | 1 MB | 100 | 2.9 MB | 100 MB | 2.1 MB | 2.1 MB |
+| Small edits all over the text | 1 MB | 1,000 | 5.6 MB | 1 GB | 2.2 MB | 11.2 MB |
+| Small edits all over the text | 1 MB | 10,000 | 30.5 MB | 10 GB (calculated) | 3.2 MB | 106 MB |
 
 #### Time to open a random version
 
 | Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
-| Someone writing | 10 KB | 100 | 2.4 µs (2.3 µs to 3.2 µs) | 0.2 µs | 0.035 ms (0.03 ms to 0.042 ms) | 0.035 ms (0.032 ms to 0.047 ms) |
-| Someone writing | 10 KB | 1,000 | 3.4 µs (3.4 µs to 3.5 µs) | 0.2 µs | 0.38 ms (0.36 ms to 0.48 ms) | 0.05 ms (0.048 ms to 0.062 ms) |
-| Someone writing | 10 KB | 10,000 | 9.2 µs (8.8 µs to 9.6 µs) | 0.2 µs | 5.3 ms (5.1 ms to 5.4 ms) | 0.086 ms (0.085 ms to 0.09 ms) |
-| Someone writing | 100 KB | 100 | 0.024 ms (0.023 ms to 0.029 ms) | 0.2 µs | 0.18 ms (0.17 ms to 0.2 ms) | 0.17 ms (0.16 ms to 0.18 ms) |
-| Someone writing | 100 KB | 1,000 | 0.047 ms (0.025 ms to 0.053 ms) | 0.2 µs | 3.6 ms (3.5 ms to 3.6 ms) | 0.33 ms (0.32 ms to 0.33 ms) |
-| Someone writing | 100 KB | 10,000 | 0.045 ms (0.042 ms to 0.046 ms) | 0.3 µs (0.3 µs to 0.4 µs) | 28.5 ms (27.9 ms to 29.1 ms) | 0.43 ms (0.43 ms to 0.48 ms) |
-| Someone writing | 1 MB | 100 | 0.24 ms (0.22 ms to 0.28 ms) | 0.2 µs | 5.4 ms (5 ms to 5.5 ms) | 5.5 ms (5.4 ms to 7 ms) |
-| Someone writing | 1 MB | 1,000 | 0.3 ms (0.27 ms to 0.33 ms) | 0.2 µs | 87.1 ms (77.5 ms to 92.1 ms) | 9.1 ms (8.4 ms to 10.4 ms) |
-| Someone writing | 1 MB | 10,000 | 0.37 ms (0.36 ms to 0.38 ms) | – | 1 s (757 ms to 1.3 s) | 10.4 ms (9.5 ms to 10.9 ms) |
-| Small edits all over the text | 10 KB | 100 | 3 µs (2.9 µs to 3.2 µs) | 0.2 µs | 0.047 ms (0.042 ms to 0.055 ms) | 0.046 ms (0.043 ms to 0.05 ms) |
-| Small edits all over the text | 10 KB | 1,000 | 3.8 µs (3.7 µs to 8.1 µs) | 0.2 µs | 0.4 ms (0.38 ms to 0.51 ms) | 0.05 ms (0.046 ms to 0.053 ms) |
-| Small edits all over the text | 10 KB | 10,000 | 0.01 ms | 0.2 µs (0.2 µs to 0.3 µs) | 3.3 ms (3.3 ms to 3.6 ms) | 0.082 ms (0.075 ms to 0.096 ms) |
-| Small edits all over the text | 100 KB | 100 | 0.025 ms (0.025 ms to 0.042 ms) | 0.2 µs (0.2 µs to 0.3 µs) | 0.32 ms (0.29 ms to 0.36 ms) | 0.32 ms (0.3 ms to 0.36 ms) |
-| Small edits all over the text | 100 KB | 1,000 | 0.06 ms (0.058 ms to 0.065 ms) | 0.2 µs | 3.7 ms (3.7 ms to 3.9 ms) | 0.32 ms (0.29 ms to 0.34 ms) |
-| Small edits all over the text | 100 KB | 10,000 | 0.083 ms (0.071 ms to 0.085 ms) | 0.3 µs | 21.2 ms (21.1 ms to 21.9 ms) | 0.44 ms (0.44 ms to 0.45 ms) |
-| Small edits all over the text | 1 MB | 100 | 0.28 ms (0.23 ms to 0.32 ms) | 0.2 µs (0.2 µs to 0.3 µs) | 6 ms (5.7 ms to 6.4 ms) | 6.1 ms (6 ms to 6.2 ms) |
-| Small edits all over the text | 1 MB | 1,000 | 0.36 ms (0.34 ms to 0.37 ms) | 0.2 µs | 68 ms (66.3 ms to 70.6 ms) | 6.4 ms (6.2 ms to 7 ms) |
-| Small edits all over the text | 1 MB | 10,000 | 0.6 ms (0.59 ms to 0.61 ms) | – | 727 ms (683 ms to 764 ms) | 8 ms (7.7 ms to 8.2 ms) |
+| Someone writing | 10 KB | 100 | 3 µs (2.4 µs to 3.7 µs) | 0.2 µs (0.2 µs to 0.3 µs) | 0.023 ms (0.016 ms to 0.026 ms) | 0.018 ms (0.016 ms to 0.027 ms) |
+| Someone writing | 10 KB | 1,000 | 5.8 µs (4.5 µs to 0.011 ms) | 0.2 µs (0.2 µs to 0.3 µs) | 0.074 ms (0.073 ms to 0.078 ms) | 0.051 ms (0.046 ms to 0.054 ms) |
+| Someone writing | 10 KB | 10,000 | 0.01 ms (9.9 µs to 0.011 ms) | 0.2 µs (0.2 µs to 0.3 µs) | 0.26 ms (0.24 ms to 0.26 ms) | 0.028 ms (0.027 ms to 0.039 ms) |
+| Someone writing | 100 KB | 100 | 0.029 ms (0.028 ms to 0.04 ms) | 0.2 µs | 0.075 ms (0.069 ms to 0.095 ms) | 0.081 ms (0.064 ms to 0.1 ms) |
+| Someone writing | 100 KB | 1,000 | 0.049 ms (0.027 ms to 0.058 ms) | 0.2 µs (0.2 µs to 0.3 µs) | 0.11 ms (0.1 ms to 0.14 ms) | 0.1 ms (0.092 ms to 0.13 ms) |
+| Someone writing | 100 KB | 10,000 | 0.055 ms (0.05 ms to 0.07 ms) | 0.2 µs (0.2 µs to 0.3 µs) | 0.34 ms (0.32 ms to 0.38 ms) | 0.084 ms (0.082 ms to 0.14 ms) |
+| Someone writing | 1 MB | 100 | 0.29 ms (0.27 ms to 0.31 ms) | 0.2 µs | 0.29 ms (0.27 ms to 0.33 ms) | 0.28 ms (0.27 ms to 0.3 ms) |
+| Someone writing | 1 MB | 1,000 | 0.3 ms (0.27 ms to 0.35 ms) | 0.2 µs | 0.4 ms (0.39 ms to 0.46 ms) | 0.32 ms (0.31 ms to 0.36 ms) |
+| Someone writing | 1 MB | 10,000 | 0.39 ms (0.36 ms to 0.52 ms) | – | 1.2 ms (1.2 ms to 1.3 ms) | 0.33 ms (0.33 ms to 0.35 ms) |
+| Small edits all over the text | 10 KB | 100 | 4.2 µs (4.2 µs to 0.011 ms) | 0.3 µs | 0.027 ms (0.027 ms to 0.04 ms) | 0.029 ms (0.026 ms to 0.036 ms) |
+| Small edits all over the text | 10 KB | 1,000 | 5.4 µs (5.1 µs to 5.6 µs) | 0.3 µs (0.3 µs to 0.4 µs) | 0.098 ms (0.093 ms to 0.13 ms) | 0.056 ms (0.053 ms to 0.058 ms) |
+| Small edits all over the text | 10 KB | 10,000 | 0.013 ms (0.013 ms to 0.014 ms) | 0.4 µs | 0.48 ms (0.47 ms to 0.49 ms) | 0.035 ms (0.033 ms to 0.04 ms) |
+| Small edits all over the text | 100 KB | 100 | 0.039 ms (0.036 ms to 0.04 ms) | 0.3 µs (0.3 µs to 0.4 µs) | 0.1 ms (0.1 ms to 0.11 ms) | 0.1 ms (0.097 ms to 0.1 ms) |
+| Small edits all over the text | 100 KB | 1,000 | 0.081 ms (0.079 ms to 0.084 ms) | 0.4 µs (0.3 µs to 0.5 µs) | 0.25 ms (0.25 ms to 0.27 ms) | 0.15 ms (0.12 ms to 0.16 ms) |
+| Small edits all over the text | 100 KB | 10,000 | 0.087 ms (0.08 ms to 0.12 ms) | 0.2 µs | 1 ms (0.99 ms to 1 ms) | 0.098 ms (0.098 ms to 0.11 ms) |
+| Small edits all over the text | 1 MB | 100 | 0.28 ms (0.24 ms to 0.29 ms) | 0.2 µs | 0.38 ms (0.37 ms to 0.41 ms) | 0.39 ms (0.39 ms to 0.41 ms) |
+| Small edits all over the text | 1 MB | 1,000 | 0.37 ms (0.35 ms to 0.39 ms) | 0.2 µs (0.2 µs to 0.3 µs) | 1.3 ms (1.3 ms to 1.4 ms) | 0.62 ms (0.59 ms to 0.64 ms) |
+| Small edits all over the text | 1 MB | 10,000 | 0.61 ms (0.59 ms to 1 ms) | – | 9.9 ms (9.5 ms to 11.1 ms) | 0.62 ms (0.6 ms to 0.64 ms) |
 
 #### Time to open the newest version
 
 | Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
-| Someone writing | 10 KB | 100 | 2.6 µs (2.4 µs to 3.1 µs) | 0.1 µs | 0.1 µs | 0.1 µs |
-| Someone writing | 10 KB | 1,000 | 3.6 µs (3.6 µs to 3.7 µs) | 0.1 µs (0.1 µs to 0.2 µs) | 0.1 µs | 0.1 µs (0.1 µs to 0.8 µs) |
-| Someone writing | 10 KB | 10,000 | 9.9 µs (9.5 µs to 0.01 ms) | 0.1 µs | 0.1 µs | 0.1 µs |
-| Someone writing | 100 KB | 100 | 0.022 ms (0.022 ms to 0.023 ms) | 0.1 µs | 0.1 µs | 0.1 µs |
-| Someone writing | 100 KB | 1,000 | 0.028 ms (0.025 ms to 0.036 ms) | 0.1 µs (0.1 µs to 0.3 µs) | 0.1 µs | 0.1 µs |
-| Someone writing | 100 KB | 10,000 | 0.072 ms (0.071 ms to 0.079 ms) | 0.3 µs (0.3 µs to 0.4 µs) | 0.1 µs (0 µs to 0.1 µs) | 0.1 µs |
-| Someone writing | 1 MB | 100 | 0.28 ms (0.24 ms to 0.28 ms) | 0.1 µs (0.1 µs to 0.2 µs) | 0.1 µs | 0.1 µs |
-| Someone writing | 1 MB | 1,000 | 0.32 ms (0.3 ms to 0.35 ms) | 0.1 µs | 0.2 µs | 0.1 µs |
-| Someone writing | 1 MB | 10,000 | 0.4 ms (0.38 ms to 0.43 ms) | – | 0.2 µs | 0.1 µs |
-| Small edits all over the text | 10 KB | 100 | 3 µs (3 µs to 3.1 µs) | 0.1 µs (0.1 µs to 0.2 µs) | 0.1 µs | 0.1 µs |
-| Small edits all over the text | 10 KB | 1,000 | 3.2 µs (3.1 µs to 3.3 µs) | 0.1 µs (0.1 µs to 0.2 µs) | 0.1 µs | 0.1 µs |
-| Small edits all over the text | 10 KB | 10,000 | 5.5 µs (5.5 µs to 5.6 µs) | 0.1 µs | 0.1 µs | 0.1 µs |
-| Small edits all over the text | 100 KB | 100 | 0.025 ms (0.025 ms to 0.032 ms) | 0.1 µs (0.1 µs to 0.2 µs) | 0.1 µs | 0.1 µs |
-| Small edits all over the text | 100 KB | 1,000 | 0.032 ms (0.031 ms to 0.035 ms) | 0.1 µs | 0.1 µs | 0.1 µs |
-| Small edits all over the text | 100 KB | 10,000 | 0.04 ms (0.036 ms to 0.052 ms) | 0.3 µs (0.2 µs to 0.4 µs) | 0.1 µs | 0.1 µs |
-| Small edits all over the text | 1 MB | 100 | 0.28 ms (0.24 ms to 0.3 ms) | 0.1 µs (0.1 µs to 0.3 µs) | 0.1 µs | 0.1 µs |
-| Small edits all over the text | 1 MB | 1,000 | 0.36 ms (0.35 ms to 0.37 ms) | 0.1 µs (0.1 µs to 0.3 µs) | 0.2 µs (0.1 µs to 0.2 µs) | 0.1 µs |
-| Small edits all over the text | 1 MB | 10,000 | 0.5 ms (0.49 ms to 0.53 ms) | – | 0.2 µs | 0.1 µs |
+| Someone writing | 10 KB | 100 | 3.1 µs (2.6 µs to 4.1 µs) | 0.1 µs (0.1 µs to 0.3 µs) | 1.7 µs (1.5 µs to 3 µs) | 2 µs (1.5 µs to 3.1 µs) |
+| Someone writing | 10 KB | 1,000 | 0.011 ms (4.9 µs to 0.015 ms) | 0.1 µs (0.1 µs to 0.3 µs) | 1.6 µs (1.6 µs to 1.8 µs) | 2.5 µs (2 µs to 7.9 µs) |
+| Someone writing | 10 KB | 10,000 | 0.01 ms (9.7 µs to 0.011 ms) | 0.2 µs (0.2 µs to 1.5 µs) | 3.7 µs (3.4 µs to 3.8 µs) | 0.018 ms (0.011 ms to 0.021 ms) |
+| Someone writing | 100 KB | 100 | 0.027 ms (0.025 ms to 0.031 ms) | 0.1 µs (0.1 µs to 0.4 µs) | 0.01 ms (9.5 µs to 0.015 ms) | 9.3 µs (7.6 µs to 0.018 ms) |
+| Someone writing | 100 KB | 1,000 | 0.029 ms (0.025 ms to 0.034 ms) | 0.2 µs (0.1 µs to 0.3 µs) | 0.011 ms (0.01 ms to 0.012 ms) | 0.011 ms (8.8 µs to 0.016 ms) |
+| Someone writing | 100 KB | 10,000 | 0.046 ms (0.039 ms to 0.05 ms) | 0.2 µs (0.2 µs to 0.3 µs) | 0.013 ms (0.012 ms to 0.013 ms) | 0.015 ms (0.013 ms to 0.018 ms) |
+| Someone writing | 1 MB | 100 | 0.28 ms (0.25 ms to 0.3 ms) | 0.1 µs | 0.02 ms (0.018 ms to 0.024 ms) | 0.02 ms (0.019 ms to 0.032 ms) |
+| Someone writing | 1 MB | 1,000 | 0.33 ms (0.27 ms to 0.36 ms) | 0.1 µs | 0.022 ms (0.02 ms to 0.093 ms) | 0.048 ms (0.047 ms to 0.056 ms) |
+| Someone writing | 1 MB | 10,000 | 0.46 ms (0.39 ms to 0.55 ms) | – | 0.072 ms (0.058 ms to 0.11 ms) | 0.16 ms (0.15 ms to 0.17 ms) |
+| Small edits all over the text | 10 KB | 100 | 4.2 µs (4.1 µs to 5.9 µs) | 0.2 µs (0.1 µs to 0.2 µs) | 1.7 µs (1.7 µs to 2.8 µs) | 1.7 µs (1.5 µs to 1.8 µs) |
+| Small edits all over the text | 10 KB | 1,000 | 5.2 µs (4.9 µs to 5.2 µs) | 0.2 µs (0.1 µs to 0.2 µs) | 5.3 µs (5.2 µs to 6.3 µs) | 5.2 µs (5.1 µs to 5.2 µs) |
+| Small edits all over the text | 10 KB | 10,000 | 0.013 ms (0.012 ms to 0.013 ms) | 0.2 µs (0.1 µs to 0.2 µs) | 2.3 µs (2.3 µs to 2.4 µs) | 2.5 µs (2.3 µs to 9.3 µs) |
+| Small edits all over the text | 100 KB | 100 | 0.035 ms (0.034 ms to 0.036 ms) | 0.2 µs (0.2 µs to 0.3 µs) | 0.011 ms (0.01 ms to 0.011 ms) | 0.011 ms (0.01 ms to 0.011 ms) |
+| Small edits all over the text | 100 KB | 1,000 | 0.044 ms (0.043 ms to 0.044 ms) | 0.2 µs (0.1 µs to 0.4 µs) | 0.01 ms (9.9 µs to 0.011 ms) | 0.01 ms (9.5 µs to 0.011 ms) |
+| Small edits all over the text | 100 KB | 10,000 | 0.037 ms (0.035 ms to 0.041 ms) | 0.2 µs | 0.011 ms (9.6 µs to 0.011 ms) | 0.031 ms (0.024 ms to 0.038 ms) |
+| Small edits all over the text | 1 MB | 100 | 0.24 ms (0.23 ms to 0.28 ms) | 0.1 µs | 0.018 ms (0.018 ms to 0.029 ms) | 0.019 ms (0.017 ms to 0.032 ms) |
+| Small edits all over the text | 1 MB | 1,000 | 0.36 ms (0.35 ms to 0.38 ms) | 0.2 µs | 0.019 ms (0.019 ms to 0.024 ms) | 0.055 ms (0.053 ms to 0.091 ms) |
+| Small edits all over the text | 1 MB | 10,000 | 0.53 ms (0.53 ms to 1.3 ms) | – | 0.062 ms (0.058 ms to 0.084 ms) | 0.16 ms (0.14 ms to 0.19 ms) |
 
 #### Time per edit
 
 | Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
-| Someone writing | 10 KB | 100 | 6 µs (5.8 µs to 0.012 ms) | 2.1 µs (2.1 µs to 2.5 µs) | 2.6 µs (2.6 µs to 5.8 µs) | 2.8 µs (2.4 µs to 4.5 µs) |
-| Someone writing | 10 KB | 1,000 | 4.9 µs (4.8 µs to 5.1 µs) | 9.4 µs (9.2 µs to 9.8 µs) | 5 µs (4.9 µs to 5.5 µs) | 4.8 µs (4.7 µs to 5.6 µs) |
-| Someone writing | 10 KB | 10,000 | 6.3 µs (6.3 µs to 6.5 µs) | 0.015 ms (0.015 ms to 0.016 ms) | 0.018 ms | 5.2 µs (5.1 µs to 5.2 µs) |
-| Someone writing | 100 KB | 100 | 6.9 µs (6.7 µs to 8.4 µs) | 0.11 ms (0.09 ms to 0.17 ms) | 0.035 ms (0.032 ms to 0.036 ms) | 0.032 ms (0.031 ms to 0.034 ms) |
-| Someone writing | 100 KB | 1,000 | 5 µs (4.9 µs to 7.7 µs) | 0.068 ms (0.067 ms to 0.083 ms) | 0.02 ms (0.02 ms to 0.024 ms) | 0.02 ms (0.019 ms to 0.023 ms) |
-| Someone writing | 100 KB | 10,000 | 6.3 µs (6.3 µs to 6.7 µs) | 0.066 ms (0.064 ms to 0.068 ms) | 0.094 ms (0.094 ms to 0.1 ms) | 0.021 ms (0.02 ms to 0.023 ms) |
-| Someone writing | 1 MB | 100 | 0.015 ms (0.015 ms to 0.017 ms) | 0.36 ms (0.36 ms to 0.38 ms) | 0.21 ms (0.21 ms to 0.24 ms) | 0.21 ms (0.21 ms to 0.35 ms) |
-| Someone writing | 1 MB | 1,000 | 8.2 µs (8.1 µs to 0.011 ms) | 0.36 ms (0.35 ms to 0.37 ms) | 0.28 ms (0.26 ms to 0.35 ms) | 0.26 ms (0.25 ms to 0.27 ms) |
-| Someone writing | 1 MB | 10,000 | 6.8 µs (6.7 µs to 7.6 µs) | – | 2.9 ms (2.5 ms to 3 ms) | 0.56 ms (0.55 ms to 0.63 ms) |
-| Small edits all over the text | 10 KB | 100 | 0.011 ms (6.3 µs to 0.011 ms) | 2.1 µs (2 µs to 2.5 µs) | 2.3 µs (2.2 µs to 2.5 µs) | 2.3 µs (2.1 µs to 2.5 µs) |
-| Small edits all over the text | 10 KB | 1,000 | 4.7 µs (4.3 µs to 4.9 µs) | 9.3 µs (9 µs to 0.011 ms) | 6.2 µs (5.6 µs to 8.1 µs) | 4.9 µs (4.6 µs to 5.4 µs) |
-| Small edits all over the text | 10 KB | 10,000 | 6.8 µs (6.6 µs to 7 µs) | 0.011 ms | 0.019 ms (0.019 ms to 0.02 ms) | 4.9 µs (4.2 µs to 5.5 µs) |
-| Small edits all over the text | 100 KB | 100 | 8.5 µs (8 µs to 0.01 ms) | 0.073 ms (0.071 ms to 0.079 ms) | 0.038 ms (0.036 ms to 0.058 ms) | 0.04 ms (0.039 ms to 0.051 ms) |
-| Small edits all over the text | 100 KB | 1,000 | 6.9 µs (6.8 µs to 7.2 µs) | 0.068 ms (0.067 ms to 0.071 ms) | 0.026 ms (0.023 ms to 0.029 ms) | 0.021 ms (0.02 ms to 0.021 ms) |
-| Small edits all over the text | 100 KB | 10,000 | 6 µs (5.8 µs to 6.5 µs) | 0.064 ms (0.062 ms to 0.065 ms) | 0.12 ms (0.11 ms to 0.12 ms) | 0.02 ms (0.019 ms to 0.023 ms) |
-| Small edits all over the text | 1 MB | 100 | 0.019 ms (0.017 ms to 0.021 ms) | 0.35 ms (0.34 ms to 0.38 ms) | 0.28 ms (0.27 ms to 0.28 ms) | 0.3 ms (0.28 ms to 0.34 ms) |
-| Small edits all over the text | 1 MB | 1,000 | 0.012 ms (10 µs to 0.015 ms) | 0.33 ms | 0.29 ms (0.28 ms to 0.32 ms) | 0.2 ms (0.2 ms to 0.22 ms) |
-| Small edits all over the text | 1 MB | 10,000 | 8.5 µs (8.4 µs to 8.6 µs) | – | 2.7 ms (2.6 ms to 2.8 ms) | 0.47 ms (0.46 ms to 0.49 ms) |
+| Someone writing | 10 KB | 100 | 0.011 ms (7.8 µs to 0.013 ms) | 1.6 µs (1.4 µs to 2.7 µs) | 2.2 µs (1.7 µs to 3 µs) | 1.6 µs (1.3 µs to 2 µs) |
+| Someone writing | 10 KB | 1,000 | 6 µs (5.4 µs to 7.2 µs) | 3.1 µs (3 µs to 3.9 µs) | 1.2 µs (0.8 µs to 1.6 µs) | 0.87 µs (0.79 µs to 2.1 µs) |
+| Someone writing | 10 KB | 10,000 | 7.1 µs (6.5 µs to 8.7 µs) | 0.013 ms | 0.95 µs (0.91 µs to 1.2 µs) | 1.2 µs (1.2 µs to 1.5 µs) |
+| Someone writing | 100 KB | 100 | 0.012 ms (8.6 µs to 0.015 ms) | 0.023 ms (0.02 ms to 0.028 ms) | 1.5 µs (1.3 µs to 2 µs) | 1.5 µs (1.3 µs to 1.8 µs) |
+| Someone writing | 100 KB | 1,000 | 6.2 µs (5.1 µs to 8.3 µs) | 0.06 ms (0.055 ms to 0.073 ms) | 0.82 µs (0.8 µs to 1.5 µs) | 1.2 µs (0.88 µs to 2.4 µs) |
+| Someone writing | 100 KB | 10,000 | 7 µs (6.7 µs to 7.3 µs) | 0.054 ms (0.053 ms to 0.055 ms) | 0.99 µs (0.96 µs to 1.1 µs) | 1.6 µs (1.5 µs to 2.4 µs) |
+| Someone writing | 1 MB | 100 | 0.017 ms (0.016 ms to 0.02 ms) | 0.29 ms (0.28 ms to 0.3 ms) | 4.2 µs (3.8 µs to 4.4 µs) | 4.1 µs (3.8 µs to 4.4 µs) |
+| Someone writing | 1 MB | 1,000 | 8.9 µs (8 µs to 0.015 ms) | 0.31 ms (0.3 ms to 0.33 ms) | 1.5 µs (1.4 µs to 2 µs) | 3.2 µs (3.1 µs to 3.8 µs) |
+| Someone writing | 1 MB | 10,000 | 9.5 µs (8.7 µs to 0.01 ms) | – | 1.5 µs (1.5 µs to 1.6 µs) | 3.9 µs (3.5 µs to 4.2 µs) |
+| Small edits all over the text | 10 KB | 100 | 0.013 ms (0.012 ms to 0.013 ms) | 2.6 µs (2.5 µs to 2.8 µs) | 1.8 µs (1.8 µs to 3.1 µs) | 1.8 µs (1.8 µs to 2.7 µs) |
+| Small edits all over the text | 10 KB | 1,000 | 8.4 µs (7.8 µs to 9.4 µs) | 3.6 µs (3.4 µs to 4 µs) | 1.6 µs (1.6 µs to 2.9 µs) | 1.7 µs (1.5 µs to 1.9 µs) |
+| Small edits all over the text | 10 KB | 10,000 | 9.9 µs (9.8 µs to 0.011 ms) | 0.011 ms | 2.2 µs (2.1 µs to 2.5 µs) | 2.6 µs (2.4 µs to 2.7 µs) |
+| Small edits all over the text | 100 KB | 100 | 0.019 ms (0.018 ms to 0.02 ms) | 0.027 ms (0.026 ms to 0.03 ms) | 2.4 µs (2.3 µs to 2.5 µs) | 2.3 µs (1.5 µs to 2.4 µs) |
+| Small edits all over the text | 100 KB | 1,000 | 0.012 ms (0.011 ms to 0.014 ms) | 0.066 ms (0.063 ms to 0.071 ms) | 2.3 µs (2.1 µs to 2.4 µs) | 2.4 µs (2.3 µs to 2.7 µs) |
+| Small edits all over the text | 100 KB | 10,000 | 6.5 µs (6.1 µs to 8.5 µs) | 0.052 ms (0.05 ms to 0.052 ms) | 1.7 µs (1.6 µs to 1.8 µs) | 2.7 µs (2.5 µs to 3.4 µs) |
+| Small edits all over the text | 1 MB | 100 | 0.018 ms (0.017 ms to 0.025 ms) | 0.26 ms (0.25 ms to 0.26 ms) | 9.4 µs (9.2 µs to 9.6 µs) | 9.4 µs (9.3 µs to 0.011 ms) |
+| Small edits all over the text | 1 MB | 1,000 | 0.013 ms (0.012 ms to 0.016 ms) | 0.27 ms (0.26 ms to 0.3 ms) | 8.4 µs (8 µs to 9.5 µs) | 9.8 µs (9.5 µs to 0.013 ms) |
+| Small edits all over the text | 1 MB | 10,000 | 0.01 ms (9.4 µs to 0.012 ms) | – | 0.01 ms (9.9 µs to 0.011 ms) | 0.012 ms |
 
 #### Time to compare two random versions
 
 | Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
-| Someone writing | 10 KB | 100 | 0.14 ms (0.13 ms to 0.16 ms) | 0.5 ms (0.44 ms to 0.57 ms) | 0.44 ms (0.42 ms to 0.49 ms) | 0.47 ms (0.46 ms to 0.54 ms) |
-| Someone writing | 10 KB | 1,000 | 2.4 ms (2.3 ms to 2.4 ms) | 11.6 ms (11.3 ms to 11.7 ms) | 14.2 ms (13.3 ms to 14.8 ms) | 15.5 ms (14.3 ms to 16 ms) |
-| Someone writing | 10 KB | 10,000 | 73.4 ms (72.7 ms to 76.9 ms) | 171 ms (167 ms to 176 ms) | 193 ms (192 ms to 193 ms) | 169 ms (167 ms to 171 ms) |
-| Someone writing | 100 KB | 100 | 0.14 ms (0.13 ms to 0.15 ms) | 2.2 ms (2.1 ms to 2.4 ms) | 2.7 ms (2.5 ms to 2.7 ms) | 2.6 ms (2.6 ms to 2.8 ms) |
-| Someone writing | 100 KB | 1,000 | 1.3 ms (1.2 ms to 1.3 ms) | 15.3 ms (15.1 ms to 15.7 ms) | 25.7 ms (24.9 ms to 25.9 ms) | 17.3 ms (16.7 ms to 23 ms) |
-| Someone writing | 100 KB | 10,000 | 16.8 ms (16.4 ms to 17.3 ms) | 173 ms (171 ms to 174 ms) | 238 ms (238 ms to 239 ms) | 170 ms (166 ms to 174 ms) |
-| Someone writing | 1 MB | 100 | 0.13 ms (0.13 ms to 0.15 ms) | 17 ms (16.2 ms to 17.1 ms) | 31.5 ms (30.8 ms to 33.4 ms) | 31.8 ms (30.6 ms to 34.7 ms) |
-| Someone writing | 1 MB | 1,000 | 1.4 ms (1.3 ms to 1.5 ms) | 43.2 ms (41.6 ms to 47 ms) | 264 ms (251 ms to 289 ms) | 67.1 ms (63 ms to 72.7 ms) |
-| Someone writing | 1 MB | 10,000 | 10.7 ms (10.5 ms to 11.9 ms) | – | 2.3 s (2.2 s to 2.6 s) | 218 ms (214 ms to 227 ms) |
-| Small edits all over the text | 10 KB | 100 | 0.27 ms (0.25 ms to 0.33 ms) | 0.46 ms (0.44 ms to 0.55 ms) | 0.59 ms (0.55 ms to 0.59 ms) | 0.55 ms (0.52 ms to 0.63 ms) |
-| Small edits all over the text | 10 KB | 1,000 | 6.3 ms (6.2 ms to 7.6 ms) | 7.8 ms (7 ms to 8 ms) | 8.3 ms (8.1 ms to 9 ms) | 7.4 ms (7.1 ms to 7.6 ms) |
-| Small edits all over the text | 10 KB | 10,000 | 124 ms (121 ms to 126 ms) | 134 ms (126 ms to 138 ms) | 145 ms (144 ms to 148 ms) | 133 ms (127 ms to 137 ms) |
-| Small edits all over the text | 100 KB | 100 | 0.27 ms (0.26 ms to 0.31 ms) | 3 ms (3 ms to 3.5 ms) | 3.9 ms (3.8 ms to 4 ms) | 3.8 ms (3.7 ms to 3.9 ms) |
-| Small edits all over the text | 100 KB | 1,000 | 1.8 ms (1.8 ms to 1.9 ms) | 12.4 ms (11.9 ms to 13.6 ms) | 20.8 ms (20.2 ms to 21.2 ms) | 12.6 ms (12.4 ms to 13.2 ms) |
-| Small edits all over the text | 100 KB | 10,000 | 31.2 ms (30.2 ms to 35.3 ms) | 163 ms (162 ms to 163 ms) | 213 ms (212 ms to 214 ms) | 157 ms (154 ms to 160 ms) |
-| Small edits all over the text | 1 MB | 100 | 0.34 ms (0.33 ms to 0.39 ms) | 29 ms (28.6 ms to 31 ms) | 49 ms (47.7 ms to 50.1 ms) | 50.2 ms (47.9 ms to 53.5 ms) |
-| Small edits all over the text | 1 MB | 1,000 | 2.5 ms (2.4 ms to 2.7 ms) | 40.4 ms (40.2 ms to 42.3 ms) | 223 ms (213 ms to 229 ms) | 65.1 ms (59.3 ms to 67.8 ms) |
-| Small edits all over the text | 1 MB | 10,000 | 15.9 ms (15.5 ms to 16.5 ms) | – | 1.5 s (1.4 s to 1.6 s) | 242 ms (240 ms to 248 ms) |
+| Someone writing | 10 KB | 100 | 0.17 ms (0.15 ms to 0.19 ms) | 0.12 ms (0.11 ms to 0.18 ms) | 0.17 ms (0.15 ms to 0.19 ms) | 0.17 ms (0.14 ms to 0.19 ms) |
+| Someone writing | 10 KB | 1,000 | 2.8 ms (2.7 ms to 2.9 ms) | 1.5 ms (1.4 ms to 1.8 ms) | 1.5 ms (1.5 ms to 1.8 ms) | 1.5 ms (1.3 ms to 1.6 ms) |
+| Someone writing | 10 KB | 10,000 | 75.1 ms (72 ms to 79.2 ms) | 21.6 ms (21.2 ms to 23.4 ms) | 21.4 ms (21.1 ms to 25.6 ms) | 22.6 ms (22.1 ms to 23.4 ms) |
+| Someone writing | 100 KB | 100 | 0.2 ms (0.17 ms to 0.2 ms) | 0.34 ms (0.31 ms to 0.42 ms) | 0.42 ms (0.34 ms to 0.44 ms) | 0.39 ms (0.37 ms to 0.47 ms) |
+| Someone writing | 100 KB | 1,000 | 1.3 ms (1.2 ms to 1.5 ms) | 1.5 ms (1.4 ms to 2 ms) | 1.6 ms (1.5 ms to 1.7 ms) | 2.1 ms (1.8 ms to 2.6 ms) |
+| Someone writing | 100 KB | 10,000 | 17 ms (16.3 ms to 18.1 ms) | 14.5 ms (13.3 ms to 15 ms) | 15.9 ms (14.4 ms to 16.3 ms) | 15 ms (14.6 ms to 19.1 ms) |
+| Someone writing | 1 MB | 100 | 0.16 ms (0.14 ms to 0.17 ms) | 1.6 ms (1.5 ms to 1.7 ms) | 2 ms (1.8 ms to 2.2 ms) | 2 ms (1.9 ms to 2.2 ms) |
+| Someone writing | 1 MB | 1,000 | 1.4 ms (1.3 ms to 1.9 ms) | 3.3 ms (3.2 ms to 3.5 ms) | 4.4 ms (4.1 ms to 4.7 ms) | 4 ms (3.9 ms to 4.3 ms) |
+| Someone writing | 1 MB | 10,000 | 12.1 ms (11 ms to 14.3 ms) | – | 17.4 ms (16.2 ms to 19.4 ms) | 14.9 ms (14.4 ms to 17.7 ms) |
+| Small edits all over the text | 10 KB | 100 | 0.42 ms (0.4 ms to 0.47 ms) | 0.44 ms (0.4 ms to 0.49 ms) | 0.54 ms (0.51 ms to 0.61 ms) | 0.53 ms (0.48 ms to 0.63 ms) |
+| Small edits all over the text | 10 KB | 1,000 | 8.9 ms (8.9 ms to 9.5 ms) | 2.2 ms (2.1 ms to 2.3 ms) | 2.6 ms (2.6 ms to 3.5 ms) | 1.9 ms (1.7 ms to 1.9 ms) |
+| Small edits all over the text | 10 KB | 10,000 | 190 ms (182 ms to 194 ms) | 40.3 ms (39.3 ms to 41.4 ms) | 41.1 ms (40.1 ms to 41.6 ms) | 38.3 ms (38.1 ms to 40.5 ms) |
+| Small edits all over the text | 100 KB | 100 | 0.49 ms (0.46 ms to 0.58 ms) | 0.82 ms (0.78 ms to 0.89 ms) | 1 ms (0.94 ms to 1 ms) | 1 ms (0.98 ms to 1.2 ms) |
+| Small edits all over the text | 100 KB | 1,000 | 2.9 ms (2.7 ms to 3 ms) | 3.8 ms (3.5 ms to 4.4 ms) | 4.1 ms (3.9 ms to 4.2 ms) | 4.1 ms (3 ms to 4.5 ms) |
+| Small edits all over the text | 100 KB | 10,000 | 32.4 ms (30.7 ms to 37.6 ms) | 19.4 ms (18.2 ms to 19.7 ms) | 19.6 ms (18.3 ms to 20 ms) | 18.9 ms (17.9 ms to 20.3 ms) |
+| Small edits all over the text | 1 MB | 100 | 0.34 ms (0.34 ms to 0.35 ms) | 2.4 ms (2.4 ms to 2.5 ms) | 3.4 ms (3.3 ms to 3.5 ms) | 3.5 ms (3.4 ms to 3.6 ms) |
+| Small edits all over the text | 1 MB | 1,000 | 2.8 ms (2.5 ms to 2.8 ms) | 5.8 ms (5.1 ms to 6.4 ms) | 9.8 ms (8.8 ms to 10.1 ms) | 6.8 ms (6.6 ms to 7.8 ms) |
+| Small edits all over the text | 1 MB | 10,000 | 16.5 ms (16 ms to 17.6 ms) | – | 99.8 ms (89.2 ms to 103 ms) | 78 ms (75.7 ms to 85.7 ms) |
 
 #### Time to search every version
 
 | Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
-| Someone writing | 10 KB | 100 | 0.45 ms (0.32 ms to 0.54 ms) | 0.58 ms (0.57 ms to 0.81 ms) | 0.16 ms (0.15 ms to 0.16 ms) | 0.18 ms (0.17 ms to 0.21 ms) |
-| Someone writing | 10 KB | 1,000 | 3.2 ms (3 ms to 3.5 ms) | 5.4 ms (5.1 ms to 5.6 ms) | 2.3 ms (2.1 ms to 2.4 ms) | 2 ms (1.8 ms to 2.3 ms) |
-| Someone writing | 10 KB | 10,000 | 28.1 ms (26.5 ms to 33.2 ms) | 126 ms (126 ms to 129 ms) | 25.9 ms (25.2 ms to 26.8 ms) | 41 ms (36.2 ms to 50.2 ms) |
-| Someone writing | 100 KB | 100 | 0.58 ms (0.56 ms to 0.64 ms) | 7.6 ms (7.5 ms to 7.7 ms) | 1.2 ms (1.1 ms to 1.2 ms) | 1.3 ms (1.2 ms to 3.7 ms) |
-| Someone writing | 100 KB | 1,000 | 3.4 ms (3.3 ms to 3.7 ms) | 66.3 ms (65.4 ms to 67.3 ms) | 12.5 ms (12.2 ms to 12.8 ms) | 12.6 ms (12.2 ms to 17.5 ms) |
-| Someone writing | 100 KB | 10,000 | 30.3 ms (29.6 ms to 30.6 ms) | 799 ms (789 ms to 809 ms) | 89.2 ms (87 ms to 112 ms) | 94.9 ms (93.9 ms to 97.7 ms) |
-| Someone writing | 1 MB | 100 | 2.2 ms (2.2 ms to 2.3 ms) | 89.9 ms (87.6 ms to 91.6 ms) | 23.3 ms (21.2 ms to 27.2 ms) | 24 ms (21.6 ms to 46.9 ms) |
-| Someone writing | 1 MB | 1,000 | 5.2 ms (4.9 ms to 5.5 ms) | 853 ms (846 ms to 908 ms) | 228 ms (216 ms to 261 ms) | 232 ms (211 ms to 298 ms) |
-| Someone writing | 1 MB | 10,000 | 36.2 ms (35.1 ms to 38.3 ms) | – | 2.9 s (2.8 s to 3.1 s) | 3.2 s (3.1 s to 3.3 s) |
-| Small edits all over the text | 10 KB | 100 | 0.46 ms (0.43 ms to 0.93 ms) | 0.61 ms (0.58 ms to 0.66 ms) | 0.18 ms (0.17 ms to 0.25 ms) | 0.18 ms (0.16 ms to 0.21 ms) |
-| Small edits all over the text | 10 KB | 1,000 | 5.4 ms (3.4 ms to 6.1 ms) | 5.6 ms (5.5 ms to 6.2 ms) | 2.3 ms (2 ms to 3.8 ms) | 2 ms (1.9 ms to 3.6 ms) |
-| Small edits all over the text | 10 KB | 10,000 | 28.6 ms (27.2 ms to 36.5 ms) | 88.3 ms (86.9 ms to 101 ms) | 22 ms (20.3 ms to 32.7 ms) | 39.5 ms (37.4 ms to 41 ms) |
-| Small edits all over the text | 100 KB | 100 | 0.54 ms (0.51 ms to 0.85 ms) | 7.5 ms (7.3 ms to 8.3 ms) | 1.2 ms (0.99 ms to 1.3 ms) | 1.4 ms (1.2 ms to 1.4 ms) |
-| Small edits all over the text | 100 KB | 1,000 | 4 ms (3.8 ms to 4.1 ms) | 77.8 ms (74.6 ms to 81.9 ms) | 11.2 ms (11.1 ms to 11.6 ms) | 12.7 ms (12.1 ms to 12.9 ms) |
-| Small edits all over the text | 100 KB | 10,000 | 35.5 ms (34.9 ms to 43.3 ms) | 848 ms (844 ms to 862 ms) | 86.5 ms (85.2 ms to 88.7 ms) | 87 ms (86 ms to 88.4 ms) |
-| Small edits all over the text | 1 MB | 100 | 2.2 ms (2 ms to 2.4 ms) | 91.2 ms (84.3 ms to 94.2 ms) | 20.6 ms (19 ms to 22.2 ms) | 19.9 ms (16.8 ms to 37.8 ms) |
-| Small edits all over the text | 1 MB | 1,000 | 6.1 ms (6 ms to 7.5 ms) | 862 ms (856 ms to 866 ms) | 194 ms (174 ms to 219 ms) | 174 ms (160 ms to 244 ms) |
-| Small edits all over the text | 1 MB | 10,000 | 54.3 ms (52.8 ms to 55.1 ms) | – | 2.2 s (2.1 s to 2.3 s) | 2.3 s (2.2 s to 2.5 s) |
+| Someone writing | 10 KB | 100 | 0.64 ms (0.51 ms to 0.96 ms) | 0.87 ms (0.6 ms to 1 ms) | 0.24 ms (0.2 ms to 0.41 ms) | 0.27 ms (0.24 ms to 0.41 ms) |
+| Someone writing | 10 KB | 1,000 | 3.5 ms (3.3 ms to 4.9 ms) | 6.8 ms (6.6 ms to 8 ms) | 1.3 ms (1.2 ms to 1.8 ms) | 1.4 ms (1.3 ms to 1.5 ms) |
+| Someone writing | 10 KB | 10,000 | 29.7 ms (27.4 ms to 37.5 ms) | 133 ms (128 ms to 134 ms) | 7.3 ms (6.8 ms to 17.9 ms) | 8.8 ms (8.4 ms to 10.2 ms) |
+| Someone writing | 100 KB | 100 | 0.84 ms (0.77 ms to 1.2 ms) | 9.2 ms (8.4 ms to 10.2 ms) | 0.52 ms (0.32 ms to 0.83 ms) | 0.43 ms (0.34 ms to 0.67 ms) |
+| Someone writing | 100 KB | 1,000 | 3.9 ms (3.7 ms to 6.7 ms) | 72 ms (70.5 ms to 93.3 ms) | 1.5 ms (1.2 ms to 2.2 ms) | 2.1 ms (1.6 ms to 2.7 ms) |
+| Someone writing | 100 KB | 10,000 | 29.3 ms (28.8 ms to 31.2 ms) | 805 ms (802 ms to 828 ms) | 8.2 ms (7.1 ms to 8.6 ms) | 9.5 ms (8.1 ms to 11.7 ms) |
+| Someone writing | 1 MB | 100 | 2.5 ms (2.3 ms to 3.2 ms) | 90.8 ms (89.6 ms to 98.1 ms) | 1.4 ms (1.3 ms to 1.7 ms) | 1.5 ms (1.3 ms to 1.8 ms) |
+| Someone writing | 1 MB | 1,000 | 5.5 ms (5.1 ms to 6.9 ms) | 865 ms (852 ms to 975 ms) | 2.7 ms (2.5 ms to 2.9 ms) | 2.8 ms (2.7 ms to 3.1 ms) |
+| Someone writing | 1 MB | 10,000 | 42.5 ms (36.3 ms to 46.6 ms) | – | 13.1 ms (12.9 ms to 19 ms) | 13.4 ms (13.3 ms to 14.8 ms) |
+| Small edits all over the text | 10 KB | 100 | 0.74 ms (0.74 ms to 0.75 ms) | 0.83 ms (0.82 ms to 0.99 ms) | 0.19 ms (0.18 ms to 0.2 ms) | 0.29 ms (0.23 ms to 0.44 ms) |
+| Small edits all over the text | 10 KB | 1,000 | 5.7 ms (5.3 ms to 9.5 ms) | 9.9 ms (9.8 ms to 11.2 ms) | 2.3 ms (1.6 ms to 3.5 ms) | 2.4 ms (2.4 ms to 2.6 ms) |
+| Small edits all over the text | 10 KB | 10,000 | 50.3 ms (49.7 ms to 55 ms) | 134 ms (133 ms to 148 ms) | 16.1 ms (13.5 ms to 16.7 ms) | 16.9 ms (16.7 ms to 17.1 ms) |
+| Small edits all over the text | 100 KB | 100 | 0.77 ms (0.75 ms to 1.2 ms) | 11.5 ms (11.3 ms to 11.8 ms) | 0.4 ms (0.4 ms to 0.44 ms) | 0.45 ms (0.42 ms to 0.51 ms) |
+| Small edits all over the text | 100 KB | 1,000 | 6.2 ms (6.2 ms to 6.5 ms) | 118 ms (117 ms to 119 ms) | 3.5 ms (3.3 ms to 3.7 ms) | 3.4 ms (1.9 ms to 3.8 ms) |
+| Small edits all over the text | 100 KB | 10,000 | 38.2 ms (37.1 ms to 50.2 ms) | 861 ms (857 ms to 899 ms) | 12.9 ms (12.5 ms to 12.9 ms) | 14.1 ms (13.7 ms to 15.6 ms) |
+| Small edits all over the text | 1 MB | 100 | 1.9 ms (1.9 ms to 2 ms) | 86.5 ms (85.6 ms to 86.7 ms) | 1.8 ms (1.8 ms to 1.9 ms) | 1.8 ms (1.8 ms to 2.4 ms) |
+| Small edits all over the text | 1 MB | 1,000 | 6.4 ms (6.2 ms to 9 ms) | 882 ms (864 ms to 1.2 s) | 10.5 ms (8.6 ms to 13.7 ms) | 10.8 ms (10.5 ms to 11.1 ms) |
+| Small edits all over the text | 1 MB | 10,000 | 55.1 ms (54.4 ms to 58.3 ms) | – | 93.4 ms (91.2 ms to 96 ms) | 93.4 ms (92.1 ms to 132 ms) |
 
 #### The history as a file
 
@@ -462,7 +497,30 @@ The ranges are the medians of the 4 runs. Two saves of 100 took longer than 5 ms
 | Small edits all over the text | 1 MB | 1,000 | 3.5 MB | 1 GB | 1 MB | 10.2 MB |
 | Small edits all over the text | 1 MB | 10,000 | 20.3 MB | – | 1.3 MB | 106 MB |
 
-#### The history as a compressed file
+#### Letters a comparison marks as changed
+
+| Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
+|---|---:|---:|---:|---:|---:|---:|
+| Someone writing | 10 KB | 100 | 278 | 278 | 278 | 278 |
+| Someone writing | 10 KB | 1,000 | 3,728 | 5,150 | 5,150 | 5,150 |
+| Someone writing | 10 KB | 10,000 | 21,350 | 26,840 | 26,840 | 26,840 |
+| Someone writing | 100 KB | 100 | 282 | 282 | 282 | 282 |
+| Someone writing | 100 KB | 1,000 | 3,814 | 4,990 | 4,990 | 4,990 |
+| Someone writing | 100 KB | 10,000 | 25,670 | 39,180 | 39,180 | 39,180 |
+| Someone writing | 1 MB | 100 | 274 | 274 | 274 | 274 |
+| Someone writing | 1 MB | 1,000 | 3,898 | 5,078 | 5,078 | 5,078 |
+| Someone writing | 1 MB | 10,000 | 27,320 | – | 38,040 | 38,040 |
+| Small edits all over the text | 10 KB | 100 | 346 | 526 | 526 | 526 |
+| Small edits all over the text | 10 KB | 1,000 | 3,044 | 4,080 | 4,080 | 4,080 |
+| Small edits all over the text | 10 KB | 10,000 | 17,010 | 27,860 | 27,860 | 27,860 |
+| Small edits all over the text | 100 KB | 100 | 334 | 342 | 342 | 342 |
+| Small edits all over the text | 100 KB | 1,000 | 3,248 | 3,815 | 3,815 | 3,815 |
+| Small edits all over the text | 100 KB | 10,000 | 22,660 | 34,340 | 34,340 | 34,340 |
+| Small edits all over the text | 1 MB | 100 | 366 | 636 | 636 | 636 |
+| Small edits all over the text | 1 MB | 1,000 | 3,347 | 4,970 | 4,970 | 4,970 |
+| Small edits all over the text | 1 MB | 10,000 | 22,950 | – | 29,710 | 29,710 |
+
+#### The history compressed with gzip, which remembers 32 KB
 
 | Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -484,5 +542,28 @@ The ranges are the medians of the 4 runs. Two saves of 100 took longer than 5 ms
 | Small edits all over the text | 1 MB | 100 | 594 KB | 35.4 MB | 359 KB | 359 KB |
 | Small edits all over the text | 1 MB | 1,000 | 1.1 MB | 355 MB | 368 KB | 3.6 MB |
 | Small edits all over the text | 1 MB | 10,000 | 5.8 MB | – | 459 KB | 37.3 MB |
+
+#### The history compressed with brotli, which remembers 16 MB here
+
+| Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
+|---|---:|---:|---:|---:|---:|---:|
+| Someone writing | 10 KB | 100 | 19.9 KB | 5.1 KB | 5.2 KB | 5.2 KB |
+| Someone writing | 10 KB | 1,000 | 168 KB | 12.4 KB | 13.7 KB | 14.6 KB |
+| Someone writing | 10 KB | 10,000 | 1.9 MB | 93.2 KB | 101 KB | 118 KB |
+| Someone writing | 100 KB | 100 | 51.2 KB | 15.8 KB | 15.6 KB | 15.6 KB |
+| Someone writing | 100 KB | 1,000 | 242 KB | 23.8 KB | 23.2 KB | 24.3 KB |
+| Someone writing | 100 KB | 10,000 | 2.4 MB | 121 KB | 105 KB | 119 KB |
+| Someone writing | 1 MB | 100 | 193 KB | 16.7 KB | 15.7 KB | 15.7 KB |
+| Someone writing | 1 MB | 1,000 | 434 KB | 37.3 KB | 23.3 KB | 25.7 KB |
+| Someone writing | 1 MB | 10,000 | 3.1 MB | – | 106 KB | 157 KB |
+| Small edits all over the text | 10 KB | 100 | 24.6 KB | 5 KB | 5.1 KB | 5.1 KB |
+| Small edits all over the text | 10 KB | 1,000 | 186 KB | 11.8 KB | 12.9 KB | 17 KB |
+| Small edits all over the text | 10 KB | 10,000 | 2 MB | 89 KB | 91.4 KB | 134 KB |
+| Small edits all over the text | 100 KB | 100 | 60.7 KB | 16.2 KB | 15.7 KB | 15.7 KB |
+| Small edits all over the text | 100 KB | 1,000 | 315 KB | 32.3 KB | 24 KB | 31.4 KB |
+| Small edits all over the text | 100 KB | 10,000 | 2.7 MB | 207 KB | 107 KB | 184 KB |
+| Small edits all over the text | 1 MB | 100 | 206 KB | 20.7 KB | 15.8 KB | 15.8 KB |
+| Small edits all over the text | 1 MB | 1,000 | 601 KB | 147 KB | 24.6 KB | 49.4 KB |
+| Small edits all over the text | 1 MB | 10,000 | 4.4 MB | – | 113 KB | 536 KB |
 
 <!-- end of comparison -->

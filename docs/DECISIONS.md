@@ -91,3 +91,7 @@
 | 87 | Every memory reading must be at least what the method has to hold, or the run stops | Trust the reading | Two full runs had readings that were too low. Only the ones below zero looked wrong |
 | 88 | The simple methods get plain text, quick copies and a search that counts only around each change | Leave them as first written | All three flattered Rootline. The comparison is only worth something if they are at their best |
 | 89 | The start page shows the space Chrome really uses | The size of our own records | People see what their browser uses, which is two and a half times as much |
+| 90 | The list of changes is an undo log that edits one text in place (a gap buffer) | Build a new text for each step | The slow version made Rootline look a thousand times faster. The real difference is about 3 to 16 times at 1 MB and 10,000 versions |
+| 91 | Rootline's memory includes its starting text | Count only what the versions add | The other methods were charged for theirs |
+| 92 | Compressed sizes are given with gzip and with brotli remembering 16 MB | Gzip only | Gzip cannot see repeats more than 32 KB apart, which makes full copies look far too big |
+| 93 | Claims are taken from the least favourable run of both kinds of writing | Use the medians, or the best case | A claim should still hold when someone repeats the measurement |

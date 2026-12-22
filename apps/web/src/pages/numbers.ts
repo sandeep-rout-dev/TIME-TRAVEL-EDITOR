@@ -10,7 +10,7 @@ export interface Measured {
 
 export const NUMBERS: Measured[] = [
   {
-    value: '31.7 MB', what: 'in Chrome to store 7,600 versions of a 1 MB document. Full copies would take 7.6 GB (calculated).',
+    value: '32.0 MB', what: 'in Chrome to store 7,600 versions of a 1 MB document. Full copies would take 7.6 GB (calculated).',
     facts: ['7,600 versions', '1 MB document', '7.6 GB'], source: 'Phase 6: beside simpler methods',
   },
   {
@@ -31,10 +31,10 @@ export const TABLES: Table[] = [
     title: 'Keeping every version', source: 'Phase 6: beside simpler methods',
     note: 'A 1 MB document with 7,600 versions, in Chrome.',
     rows: [
-      ['Space used for all versions', '31.7 MB'],
+      ['Space used for all versions', '32.0 MB'],
       ['Full copies of every version (calculated)', '7.6 GB'],
-      ['Whole history as a compressed file', '2.2 MB'],
-      ['Saving after a typed word', '1.3–1.5 ms'],
+      ['Whole history as a compressed file', '2.8 MB'],
+      ['Saving after a typed word', '1.4–1.6 ms'],
     ],
   },
   {

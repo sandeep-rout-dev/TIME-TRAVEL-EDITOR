@@ -8,11 +8,12 @@ A text editor where you can revisit, branch and search every moment of your writ
 
 | | Rootline | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|
-| Memory | 26.3 MB | **3.2 MB** | 106 MB |
-| Open a random version | **0.37 ms** | 1 s | 10.4 ms |
-| Search every version | **36.2 ms** | 2.9 s | 3.2 s |
+| Memory | 27.5 MB | **3.3 MB** | 106 MB |
+| Open a random version | 0.39 ms | 1.2 ms | **0.33 ms** |
+| Compare two random versions | **12.1 ms** | 17.4 ms | 14.9 ms |
+| Search every version | 42.5 ms | **13.1 ms** | 13.4 ms |
 
-Full copies would take 10 GB (calculated). For short texts a simpler method is often the better choice: [all results, and when](docs/BENCHMARKS.md#phase-6-beside-simpler-methods).
+Full copies would take 10 GB (calculated). Rootline opens old versions about as fast as a list with regular copies, in a quarter of the memory. A plain list of changes is far smaller still, and for many editors it is the better choice: [all results, and when](docs/BENCHMARKS.md#phase-6-beside-simpler-methods).
 
 ```
 npm install

@@ -625,11 +625,11 @@ Every figure sits in one file. A test looks each one up in the benchmarks, and a
 "Fast" means nothing without "compared with what". So four ways to keep every version replay the same writing:
 
 - **Full copies:** like saving a new file every time. Opening is instant, space is enormous.
-- **A list of changes:** like a recipe. Tiny, but to see version 9,000 you have to cook 9,000 steps.
+- **A list of changes:** like a recipe. Tiny, but to see an old version you have to undo or redo every step on the way to it.
 - **Changes with a copy every 100 versions:** the recipe with photos on the way. Never more than 100 steps.
 - **Rootline:** versions share the pieces they have in common.
 
-None of them wins everywhere. It is a trade between space and time.
+None of them wins everywhere. It is a trade between space and time. A well-written list of changes is very hard to beat: at 1 MB and 10,000 versions it needs about a ninth of Rootline's memory, and still opens any version within one frame.
 
 ### How a benchmark fools you
 
@@ -642,28 +642,29 @@ None of them wins everywhere. It is a trade between space and time.
 | The same method always goes first, or always when the laptop is hot | The order is shuffled on each run |
 | Another program is working | Wait until the machine is quiet, and discard a run that ended while it was busy |
 | One lucky run | Five runs, shown as the median with the lowest and highest |
-| The rival is written badly | Tests check that each simple method is in its best form |
+| The rival is written badly | Tests check how each simple method works, and someone else reviews it |
+| The compressor is blind | Gzip remembers 32 KB. Sizes are also given with brotli, which remembers 16 MB here |
 
 ### Complexity
 
-n = length of the text, V = versions, k = pieces touched by an edit, d = versions back to the start.
+n = length of the text, V = versions, k = pieces touched by an edit, d = steps to the newest version or the start, whichever is nearer, m = letters between one edit and the next.
 
 | | Rootline | Full copies | List of changes | Changes + copy every 100 |
 |---|---|---|---|---|
 | Space | O(n + V · k log n) | O(V · n) | O(n + V · k) | O(n + V · k + V · n / 100) |
-| Reach an old version | O(1) | O(1) | O(d · n) | O(100 · n) |
+| Reach an old version | O(1) | O(1) | O(n + d · m) | O(n + 100 · m) |
 | Read its whole text | O(n) | already there | included above | included above |
 
 ### 5 interview questions
 
 **1. When would you not use Rootline's method?**
-When old versions are rarely opened. A list of changes is far smaller and much simpler. And when documents are small and versions few, full copies are fine.
+When old versions are rarely opened. A list of changes is far smaller and much simpler, and it searches faster too. And when documents are small and versions few, full copies are fine.
 
 **2. Why the median and not the average?**
 One interruption can make a single run ten times slower, and the average moves with it. The median doesn't. The range is shown too, so a reader sees how steady the result is.
 
 **3. How do you know your comparison isn't unfair?**
-All methods must give the same texts. Tests check that each rival does no needless work. Bugs that favour Rootline were planted on purpose, to see whether the tests notice.
+All methods must give the same texts. Tests check that each rival does no needless work. Bugs that favour Rootline were planted on purpose, to see whether the tests notice. That was not enough: an independent review still found the list of changes badly written. It was rewritten, everything was measured again, and the old claims were withdrawn.
 
 **4. Why is a scale where each step is ten times the last right for these charts?**
 The values run from about a megabyte to more than a gigabyte. On an ordinary scale everything but the largest would lie flat on the axis. The price is that differences look smaller than they are, so the pages say what a step means.
@@ -676,8 +677,10 @@ Ask for a full clean-up, read the heap and what lies outside it, build the data,
 - Six planted bugs that made the *other* methods look worse, or Rootline better, passed all tests at first. Checking only for right answers doesn't notice slow ones. All are caught now.
 - The first version of those new tests failed now and then on a busy laptop. Averages were to blame; the fastest of eight tries is steady.
 - The first full run said that a list of changes used *less than nothing*. Node had thrown away 4 MB of its own code during the build. A small error of that kind would have gone unnoticed; only the impossible one gave it away. Now every reading is compared with the least the method must hold.
+- **The most impressive result was a mistake.** Rootline seemed to open old versions a thousand times faster than a list of changes, because our list built a whole new text at every step. Editing one text in place brought that down to about 3 times for ordinary writing. When a result looks too good, look at the rival first.
+- Gzip made compressed full copies look huge: 353 MB for 1,000 versions of 1 MB, against 37.3 KB with a compressor that remembers more. That measured the compressor, not the method.
 - Making a real copy of a text through JSON was up to five times slower than needed. It made every simpler method look slow at editing, and no test for right answers could notice.
-- Our own estimate of the space used in the browser was too low: 12.6 MB of records take 31.7 MB in Chrome.
+- Our own estimate of the space used in the browser was too low: 12.6 MB of records take 32.0 MB in Chrome.
 - The charts' tables could not be scrolled with the keyboard, and on phones a popup covered the marks. One was found by the accessibility check, the other only by looking.
 - The charts made the start page download code it never uses. The test for its size caught that.
 

@@ -123,12 +123,14 @@ export function Benchmarks() {
         <>
           <h2 id="comparison">Beside simpler methods</h2>
           <p>The two usual ways to keep history are a full copy of every version, and a list of changes to replay. A third keeps the list and adds a full copy every 100 versions. All four replayed the same writing and had to give the same texts.</p>
-          <p>No method wins everywhere. Each step of a scale is ten times the last.</p>
+          <p>No method wins everywhere. In long texts with many versions, Rootline opens any version about as fast as changes with regular copies, and uses less memory. A plain list of changes uses the least memory of all. Each step of a scale is ten times the last.</p>
           <Comparison measures={['memory', 'open', 'search', 'file']} />
           <h3>When a simpler method is better</h3>
           <ul>
             <li><strong>Short texts.</strong> Changes with a copy every 100 versions use less memory than Rootline and still open any version in a moment.</li>
-            <li><strong>Old versions that are rarely opened.</strong> A list of changes takes the least space, in memory and as a file.</li>
+            <li><strong>Space matters most.</strong> A list of changes takes the least, in memory and as a file. It is slower to open old versions, but for many editors still fast enough.</li>
+            <li><strong>Searching.</strong> Lists of changes search every version faster in nearly every case.</li>
+            <li><strong>Comparing versions of a short text.</strong> With many versions Rootline is the slowest there. It is the fastest with long texts.</li>
             <li><strong>Few versions.</strong> Full copies are the simplest of all, and open at once.</li>
           </ul>
         </>
