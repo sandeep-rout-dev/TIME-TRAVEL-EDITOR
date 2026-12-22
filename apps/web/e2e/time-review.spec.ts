@@ -1,13 +1,8 @@
 // Problems an independent review found in the time features. Each of these failed before its fix.
 import { expect, type Page, test } from '@playwright/test'
-import { body, map, newDocument, openSample, saved, text } from './helpers.ts'
+import { body, map, newDocument, openSample, paste, saved, text } from './helpers.ts'
 
 const region = (page: Page, name: string) => page.getByRole('region', { name })
-const paste = (page: Page, t: string) => body(page).evaluate((el, value) => {
-  const data = new DataTransfer()
-  data.setData('text/plain', value)
-  el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
-}, t)
 const search = async (page: Page, query: string) => {
   await page.keyboard.press('Control+Shift+f')
   await page.keyboard.type(query)

@@ -99,6 +99,7 @@ test.describe('under the hood', () => {
     h.insert(5, 'word '.repeat(100_000))
     h.delete(5, 500_005)
     await page.goto('/app')
+    await expect(page.getByRole('listitem')).toHaveCount(1) // the sample is made first, or it would be the newest
     await page.getByLabel('Import a file').setInputFiles({ name: 'Past.rootline', mimeType: '', buffer: gzipSync(exportHistory(h, 'Past')) })
     await saved(page)
     await page.goto('/under-the-hood')

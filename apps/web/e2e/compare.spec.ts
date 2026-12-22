@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { body, map, newDocument, openSample, saved, stored, text } from './helpers.ts'
+import { body, map, newDocument, openSample, paste, saved, stored, text } from './helpers.ts'
 
 // The sample: 0–4, 7, 8, 11, 12 on Main; 5, 6 on Mara laughs; 9, 10 on Shorter ending.
 const view = (page: Page) => page.getByRole('region', { name: 'Comparison' })
@@ -92,11 +92,7 @@ test('folds unchanged paragraphs and opens them', async ({ page }) => {
   await newDocument(page)
   await page.evaluate(() => navigator.clipboard) // the page is ready
   const long = Array.from({ length: 12 }, (_, i) => `Paragraph ${i}.`).join('\n')
-  await body(page).evaluate((el, t) => {
-    const data = new DataTransfer()
-    data.setData('text/plain', t)
-    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
-  }, long)
+  await paste(page, long)
   await page.keyboard.press('Control+End')
   await page.keyboard.type(' More')
   await saved(page)

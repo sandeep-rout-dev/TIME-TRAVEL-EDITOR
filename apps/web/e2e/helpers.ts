@@ -47,3 +47,12 @@ export const damage = (page: Page, id: string, version: number) => page.evaluate
     tx.onerror = () => fail(tx.error)
   }
 }), [id, version] as const)
+
+/** Pastes plain text. The event is made by hand, because Firefox empties the clipboard of made-up ones. */
+export const paste = (page: Page, content: string) => body(page).evaluate((el, t) => {
+  const data = new DataTransfer()
+  data.setData('text/plain', t)
+  const e = new Event('paste', { bubbles: true, cancelable: true })
+  Object.defineProperty(e, 'clipboardData', { value: data })
+  el.dispatchEvent(e)
+}, content)

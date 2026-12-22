@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { body, map, newDocument, openSample, saved, text } from './helpers.ts'
+import { body, map, newDocument, openSample, paste, saved, text } from './helpers.ts'
 
 const box = (page: Page) => page.getByRole('searchbox', { name: 'Search through time' })
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Search through time' })
@@ -62,11 +62,7 @@ test('results follow new writing, and starting from selected text', async ({ pag
 test('by keyboard alone, and down to the phrase in a long text', async ({ page }) => {
   await newDocument(page)
   const long = `${'A line of text.\n'.repeat(300)}The needle is here.\n${'A line of text.\n'.repeat(300)}`
-  await body(page).evaluate((el, t) => {
-    const data = new DataTransfer()
-    data.setData('text/plain', t)
-    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
-  }, long)
+  await paste(page, long)
   await saved(page)
   await expect(body(page).getByText('needle')).toHaveCount(0)
   await open(page, 'needle')

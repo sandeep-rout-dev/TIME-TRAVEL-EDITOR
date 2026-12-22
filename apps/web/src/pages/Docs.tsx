@@ -139,7 +139,7 @@ export function Benchmarks() {
       <ul>
         <li><strong>Opening a very long history takes a few seconds,</strong> because every node is read and checked.</li>
         <li><strong>A jump between distant versions can miss a few frames,</strong> and typing or dragging in a document this long drops one now and then.</li>
-        <li><strong>Only Chrome was measured.</strong> Other browsers and phones have not been tested.</li>
+        <li><strong>Speed was measured only in Chrome.</strong> The main steps were also tested in Firefox and in WebKit, the engine of Safari, but not in Safari itself.</li>
         {MEASURED.cells.length > 0
           ? <li><strong>The simpler methods are our own versions of them,</strong> written with care but not taken from a product.</li>
           : <li><strong>Full copies were calculated, not built.</strong> A measured comparison with full copies and with lists of changes is planned.</li>}

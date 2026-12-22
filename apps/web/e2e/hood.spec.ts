@@ -78,11 +78,12 @@ test('with no documents it shows the sample', async ({ page }) => {
   await page.goto('/under-the-hood')
   await expect(page.getByText('trees of the sample text')).toBeVisible()
   await expect(page.getByRole('combobox')).toHaveCount(0)
-  expect(await nodes(page).count()).toBeGreaterThan(5)
+  await expect.poll(() => nodes(page).count()).toBeGreaterThan(5)
 })
 
 test('a long document draws a limited tree, and folds open', async ({ page }) => {
   await page.goto('/app')
+  await expect(page.getByRole('listitem')).toHaveCount(1) // the sample is made first, or it would be the newest
   await page.getByLabel('Import a file').setInputFiles({ name: 'Long.txt', mimeType: 'text/plain', buffer: Buffer.from('Lorem ipsum dolor sit amet. '.repeat(20_000)) })
   await saved(page)
   await page.keyboard.press('Control+Home')

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { body, damage, map, newDocument, openSample, saved, status, stored, text } from './helpers.ts'
+import { body, damage, map, newDocument, openSample, paste, saved, status, stored, text } from './helpers.ts'
 
 test('what was written is there after a reload, history included', async ({ page }) => {
   await newDocument(page, 'one two three')
@@ -51,21 +51,17 @@ test('undo and redo walk through history, and the caret goes to the change', asy
   expect(await text(page)).toBe('alpha beta!')
 })
 
-test('text pasted from Windows keeps editor and history in step', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+test('text pasted from Windows keeps editor and history in step', async ({ page }) => {
   await newDocument(page)
-  await body(page).evaluate((el) => {
-    const data = new DataTransfer()
-    data.setData('text/plain', 'a\r\nb\rc')
-    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
-  })
+  await paste(page, 'a\r\nb\rc')
   await page.keyboard.type('!')
   await saved(page)
   expect(await text(page)).toBe('a\nb\nc!')
   expect((await stored(page)).preview).toBe('a\nb\nc!')
 })
 
-test('a word composed with an input method is one version, and a jump waits for it', async ({ page, context }) => {
+test('a word composed with an input method is one version, and a jump waits for it', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chrome lets a test compose words')
   await newDocument(page, 'say ')
   const before = (await stored(page)).versions
   const cdp = await context.newCDPSession(page)
@@ -202,7 +198,7 @@ test('the map panel resizes within limits, hides, and remembers both', async ({ 
   }
   await drag(-500)
   expect(await height()).toBe(360)
-  await drag(600)
+  await drag(340) // well past the least height, but still inside the window, as Firefox's tests need
   expect(await height()).toBe(120)
   await edge.press('ArrowUp')
   expect(await height()).toBe(140)
@@ -229,16 +225,16 @@ test('the text can be read, but not changed, while the history is still loading'
   // Hold back everything after the text.
   await page.route('**/worker-*.js', async (route) => {
     const r = await route.fetch()
-    const trap = `const send = self.postMessage.bind(self); self.postMessage = (m, o) => { if (m.piece === 'text' || !m.piece && Array.isArray(m.value)) send(m, o); else setTimeout(() => send(m, o), 2500) };`
+    const trap = `const send = self.postMessage.bind(self); self.postMessage = (m, o) => { if (m.piece === 'text' || !m.piece && Array.isArray(m.value)) send(m, o); else setTimeout(() => send(m, o), 5000) };`
     await route.fulfill({ response: r, body: trap + (await r.text()) })
   })
   await page.goto(url)
-  await expect(body(page)).toContainText('So I looked.', { timeout: 1500 })
+  await expect(body(page)).toContainText('So I looked.', { timeout: 4500 })
   await expect(status(page)).toHaveText('Opening')
   await body(page).click()
   await page.keyboard.type('nope')
   expect(await text(page)).not.toContain('nope')
-  await saved(page)
+  await expect(status(page)).toHaveText('Saved on this device', { timeout: 15_000 })
   await page.keyboard.press('Control+End')
   await page.keyboard.type('yes')
   expect(await text(page)).toContain('So I looked.yes')
