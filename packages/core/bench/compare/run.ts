@@ -23,7 +23,11 @@ const MOST_MEMORY = 4e9
 const PATIENCE = 240_000
 
 const here = fileURLToPath(new URL('.', import.meta.url))
-const measure = `${here}measure.ts`
+/**
+ * Starts one measurement. Node would throw away code it has not used for a while, such as its own
+ * TypeScript converter (4 MB), in the middle of a long build, and hide that much of a method's memory.
+ */
+export const MEASURE = ['--expose-gc', '--no-flush-bytecode', '--max-old-space-size=8000', '--no-warnings', `${here}measure.ts`]
 
 export function runAll({ sizes, versions, traces, runs, out, log = console.log, busy }: { sizes: number[]; versions: number[]; traces: string[]; runs: number; out: string; log?: (s: string) => void; busy?: () => string | null }): Results {
   const watching = { ...watch(log), ...(busy && { busy }) }
@@ -47,7 +51,9 @@ export function runAll({ sizes, versions, traces, runs, out, log = console.log, 
         try {
           cell.runs.push(steady(cell))
         } catch (e) {
-          cell.over = /ETIMEDOUT|SIGTERM/.test(String(e)) ? `over ${PATIENCE / 1000} s` : `failed: ${String(e).slice(0, 200)}`
+          // Too slow is a result. Anything else is a fault, and must not end up in a table.
+          if (!/ETIMEDOUT|SIGTERM/.test(String(e))) throw e
+          cell.over = `over ${PATIENCE / 1000} s`
         }
       }
       log(`${trace} ${size} × ${count}: run ${r + 1} of ${runs}`)
@@ -67,7 +73,7 @@ export function runAll({ sizes, versions, traces, runs, out, log = console.log, 
 }
 
 function once(method: MethodName, trace: string, size: number, versions: number): Run {
-  const line = execFileSync(process.execPath, ['--expose-gc', '--max-old-space-size=8000', '--no-warnings', measure, method, trace, String(size), String(versions), '7'], { encoding: 'utf8', timeout: PATIENCE, maxBuffer: 1e6 })
+  const line = execFileSync(process.execPath, [...MEASURE, method, trace, String(size), String(versions), '7'], { encoding: 'utf8', timeout: PATIENCE, maxBuffer: 1e6 })
   return JSON.parse(line.trim().split('\n').at(-1)!) as Run
 }
 

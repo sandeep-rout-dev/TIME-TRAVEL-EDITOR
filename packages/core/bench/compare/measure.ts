@@ -3,23 +3,27 @@
  *   node --expose-gc bench/compare/measure.ts <method> <trace> <size> <versions> <seed>
  * Prints one line of JSON. Everything is timed after the program has warmed up on other data.
  */
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { createGzip } from 'node:zlib'
 import { exportHistory, History } from '../../src/index.ts'
 import { METHODS, type Method, type MethodName } from './methods.ts'
-import { essayTrace, scatteredTrace, type Trace } from './traces.ts'
+import { letters } from './stats.ts'
+import type { Trace } from './traces.ts'
 
 const [name, traceName, size, versions, seed] = [process.argv[2] as MethodName, process.argv[3]!, ...process.argv.slice(4, 7).map(Number)] as [MethodName, string, number, number, number]
-const make = traceName === 'essay' ? essayTrace : scatteredTrace
 const gc = (globalThis as { gc?: () => void }).gc!
 /**
  * Memory in use once nothing more can be freed. Code and caches that are no longer used go only
- * after several collections: freed between two readings, they would be taken off the method's bill.
+ * after several collections, and large buffers only when the event loop gets a turn. Freed between
+ * two readings, they would be taken off the method's bill.
  */
-const memory = () => {
+const memory = async () => {
   let low = Infinity
   for (let same = 0; same < 8; same++) {
     gc()
+    await new Promise((turn) => setImmediate(turn))
     const m = process.memoryUsage()
     const used = m.heapUsed + m.external // external includes array buffers
     if (used < low - 2000) [low, same] = [used, 0]
@@ -57,24 +61,32 @@ function timeEach<T>(items: readonly T[], act: (x: T) => unknown, budget: number
   return { ms: times[times.length >> 1]!, done: times.length, of: items.length }
 }
 
+/**
+ * A trace, made by another process. Made here, its drafts would still be in memory when the
+ * build starts and be freed during it, which would hide megabytes of what the method holds.
+ */
+function writing(size: number, versions: number, seed: number): Trace {
+  return JSON.parse(execFileSync(process.execPath, ['--no-warnings', fileURLToPath(new URL('./traces.ts', import.meta.url)), traceName, String(size), String(versions), String(seed)], { encoding: 'utf8', maxBuffer: 1e8 })) as Trace
+}
+
 // Warm up on a small document, so the first measurements are not of code still being optimised.
 for (let i = 0; i < 3; i++) {
   const w = METHODS[name]()
-  build(w, make(2000, 300, 99 + i))
+  build(w, writing(2000, 300, 99 + i))
   for (let v = 0; v < 300; v += 7) w.open(v)
   w.compare(3, 290)
   w.count('the ')
 }
 
 const calibration = median3(calibrate)
-const trace = JSON.parse(JSON.stringify(make(size, versions, seed))) as Trace // texts of its own, not parts of the essay
-const before = memory()
+const trace = writing(size, versions, seed)
+const before = await memory()
 const m = METHODS[name]()
 const t0 = now()
 build(m, trace)
 const editUs = ((now() - t0) * 1000) / trace.steps.length
-const bytes = memory() - before
-if (bytes < size) throw new Error(`${name} cannot hold ${size} letters in ${bytes} bytes: the memory reading is wrong`)
+const bytes = (await memory()) - before
+if (bytes < letters(name, trace)) throw new Error(`${name} cannot hold ${letters(name, trace)} letters in ${bytes} bytes: the memory reading is wrong`)
 
 const randomVersions = Array.from({ length: 200 }, () => pick(versions))
 const open = timeEach(randomVersions, (v) => m.open(v), 8000)

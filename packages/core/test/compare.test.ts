@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { METHODS, type MethodName, own, wordDiff } from '../bench/compare/methods.ts'
+import { MEASURE } from '../bench/compare/run.ts'
 import { essayTrace, scatteredTrace, type Trace } from '../bench/compare/traces.ts'
 import { applyChanges } from '../src/index.ts'
 import { tokenize } from '../src/diff.ts'
@@ -161,7 +162,7 @@ describe('the runner', () => {
 
   test('copies really are copies: their memory is at least their text', async () => {
     const { execFileSync } = await import('node:child_process')
-    const run = (method: string) => JSON.parse(execFileSync(process.execPath, ['--expose-gc', '--no-warnings', new URL('../bench/compare/measure.ts', import.meta.url).pathname.replace(/^\/(\w:)/, '$1'), method, 'essay', '100000', '300', '7'], { encoding: 'utf8' }))
+    const run = (method: string) => JSON.parse(execFileSync(process.execPath, [...MEASURE, method, 'essay', '100000', '300', '7'], { encoding: 'utf8' }))
     const copies = run('copies')
     const ours = run('ours')
     expect(copies.bytes).toBeGreaterThan(100_000 * 300 * 0.95)
@@ -185,11 +186,33 @@ describe('the runner', () => {
 
   test('memory is what a list of changes must hold: two texts and its changes', async () => {
     const { execFileSync } = await import('node:child_process')
-    const { bytes } = JSON.parse(execFileSync(process.execPath, ['--expose-gc', '--no-warnings', new URL('../bench/compare/measure.ts', import.meta.url).pathname.replace(/^\/(\w:)/, '$1'), 'changes', 'scattered', '100000', '10000', '7'], { encoding: 'utf8' })) as { bytes: number }
+    const { bytes } = JSON.parse(execFileSync(process.execPath, [...MEASURE, 'changes', 'scattered', '1000000', '10000', '7'], { encoding: 'utf8' })) as { bytes: number }
     const records = 10_000 * 6 * 4 // six fields of at least four bytes
-    expect(bytes).toBeGreaterThan(200_000 + records)
-    expect(bytes).toBeLessThan(200_000 + 10 * records)
+    expect(bytes).toBeGreaterThan(2_000_000 + records)
+    expect(bytes).toBeLessThan(2_000_000 + 10 * records)
   }, 120_000)
+
+  test('memory counts every text a method holds, also when texts are long and versions few', async () => {
+    const { execFileSync } = await import('node:child_process')
+    const { letters } = await import('../bench/compare/stats.ts')
+    const t = essayTrace(1_000_000, 100, 7)
+    for (const method of Object.keys(METHODS) as MethodName[]) {
+      const { bytes } = JSON.parse(execFileSync(process.execPath, [...MEASURE, method, 'essay', '1000000', '100', '7'], { encoding: 'utf8' })) as { bytes: number }
+      expect(bytes, method).toBeGreaterThanOrEqual(letters(method, t))
+      expect(bytes, method).toBeLessThan(letters(method, t) + 1_000_000)
+    }
+    expect(letters('copies', { start: 'abcd', steps: [{ parent: 0, change: { from: 0, to: 2, text: 'x' } }, { parent: 0, change: { from: 0, to: 0, text: 'yz' } }] })).toBe(4 + 3 + 6)
+    expect(letters('changes', { start: 'abcd', steps: [{ parent: 0, change: { from: 0, to: 2, text: 'x' } }] })).toBe(4 + 3)
+  }, 120_000)
+
+  test('a measurement that fails stops the run instead of becoming a result', async () => {
+    const { mkdtempSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const { tmpdir } = await import('node:os')
+    const { runAll } = await import('../bench/compare/run.ts')
+    const out = join(mkdtempSync(join(tmpdir(), 'bench-')), 'r.json')
+    expect(() => runAll({ sizes: [2000], versions: [60], traces: ['nonsense'], runs: 1, out, log: () => {}, busy: () => null })).toThrow('unknown trace')
+  }, 60_000)
 
   test('a small run makes a complete result file, and can be resumed', async () => {
     const { mkdtempSync, readFileSync } = await import('node:fs')

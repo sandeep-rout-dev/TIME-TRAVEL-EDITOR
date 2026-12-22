@@ -3,6 +3,7 @@
  * made to a given earlier version. The same seed always gives the same trace.
  */
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import type { TextChange } from '../../src/index.ts'
 
 export interface Step { parent: number; change: TextChange }
@@ -98,4 +99,13 @@ export function scatteredTrace(size: number, versions: number, seed = 1): Trace 
     else w.edit(at, at, `${r.pick(WORDS)} `)
   }
   return { name: 'scattered', start: opening(size), steps: w.steps }
+}
+
+/** node bench/compare/traces.ts <trace> <size> <versions> <seed> prints one as JSON, for measure.ts. */
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [name, ...numbers] = process.argv.slice(2)
+  const make = { essay: essayTrace, scattered: scatteredTrace }[name!]
+  if (!make) throw new Error(`unknown trace: ${name}`)
+  const [size, versions, seed] = numbers.map(Number) as [number, number, number]
+  process.stdout.write(JSON.stringify(make(size, versions, seed)))
 }
