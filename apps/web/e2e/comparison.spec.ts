@@ -46,3 +46,27 @@ test('without JavaScript the benchmarks page still shows the charts and their nu
   await memory.getByText('The numbers as a table').click()
   await expect(memory.getByRole('table')).toContainText('Rootline')
 })
+
+for (const width of [375, 700, 1280]) test(`the names in the first chart never cover each other or a mark, ${width} px wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/docs/benchmarks')
+  const chart = page.locator('figure', { hasText: 'Memory against speed' })
+  const covered: string[] = []
+  for (const kind of ['Someone writing', 'Edits all over']) for (const size of ['10 KB', '100 KB', '1 MB']) {
+    await page.getByRole('button', { name: kind }).click()
+    await page.getByRole('group', { name: 'Length of the text' }).getByRole('button', { name: size, exact: true }).click()
+    await expect(chart.locator('figcaption')).toContainText(`versions of ${size}`)
+    expect(await chart.getByText('Rootline', { exact: true }).count()).toBe(1)
+    covered.push(...await chart.evaluate((figure, where) => {
+      const marks = [...figure.querySelectorAll('svg[role=img] > g')].filter((g) => g.querySelector('circle[fill=transparent]'))
+      const names = marks.flatMap((g, i) => [...g.querySelectorAll('text')].map((t) => ({ i, name: t.textContent, box: t.getBoundingClientRect() })))
+      const drawn = marks.map((g) => g.children[1]!.getBoundingClientRect())
+      const meet = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+      return names.flatMap((n) => [
+        ...names.filter((o) => o.i > n.i && meet(n.box, o.box)).map((o) => `${where}: ${n.name} and ${o.name}`),
+        ...drawn.filter((d, i) => i !== n.i && meet(n.box, d)).map(() => `${where}: ${n.name} and a mark`),
+      ])
+    }, `${kind}, ${size}`))
+  }
+  expect(covered).toEqual([])
+})

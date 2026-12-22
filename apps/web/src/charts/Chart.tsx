@@ -1,6 +1,6 @@
 /**
- * Charts of the benchmark results, drawn as SVG. Each line keeps its colour, its own marker
- * shape and its name at its end, so colour is never the only way to tell them apart. Every
+ * Charts of the benchmark results, drawn as SVG. Each method keeps its colour, its own marker
+ * shape and its name in a legend, so colour is never the only way to tell them apart. Every
  * chart has the same numbers in a table below it.
  */
 import { type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
@@ -157,6 +157,8 @@ export function TradeOff({ title, places, missing }: { title: string; places: Pl
     <figure className="mt-6">
       <figcaption className="font-semibold">{title}</figcaption>
       <p className="text-sm text-soft">Lower and further left is better on both counts.</p>
+      {/* Not names beside the marks: two methods can land almost on the same spot. */}
+      <div className="mt-2"><Legend methods={places.map((p) => p.method)} /></div>
       <div ref={box} className="relative mt-2">
         <svg width={width} height={HEIGHT} role="img" aria-label={`${title}. ${places.map(from).join('. ')}.`} className="block">
           {x.ticks.map((t) => <g key={`x${t}`}><line x1={x(t)} x2={x(t)} y1={pad.top} y2={HEIGHT - pad.bottom} stroke="var(--line)" /><text x={x(t)} y={HEIGHT - pad.bottom + 18} textAnchor="middle" fontSize={12.5} fill="var(--soft)">{formatBytes(t)}</text></g>)}
@@ -164,12 +166,10 @@ export function TradeOff({ title, places, missing }: { title: string; places: Pl
           <text x={(pad.left + width - pad.right) / 2} y={HEIGHT - 6} textAnchor="middle" fontSize={12.5} fill="var(--soft)">memory for all versions</text>
           {places.map((p) => {
             const [px, py] = [x(p.bytes), y(p.ms)]
-            const right = px < width - 190
             return (
               <g key={p.method} onPointerEnter={() => setHover(p.method)} onPointerLeave={() => setHover(null)}>
                 <circle cx={px} cy={py} r={18} fill="transparent" />
                 <Marker method={p.method} x={px} y={py} size={hover === p.method ? 7.5 : 6} />
-                <text x={px + (right ? 14 : -14)} y={py + 4.5} textAnchor={right ? 'start' : 'end'} fontSize={13.5} fill="var(--ink)">{METHOD_NAMES[p.method]}</text>
               </g>
             )
           })}
