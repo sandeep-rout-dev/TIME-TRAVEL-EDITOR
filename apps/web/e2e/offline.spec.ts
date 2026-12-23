@@ -8,7 +8,7 @@ import { expect, type Page, test as base } from '@playwright/test'
 import { serveSite } from '../build/serve.ts'
 import { body, text } from './helpers.ts'
 
-interface Site { url: string; down(): Promise<void>; update(): void; /** Changes the app's page only. `slow`: how long it takes to answer. */ edit(marker: string, slow?: number): void; /** The app's page stops half way for this long. */ stall(ms: number): void; /** Requests for new files fail. */ refuse(yes: boolean): void }
+interface Site { url: string; down(): Promise<void>; update(): void; /** Changes the app's page only. `slow`: how long it takes to answer. */ edit(marker: string, slow?: number): void; /** The app's page stops half way for this long. */ stall(ms: number): void; /** Requests for new files fail. */ refuse(yes: boolean): void; /** This many requests for one file are never answered. */ ignore(times: number): void }
 
 const test = base.extend<{ site: Site }>({
   site: async ({}, use) => {
@@ -18,10 +18,12 @@ const test = base.extend<{ site: Site }>({
     let delay = 0
     let pause = 0
     let refusing = false
+    let ignoring = 0
     const server: Server = createServer((req, res) => {
       // Like hosts with clean addresses: files of pages are not served under their own names.
       if (/\.html$/.test(req.url!)) return void res.writeHead(308, { location: req.url!.replace(/(index)?\.html$/, '') }).end()
       if (refusing && req.url === '/icon-512.png') return void res.writeHead(503).end()
+      if (ignoring > 0 && req.url === '/icon-512.png') return void ignoring--
       if (pause && req.url!.startsWith('/app')) {
         const page = readFileSync(join(dir, 'app.html'))
         res.writeHead(200, { 'content-type': 'text/html' })
@@ -40,6 +42,7 @@ const test = base.extend<{ site: Site }>({
       down,
       stall(ms) { pause = ms },
       refuse(yes) { refusing = yes },
+      ignore(times) { ignoring = times },
       edit(marker, slow = 0) {
         delay = slow
         writeFileSync(join(dir, 'app.html'), readFileSync(join(dir, 'app.html'), 'utf8').replace(/<head>(<meta name="build"[^>]*>)?/, `<head><meta name="build" content="${marker}">`))
@@ -97,6 +100,15 @@ test('pages come fresh from the network, and from the store if it is slow', asyn
   await page.reload()
   expect(await build(page)).toBe('1')
   expect(Date.now() - start).toBeLessThan(6000)
+})
+
+test('a request that is never answered does not cost the offline copy', async ({ page, site }) => {
+  site.ignore(1)
+  await page.goto(`${site.url}/app`)
+  await installed(page)
+  await site.down()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Documents' })).toBeVisible()
 })
 
 test('a first visit is not taken for an update', async ({ page, site }) => {
@@ -225,7 +237,7 @@ test('an update that fails to download leaves nothing behind', async ({ page, si
   site.refuse(true)
   site.update()
   await check(page).catch(() => {})
-  await page.waitForTimeout(1000)
+  await page.waitForTimeout(6000) // past the last try
   expect(await page.evaluate(() => caches.keys())).toEqual(before)
   await expect(notice(page)).toHaveCount(0)
 })

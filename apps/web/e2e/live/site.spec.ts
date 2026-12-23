@@ -58,6 +58,13 @@ test('a whole session sends nothing to another site, and nothing is stopped by m
   expect({ elsewhere, sent, stopped }).toEqual({ elsewhere: [], sent: [], stopped: [] })
 })
 
+test('a first visit is not taken for an update', async ({ page }) => {
+  await page.goto('/app')
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await page.waitForTimeout(1500)
+  await expect(page.getByRole('status').filter({ hasText: 'new version of Rootline' })).toHaveCount(0)
+})
+
 test('after one visit it opens without a connection, and keeps what is written', async ({ page, context }) => {
   await page.goto('/')
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
