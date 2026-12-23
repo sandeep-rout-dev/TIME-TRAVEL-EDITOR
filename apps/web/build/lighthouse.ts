@@ -1,6 +1,7 @@
 /**
  * Lighthouse on the built start page: `npm run lighthouse`. Prints the median of 5 runs each for
- * a phone and a computer. These are simulated conditions on this machine, not the live site.
+ * a phone and a computer. The phone and the computer are simulated on this machine. For the
+ * published site: `node build/lighthouse.ts 5 https://…`
  */
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -12,7 +13,7 @@ import { serveSite } from './serve.ts'
 const RUNS = Number(process.argv[2] ?? 5)
 const server = createServer(serveSite(resolve(import.meta.dirname, '../dist')))
 await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
-const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
+const url = process.argv[3] ?? `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[xs.length >> 1]!
 
 for (const [name, config] of [['phone', undefined], ['computer', desktopConfig]] as const) {

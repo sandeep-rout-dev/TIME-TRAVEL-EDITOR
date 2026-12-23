@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: 'live/**', // needs the published site
   fullyParallel: true,
   workers: 3,
   timeout: 40_000,
