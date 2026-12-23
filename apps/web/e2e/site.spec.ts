@@ -79,3 +79,17 @@ test('the first load of the start page is small', async ({ page }) => {
   expect(total, JSON.stringify(sizes)).toBeLessThan(150_000)
   console.log(`first load: ${(total / 1000).toFixed(1)} KB`, JSON.stringify(sizes))
 })
+
+test('search engines may read every page, but not the one for unknown addresses', async ({ request }) => {
+  const titles = new Set<string>()
+  for (const path of ['/', '/docs', '/docs/algorithms', '/docs/benchmarks']) {
+    const html = await (await request.get(path)).text()
+    expect(html, path).not.toContain('noindex')
+    const title = html.match(/<title>([^<]+)</)![1]!
+    expect(html, path).toContain(`<meta property="og:title" content="${title}" />`)
+    titles.add(title)
+  }
+  expect(titles.size).toBe(4)
+  expect(await (await request.get('/nowhere')).text()).toContain('<meta name="robots" content="noindex" />')
+  expect(await (await request.get('/robots.txt')).text()).toMatch(/^User-agent: \*\s+Allow: \/\s*$/)
+})
