@@ -7,11 +7,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { isApp } from '../src/offline/pages.ts'
-import { headersFor, HOST } from './host.ts'
+import { asFile, FILE, headersFor, HOST } from './host.ts'
 import { serveSite } from './serve.ts'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '') // as browsers read it
 const policy = () => Object.fromEntries(headersFor('/')['content-security-policy']!.split('; ').map((d) => [d.slice(0, d.indexOf(' ')), d.slice(d.indexOf(' ') + 1)]))
+
+// Vercel changes its copy while it builds, so there it can't be compared.
+test.skipIf(process.env.VERCEL || FILE.pathname.startsWith('/vercel/'))('vercel.json is made from these settings: npm run host -w @rootline/web', () => {
+  expect(readFileSync(FILE, 'utf8').replace(/\r/g, '')).toBe(asFile())
+})
 
 test.each(['index.html', 'app.html'])('the policy lets the start-up script of %s run, and no other', (page) => {
   const scripts = [...read(`../${page}`).matchAll(/<script>([\s\S]*?)<\/script>/g)]
