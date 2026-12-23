@@ -567,3 +567,19 @@ The ranges are the medians of the 4 runs. The slowest save of each run took 4, 3
 | Small edits all over the text | 1 MB | 10,000 | 4.4 MB | – | 113 KB | 536 KB |
 
 <!-- end of comparison -->
+
+## Phase 7: the live site
+
+[time-travel-editor.vercel.app](https://time-travel-editor.vercel.app), measured on 23 December 2026 from the same laptop in India: `node build/lighthouse.ts 5 https://time-travel-editor.vercel.app/` in `apps/web`. Median of 5 runs. Lighthouse simulates a slow phone and a fast computer.
+
+| | Phone | Computer |
+|---|---:|---:|
+| Performance | 100 | 100 |
+| Accessibility | 100 | 100 |
+| Best practices | 100 | 100 |
+| SEO | 100 | 100 |
+| First text visible | 0.94 s | 0.28 s |
+| Largest element visible | 0.94 s | 0.53 s |
+| Layout shift | 0 | 0 |
+
+An earlier set of 5 runs on the same day gave 1.05 s for the phone's first text. In that set, two of the phone's SEO scores were 92, because the site had no `robots.txt`.

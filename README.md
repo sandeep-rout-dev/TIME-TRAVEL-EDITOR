@@ -2,6 +2,8 @@
 
 **A text editor that remembers every draft.** Go back to any moment of your writing, start again from there without losing anything, and search through text you deleted long ago.
 
+**[Try it: time-travel-editor.vercel.app](https://time-travel-editor.vercel.app)** No account needed.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dark.png">
   <img src="docs/images/editor-light.png" alt="The Rootline editor: a short text above a map of its versions, which split into three lines and join again.">
@@ -60,6 +62,6 @@ The main steps are also tested in Firefox and in WebKit, the engine of Safari: `
 - [All measurements](docs/BENCHMARKS.md)
 - [What exists already, and what is new here](docs/RESEARCH.md)
 
-**Status:** Phase 6 of 7, complete. Going live (Phase 7) is in progress.
+**Status:** Phase 6 of 7, complete. The site is live; the last part of Phase 7 is in progress.
 
 [MIT licence](LICENSE)
