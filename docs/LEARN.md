@@ -689,3 +689,54 @@ Ask for a full clean-up, read the heap and what lies outside it, build the data,
 - **Leaving out the list of changes:** the table would look better and the reader would be misled.
 - **An average score for each method:** it hides the trade, which is the whole point.
 - **Measuring at once and noting that the laptop was busy:** a warning doesn't repair a number.
+
+## Phase 7: going live
+
+### The idea in simple words
+
+A website is files on someone else's computer. Every push to `main` makes Vercel build the site and put the new files online. That is quick, and it means that a mistake is online quickly too. So the build runs the checks first, and publishes nothing if one fails.
+
+### Example: what a browser may keep
+
+| File | Rule | Why |
+|---|---|---|
+| `/assets/app-3f9c.js` | Keep for a year | Its name contains a hash of its content. Another content has another name |
+| `/`, `/docs` | Ask each time | The address stays the same while the content changes |
+| `/sw.js` | Ask each time | It decides which version a visitor gets. Kept by mistake, it would hold them on an old one |
+
+### A promise the browser enforces
+
+The site says that writing never leaves the device. A **Content Security Policy** is a header that tells the browser what a page may do. Ours has `connect-src 'self'`: the page may only talk to its own address. Even a bug, or a bad library, could not send the text elsewhere. A test tries it and is stopped.
+
+One small script in the page sets the dark theme before anything is drawn. The policy forbids such scripts, except the one whose hash it names. If someone changes the script and forgets the hash, a test fails before the site is published.
+
+### 5 interview questions
+
+**1. How do you stop a broken version from going live?**
+The host runs the type check and the website's tests before it builds. If anything fails, nothing is published and the last good version stays online. The very first try was stopped that way.
+
+**2. What is a Content Security Policy?**
+A list, sent with the page, of where scripts, styles and connections may come from or go to. The browser blocks everything else. It limits the damage of a mistake.
+
+**3. What happens to someone who is writing during an update?**
+Nothing, until they agree. The new version waits in the background, everything is saved first, and only then does the page reload. Tabs that don't switch keep working, because the files of the version before are kept.
+
+**4. Why test on the real site, if everything passes on your own computer?**
+Because the network is different. On the laptop every request is answered at once. On the real site about 3 in 200 were never answered, and the copy for offline use waited for ever.
+
+**5. Why test in several browsers?**
+They follow the same standards but differ in timing. In Safari's engine, the very first visit was sometimes taken for an update.
+
+### What testing found
+
+- **The word under the mouse changed on the way to its button.** The old test moved the mouse in one jump and never noticed. A person passes over other words. The new test moves like a person.
+- **A first visit was taken for an update** in Safari's engine, in 10 of 16 tries. Only a worker that follows another one counts as an update now.
+- **A request that hangs is not a request that fails.** Trying again after an error doesn't help when the error never comes. Files now have a time limit, and then another try.
+- **A test that passes before the fix proves nothing.** The first test for the point above did. It was rewritten until it failed without the fix.
+- **The host looked in the wrong folder.** It had chosen a folder by itself when the project was imported. The first explanation, that it changes our settings file, was a guess and wrong.
+
+### Trade-offs we rejected
+
+- **Analytics:** it would be useful to know how many people visit, but the site promises that nothing is sent.
+- **Publishing by hand:** it feels safer, but gets forgotten. Checks that always run are better.
+- **Letting updates in at once:** simpler, but it can interrupt someone in the middle of a sentence.

@@ -10,7 +10,7 @@ const browserName = (process.env.BROWSER ?? 'chromium') as 'chromium' | 'firefox
 
 export default defineConfig({
   testDir: 'e2e',
-  testMatch: 'live/*.spec.ts',
+  testMatch: ['live/*.spec.ts', 'demo.spec.ts'],
   fullyParallel: true,
   workers: 4,
   timeout: 90_000,
