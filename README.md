@@ -62,6 +62,6 @@ The main steps are also tested in Firefox and in WebKit, the engine of Safari: `
 - [All measurements](docs/BENCHMARKS.md)
 - [What exists already, and what is new here](docs/RESEARCH.md)
 
-**Status:** Phase 6 of 7, complete. The site is live; the last part of Phase 7 is in progress.
+**Status:** complete, all 7 phases. How to show it in two minutes: [demo script](docs/DEMO.md).
 
 [MIT licence](LICENSE)
