@@ -99,6 +99,13 @@ test('pages come fresh from the network, and from the store if it is slow', asyn
   expect(Date.now() - start).toBeLessThan(6000)
 })
 
+test('a first visit is not taken for an update', async ({ page, site }) => {
+  await page.goto(`${site.url}/app`)
+  await installed(page)
+  await page.waitForTimeout(1500)
+  await expect(notice(page)).toHaveCount(0)
+})
+
 test('an update waits for permission, then saves and reloads', async ({ page, site }) => {
   await page.goto(`${site.url}/app`)
   await installed(page)

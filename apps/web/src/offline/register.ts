@@ -44,7 +44,11 @@ export function startOffline(): void {
     }
     if (!registration) return // blocked without an error, as some tools do
     const look = (w: ServiceWorker | null) => {
-      const ready = () => { if (w?.state === 'installed' && sw.controller) set('waiting') }
+      // Only a worker that comes after another one is an update. Safari can report the very first one
+      // as merely installed when it is already in charge.
+      const { active } = registration!
+      const update = active !== null && active !== w
+      const ready = () => { if (update && w?.state === 'installed' && sw.controller) set('waiting') }
       ready()
       w?.addEventListener('statechange', ready)
     }
