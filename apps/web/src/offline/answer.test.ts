@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { answer, outdated } from './answer.ts'
+import { answer, outdated, replaces } from './answer.ts'
 import { addressOf, fileOf } from './pages.ts'
 
 const FILES = new Set(['/index.html', '/app.html', '/404.html', '/docs/index.html', '/assets/app-1.js', '/icon.svg'])
@@ -30,6 +30,13 @@ test('only this build and the one before it are kept, so open tabs still find th
   expect(outdated(['rootline-c'], 'rootline-c')).toEqual([])
   // Stores are made anew when their build is installed, so order is age, even for an older build put back.
   expect(outdated(['rootline-a', 'rootline-c', 'rootline-b'], 'rootline-c')).toEqual(['rootline-a'])
+})
+
+test('only a worker that follows another one is an update', () => {
+  const [first, second] = [{}, {}]
+  expect(replaces(first, null)).toBe(false)
+  expect(replaces(first, first)).toBe(false) // already in charge, as Safari can report it
+  expect(replaces(second, first)).toBe(true)
 })
 
 test('a file’s address leads back to the file', () => {

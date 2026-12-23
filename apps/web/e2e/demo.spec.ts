@@ -56,7 +56,7 @@ test('the two-minute demo works as written', async ({ page }) => {
 
   // 5. Under the hood
   await page.goto('/under-the-hood')
-  await expect(page.getByText('Characters stored')).toBeVisible()
+  await expect(page.getByTestId('sharing')).toContainText('Version 13 shares 47 of its 55 nodes with version 12.')
 
   // 6. The benchmarks
   await page.goto('/docs/benchmarks#comparison')

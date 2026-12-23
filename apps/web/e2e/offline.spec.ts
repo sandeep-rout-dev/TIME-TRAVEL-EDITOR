@@ -8,7 +8,7 @@ import { expect, type Page, test as base } from '@playwright/test'
 import { serveSite } from '../build/serve.ts'
 import { body, text } from './helpers.ts'
 
-interface Site { url: string; down(): Promise<void>; update(): void; /** Changes the app's page only. `slow`: how long it takes to answer. */ edit(marker: string, slow?: number): void; /** The app's page stops half way for this long. */ stall(ms: number): void; /** Requests for new files fail. */ refuse(yes: boolean): void; /** This many requests for one file are never answered. */ ignore(times: number): void }
+interface Site { url: string; down(): Promise<void>; update(): void; /** Changes the app's page only. `slow`: how long it takes to answer. */ edit(marker: string, slow?: number): void; /** The app's page stops half way for this long. */ stall(ms: number): void; /** Requests for new files fail. */ refuse(yes: boolean): void; /** This many requests for one file are never answered. */ ignore(times: number): void; /** One file trickles in for this many seconds, and another gets no answer until then. */ crawl(seconds: number): void; /** The first answer for one file stops half way for good. */ choke(): void; /** The app's script gets a new name, and is not answered the first time. */ rename(): void; add(file: string): void; asked: string[] }
 
 const test = base.extend<{ site: Site }>({
   site: async ({}, use) => {
@@ -19,9 +19,28 @@ const test = base.extend<{ site: Site }>({
     let pause = 0
     let refusing = false
     let ignoring = 0
+    let crawling = 0
+    let choking = false
+    let hanging = ''
+    const asked: string[] = []
     const server: Server = createServer((req, res) => {
       // Like hosts with clean addresses: files of pages are not served under their own names.
       if (/\.html$/.test(req.url!)) return void res.writeHead(308, { location: req.url!.replace(/(index)?\.html$/, '') }).end()
+      asked.push(req.url!)
+      if (req.url === hanging) return void (hanging = '')
+      if (crawling && req.url === '/icon-512.png') {
+        const data = readFileSync(join(dir, 'icon-512.png'))
+        const part = Math.ceil(data.length / crawling)
+        res.writeHead(200, { 'content-type': 'image/png' })
+        for (let i = 0; i < crawling; i++) setTimeout(() => { if (!res.destroyed) res.write(data.subarray(i * part, (i + 1) * part)) }, i * 1000)
+        return void setTimeout(() => res.end(), crawling * 1000)
+      }
+      if (crawling && req.url === '/icon-192.png') return void setTimeout(() => { if (!res.destroyed) serve(req, res) }, crawling * 1000)
+      if (choking && req.url === '/icon-512.png') {
+        choking = false
+        res.writeHead(200, { 'content-type': 'image/png' })
+        return void res.write(readFileSync(join(dir, 'icon-512.png')).subarray(0, 100))
+      }
       if (refusing && req.url === '/icon-512.png') return void res.writeHead(503).end()
       if (ignoring > 0 && req.url === '/icon-512.png') return void ignoring--
       if (pause && req.url!.startsWith('/app')) {
@@ -43,6 +62,17 @@ const test = base.extend<{ site: Site }>({
       stall(ms) { pause = ms },
       refuse(yes) { refusing = yes },
       ignore(times) { ignoring = times },
+      crawl(seconds) { crawling = seconds },
+      choke() { choking = true },
+      rename() {
+        const html = readFileSync(join(dir, 'app.html'), 'utf8')
+        const old = html.match(/assets\/(app-[^"]+)\.js/)![1]!
+        cpSync(join(dir, `assets/${old}.js`), join(dir, `assets/${old}-renamed.js`))
+        writeFileSync(join(dir, 'app.html'), html.replaceAll(`${old}.js`, `${old}-renamed.js`))
+        hanging = `/assets/${old}-renamed.js`
+      },
+      add(file) { writeFileSync(join(dir, file), '') },
+      asked,
       edit(marker, slow = 0) {
         delay = slow
         writeFileSync(join(dir, 'app.html'), readFileSync(join(dir, 'app.html'), 'utf8').replace(/<head>(<meta name="build"[^>]*>)?/, `<head><meta name="build" content="${marker}">`))
@@ -109,6 +139,40 @@ test('a request that is never answered does not cost the offline copy', async ({
   await site.down()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Documents' })).toBeVisible()
+})
+
+test('a file that stops half way is asked for again', async ({ page, site }) => {
+  site.choke()
+  await page.goto(`${site.url}/app`)
+  await installed(page)
+  expect(site.asked.filter((u) => u === '/icon-512.png')).toHaveLength(2)
+})
+
+test('on a slow line, files wait their turn instead of starting again', async ({ page, site }) => {
+  site.crawl(20)
+  await page.goto(`${site.url}/app`)
+  await installed(page)
+  for (const f of ['/icon-512.png', '/icon-192.png']) expect(site.asked.filter((u) => u === f), f).toHaveLength(1)
+})
+
+test('after an update, a new file that hangs does not leave the page empty', async ({ page, site }) => {
+  await page.goto(`${site.url}/app`)
+  await installed(page)
+  await page.reload()
+  site.rename()
+  await page.goto(`${site.url}/app`)
+  await expect(page.getByRole('heading', { name: 'Documents' })).toBeVisible({ timeout: 20_000 })
+  expect(site.asked.filter((u) => u.includes('-renamed'))).toHaveLength(2)
+})
+
+test('a file that is missing now is asked for again later', async ({ page, site }) => {
+  await page.goto(`${site.url}/app`)
+  await installed(page)
+  await page.reload()
+  const ask = () => page.evaluate(() => fetch('/assets/later-1.js').then((r) => r.status))
+  expect(await ask()).toBe(404)
+  site.add('assets/later-1.js')
+  expect(await ask()).toBe(200)
 })
 
 test('a first visit is not taken for an update', async ({ page, site }) => {

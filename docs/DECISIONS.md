@@ -95,10 +95,10 @@
 | 91 | Rootline's memory includes its starting text | Count only what the versions add | The other methods were charged for theirs |
 | 92 | Compressed sizes are given with gzip and with brotli remembering 16 MB | Gzip only | Gzip cannot see repeats more than 32 KB apart, which makes full copies look far too big |
 | 93 | Claims are taken from the least favourable run of both kinds of writing | Use the medians, or the best case | A claim should still hold when someone repeats the measurement |
-| 94 | The host runs the checks before it builds | Run them only on the laptop | Every push to `main` goes live by itself |
-| 95 | A policy lets pages connect only to their own address | Only promise it in the text | The browser then enforces that writing stays on the device |
+| 94 | The host runs the type check and the tests of the engine and the site before it builds | Run them only on the laptop | Every push to `main` goes live by itself |
+| 95 | A policy lets pages connect only to their own address | Only promise it in the text | A bad library can't quietly send writing away in the background. It is a second lock: links to other pages are not covered |
 | 96 | The host's settings live in code, and `vercel.json` is made from them | Write the file by hand | The tests and the test server use the same settings as the real site |
 | 97 | Only a service worker that follows another one is an update | Any installed worker while the page is controlled | Safari's engine can report the very first worker as waiting |
-| 98 | Each file of the offline copy has a time limit and is asked for up to three times | Wait for the browser to give up | About 3 in 200 requests to the live site were never answered |
+| 98 | Missing files of the offline copy are asked for again when nothing at all arrived for 15 s, up to three times | A time limit for each file | About 3 in 200 requests to the live site were never answered. On a slow line, a limit per file punishes those that only wait their turn |
 | 99 | A word counts as pointed at after the mouse rests on it for 0.1 s, and stays when the mouse leaves | Follow every movement | Otherwise the word changes on the way to its button |
 | 100 | The code has the MIT licence | No licence | Without one, nobody may legally reuse it |

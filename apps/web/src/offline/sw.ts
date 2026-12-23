@@ -22,9 +22,15 @@ declare const __FILES__: string[]
 const STORE = __STORE__
 const FILES = __FILES__
 const known = new Set(FILES)
-/** While storing a build: how long a file may take to begin arriving, and to arrive. Some connections just hang. */
-const BEGIN = 15_000
-const ARRIVE = 60_000
+/**
+ * While storing a build: how long nothing at all may arrive before the files still missing are asked
+ * for again. Some requests are never answered. A slow line is fine: as long as any file is coming
+ * in, the others wait their turn.
+ */
+const SILENCE = 15_000
+let heard = 0
+/** When a file that isn't stored has no answer after this long, it is asked for a second time as well. */
+const SECOND = 6000
 /** How long a page may take before the stored one is shown. */
 const PATIENCE = 2000
 
@@ -48,22 +54,28 @@ async function patiently<T>(act: () => Promise<T>): Promise<T> {
 
 async function download(file: string): Promise<Response> {
   const page = file.endsWith('.html')
-  // Past the browser's own cache, which could still hold the files of another build.
   const giveUp = new AbortController()
-  let limit = setTimeout(() => giveUp.abort(), BEGIN)
+  heard = Date.now()
+  const watch = setInterval(() => { if (Date.now() - heard > SILENCE) giveUp.abort() }, 1000)
   try {
+    // Past the browser's own cache, which could still hold the files of another build.
     const r = await fetch(page ? addressOf(file) : file, { cache: 'reload', signal: giveUp.signal })
-    clearTimeout(limit)
-    limit = setTimeout(() => giveUp.abort(), ARRIVE)
     if (!r.ok && !(file === '/404.html' && r.status === 404)) throw new Error(`${file}: ${r.status}`)
-    return await whole(r)
+    const parts: BlobPart[] = []
+    const reader = r.body?.getReader()
+    for (let part = await reader?.read(); part && !part.done; part = await reader!.read()) {
+      heard = Date.now()
+      parts.push(part.value)
+    }
+    return again(r, new Blob(parts))
   } finally {
-    clearTimeout(limit)
+    clearInterval(watch)
   }
 }
 
 /** The same answer with all of its body here, and no memory of redirects, which pages may not have. */
-const whole = async (r: Response) => new Response(await r.blob(), { status: r.status, statusText: r.statusText, headers: r.headers })
+const whole = async (r: Response) => again(r, await r.blob())
+const again = (r: Response, body: Blob) => new Response(body, { status: r.status, statusText: r.statusText, headers: r.headers })
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
@@ -79,12 +91,23 @@ self.addEventListener('fetch', (e) => {
   const a = answer({ method: r.method, url: r.url, page: r.mode === 'navigate' }, self.location.origin, known)
   if (!a) {
     // A tab of the build before this one may still ask for its own files.
-    if (r.method === 'GET' && new URL(r.url).origin === self.location.origin && r.mode !== 'navigate') e.respondWith(caches.match(r).then((c) => c ?? fetch(r)))
+    if (r.method === 'GET' && new URL(r.url).origin === self.location.origin && r.mode !== 'navigate') e.respondWith(caches.match(r).then((c) => c ?? unknown(r)))
     return
   }
   const stored = async () => (await (await caches.open(STORE)).match(a.file)) ?? fetch(r)
   e.respondWith(a.from === 'store' ? stored() : fresh(r).catch(stored))
 })
+
+/**
+ * A file of another build. Whichever of two requests is answered first counts, since one may hang.
+ * Nothing is kept in the browser's cache: the host marks even "not found" as good for a year.
+ */
+function unknown(r: Request): Promise<Response> {
+  let answered = false
+  const ask = () => fetch(r, { cache: 'no-store' }).finally(() => { answered = true })
+  const second = new Promise<Response>((ok, fail) => setTimeout(() => { if (!answered) ask().then(ok, fail) }, SECOND))
+  return Promise.race([ask(), second])
+}
 
 async function fresh(r: Request): Promise<Response> {
   const response = await fetch(r, { signal: AbortSignal.timeout(PATIENCE) })

@@ -7,7 +7,7 @@
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-/** What a page may load, and where it may send anything: only to its own address. */
+/** What a page may load, and where it may connect: only to its own address. */
 const POLICY = [
   "default-src 'self'",
   "script-src 'self' 'sha256-XPzrZxb7HQT5JzQodE3T0I41zngANvaR1QmcOy4Lm6o='",
@@ -28,7 +28,8 @@ const FRESH = 'public, max-age=0, must-revalidate'
 export const HOST = {
   $schema: 'https://openapi.vercel.sh/vercel.json',
   framework: null,
-  buildCommand: 'npm run typecheck && npm test -w @rootline/web && npm run build',
+  // Without the engine's timing tests, which need a quiet machine.
+  buildCommand: 'npm run typecheck && npm test -w @rootline/core -- --exclude test/compare.test.ts && npm test -w @rootline/web && npm run build',
   outputDirectory: 'apps/web/dist',
   cleanUrls: true,
   trailingSlash: false,

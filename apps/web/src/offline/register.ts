@@ -1,4 +1,6 @@
 /** Starts the service worker, and notices when a newer build of the site is ready. */
+import { replaces } from './answer.ts'
+
 const HOUR = 3_600_000
 
 /** `waiting`: downloaded, and in use after a reload. `replaced`: another tab has already switched. */
@@ -44,10 +46,7 @@ export function startOffline(): void {
     }
     if (!registration) return // blocked without an error, as some tools do
     const look = (w: ServiceWorker | null) => {
-      // Only a worker that comes after another one is an update. Safari can report the very first one
-      // as merely installed when it is already in charge.
-      const { active } = registration!
-      const update = active !== null && active !== w
+      const update = replaces(w, registration!.active)
       const ready = () => { if (update && w?.state === 'installed' && sw.controller) set('waiting') }
       ready()
       w?.addEventListener('statechange', ready)

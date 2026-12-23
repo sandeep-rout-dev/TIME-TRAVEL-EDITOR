@@ -303,7 +303,7 @@ The least favourable of all runs and both kinds of writing: Rootline's worst run
 
 | Rootline at 1 MB | Compared with | Versions | At least |
 |---|---|---:|---:|
-| Less memory | Full copies | 1,000 | 179 times |
+| Less memory | Full copies | 1,000 | 178 times |
 | Faster search of every version | Full copies | 1,000 | 95 times |
 | Less memory | Changes + copy every 100 | 10,000 | 3.4 times |
 | Faster opening of a random version | List of changes | 10,000 | 2.2 times |

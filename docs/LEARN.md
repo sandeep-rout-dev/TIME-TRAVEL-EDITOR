@@ -694,7 +694,7 @@ Ask for a full clean-up, read the heap and what lies outside it, build the data,
 
 ### The idea in simple words
 
-A website is files on someone else's computer. Every push to `main` makes Vercel build the site and put the new files online. That is quick, and it means that a mistake is online quickly too. So the build runs the checks first, and publishes nothing if one fails.
+A website is files on someone else's computer. Every push to `main` makes Vercel build the site and put the new files online. That is quick, and it means that a mistake is online quickly too. So the build first runs the type check and the tests of the engine and the website, and publishes nothing if one fails. The browser tests run on the laptop, before the push.
 
 ### Example: what a browser may keep
 
@@ -704,19 +704,19 @@ A website is files on someone else's computer. Every push to `main` makes Vercel
 | `/`, `/docs` | Ask each time | The address stays the same while the content changes |
 | `/sw.js` | Ask each time | It decides which version a visitor gets. Kept by mistake, it would hold them on an old one |
 
-### A promise the browser enforces
+### A promise with a second lock
 
-The site says that writing never leaves the device. A **Content Security Policy** is a header that tells the browser what a page may do. Ours has `connect-src 'self'`: the page may only talk to its own address. Even a bug, or a bad library, could not send the text elsewhere. A test tries it and is stopped.
+The site says that writing never leaves the device. A **Content Security Policy** is a header that tells the browser what a page may do. Ours has `connect-src 'self'`: the page's code may only connect to its own address, so a bad library could not quietly send the text away in the background. A test tries it and is stopped. It is a second lock, not a complete one: the policy doesn't stop a page from opening another address with text in it. The real reason nothing is sent is that the code never does it, and a test watches a whole session for that.
 
 One small script in the page sets the dark theme before anything is drawn. The policy forbids such scripts, except the one whose hash it names. If someone changes the script and forgets the hash, a test fails before the site is published.
 
 ### 5 interview questions
 
 **1. How do you stop a broken version from going live?**
-The host runs the type check and the website's tests before it builds. If anything fails, nothing is published and the last good version stays online. The very first try was stopped that way.
+The host runs the type check and the tests of the engine and the website before it builds. If anything fails, nothing is published and the last good version stays online. The very first try was stopped that way.
 
 **2. What is a Content Security Policy?**
-A list, sent with the page, of where scripts, styles and connections may come from or go to. The browser blocks everything else. It limits the damage of a mistake.
+A list, sent with the page, of where scripts, styles and connections may come from or go to. The browser blocks everything else. It limits the damage of a mistake, but it is not a wall: `connect-src` covers requests by code, not links to other pages.
 
 **3. What happens to someone who is writing during an update?**
 Nothing, until they agree. The new version waits in the background, everything is saved first, and only then does the page reload. Tabs that don't switch keep working, because the files of the version before are kept.
@@ -731,7 +731,9 @@ They follow the same standards but differ in timing. In Safari's engine, the ver
 
 - **The word under the mouse changed on the way to its button.** The old test moved the mouse in one jump and never noticed. A person passes over other words. The new test moves like a person.
 - **A first visit was taken for an update** in Safari's engine, in 10 of 16 tries. Only a worker that follows another one counts as an update now.
-- **A request that hangs is not a request that fails.** Trying again after an error doesn't help when the error never comes. Files now have a time limit, and then another try.
+- **A request that hangs is not a request that fails.** Trying again after an error doesn't help when the error never comes. Now the missing files are asked for again when nothing at all has arrived for 15 seconds.
+- **The first repair was worse than the fault for some.** It gave each file its own time limit. On a 2G line, files that were only waiting for their turn ran out of time, and the offline copy never got finished. An independent review found that by slowing the network down.
+- **A missing file was remembered for a year,** because the host sends the same caching rule with "not found". The offline worker now goes past that memory.
 - **A test that passes before the fix proves nothing.** The first test for the point above did. It was rewritten until it failed without the fix.
 - **The host looked in the wrong folder.** It had chosen a folder by itself when the project was imported. The first explanation, that it changes our settings file, was a guess and wrong.
 

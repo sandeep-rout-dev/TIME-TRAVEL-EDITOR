@@ -14,6 +14,12 @@ export function answer({ method, url, page }: Ask, origin: string, files: Readon
   return files.has(at.pathname) ? { from: 'store', file: at.pathname } : null
 }
 
+/**
+ * Whether a worker that is being installed replaces another one. Safari can report the very first
+ * worker as merely installed when it is already in charge.
+ */
+export const replaces = (worker: unknown, active: unknown): boolean => active !== null && active !== worker
+
 /** Stores to delete: all but this build's and the one before, which other tabs may still be using. */
 export function outdated(names: readonly string[], own: string): string[] {
   return names.filter((n) => n.startsWith('rootline-') && n !== own).slice(0, -1)

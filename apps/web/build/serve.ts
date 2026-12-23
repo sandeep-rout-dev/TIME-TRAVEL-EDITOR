@@ -40,7 +40,7 @@ export const serveSite = (dir: string) => (req: IncomingMessage, res: ServerResp
   if (isPage(path)) return sendPage(dir, path, req, res)
   const file = join(dir, normalize(path))
   if (!file.startsWith(join(dir)) || !existsSync(file) || !statSync(file).isFile()) {
-    res.writeHead(404).end()
+    res.writeHead(404, headersFor(path)).end() // the host sends them with every answer
     return
   }
   send(req, res, file, 200, path)

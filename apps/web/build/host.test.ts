@@ -13,8 +13,8 @@ import { serveSite } from './serve.ts'
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '') // as browsers read it
 const policy = () => Object.fromEntries(headersFor('/')['content-security-policy']!.split('; ').map((d) => [d.slice(0, d.indexOf(' ')), d.slice(d.indexOf(' ') + 1)]))
 
-// On Vercel its copy can differ (see host.ts), so it is compared before a push instead.
-test.skipIf(process.env.VERCEL || FILE.pathname.startsWith('/vercel/'))('vercel.json is made from these settings: npm run host -w @rootline/web', () => {
+// On Vercel the settings were once missing from its copy (see host.ts). Then there is nothing to compare.
+test.skipIf(process.env.VERCEL && !JSON.parse(readFileSync(FILE, 'utf8')).headers)('vercel.json is made from these settings: npm run host -w @rootline/web', () => {
   expect(readFileSync(FILE, 'utf8').replace(/\r/g, '')).toBe(asFile())
 })
 
@@ -24,7 +24,7 @@ test.each(['index.html', 'app.html'])('the policy lets the start-up script of %s
   expect(policy()['script-src']).toBe(`'self' 'sha256-${createHash('sha256').update(scripts[0]![1]!).digest('base64')}'`)
 })
 
-test('the browser itself keeps writing from being sent elsewhere, and the site from being framed', () => {
+test('pages may connect only to their own address, and may not be framed', () => {
   expect(policy()).toMatchObject({ 'default-src': "'self'", 'connect-src': "'self'", 'form-action': "'self'", 'object-src': "'none'", 'base-uri': "'none'", 'frame-ancestors': "'none'" })
   expect(headersFor('/app/some-id')).toMatchObject({ 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' })
 })
@@ -40,9 +40,9 @@ test('named files are kept for good, and a new version of the site is always not
   for (const p of ['/sw.js', '/', '/app', '/icon.svg']) expect(headersFor(p)['cache-control'], p).toBe('public, max-age=0, must-revalidate')
 })
 
-test('a broken site is never published', () => {
+test('nothing is published before the checks of the types, the engine and the site', () => {
   const steps = HOST.buildCommand.split(' && ')
-  expect(steps).toEqual(['npm run typecheck', 'npm test -w @rootline/web', 'npm run build'])
+  expect(steps).toEqual(['npm run typecheck', 'npm test -w @rootline/core -- --exclude test/compare.test.ts', 'npm test -w @rootline/web', 'npm run build'])
   expect(JSON.parse(read('../../../package.json')).engines.node).toBe('26.x')
 })
 
