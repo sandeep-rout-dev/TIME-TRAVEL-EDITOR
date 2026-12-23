@@ -1,7 +1,8 @@
 /**
  * The host's settings. vercel.json is made from them: npm run host -w @rootline/web
- * They live here because Vercel changes its copy of vercel.json while it builds, so nothing that
- * runs during a build can read them there. The test server and the tests follow the same settings.
+ * They live here so that the tests, which also run while Vercel builds, don't depend on its copy of
+ * that file: with the project's Root Directory set to apps/web, the settings were missing there.
+ * On Vercel the Root Directory must be empty. The test server follows the same settings.
  */
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'

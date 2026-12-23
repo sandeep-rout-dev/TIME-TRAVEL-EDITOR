@@ -5,7 +5,7 @@ import { join, relative } from 'node:path'
 
 export function listForOffline(out: string): void {
   const files = readdirSync(out, { recursive: true, withFileTypes: true })
-    .filter((f) => f.isFile() && f.name !== 'sw.js' && f.name !== 'share.png' && // only other sites show it
+    .filter((f) => f.isFile() && f.name !== 'sw.js' && !/^(share\.png|robots\.txt)$/.test(f.name) && // only other sites ask for them
       !/\.(woff|map)$/.test(f.name)) // every browser with service workers reads woff2
     .map((f) => relative(out, join(f.parentPath, f.name)).replaceAll('\\', '/'))
     .sort()
