@@ -1,6 +1,6 @@
 # TTE: from a writing editor to a code editor with a timeline
 
-Status: approved 2026-12-30, with the suggestions in section 9. Stage 1 in progress.
+Status: approved 2026-12-30, with the suggestions in section 9. Stage 1: the look is in [tte-look.html](tte-look.html), waiting for approval.
 
 **Goal:** drag one timeline backward and watch a whole project of code files return to an earlier state.
 **Base:** the finished Rootline engine and site (`08c82e6`).
