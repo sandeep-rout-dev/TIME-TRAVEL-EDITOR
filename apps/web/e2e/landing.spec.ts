@@ -108,7 +108,8 @@ test('the numbers and the questions', async ({ page }) => {
   await expect(page.getByText('In this browser, on this device.')).toBeVisible()
 })
 
-test('a finger scrolls the page over the timeline, and drags it sideways', async ({ browser }) => {
+test('a finger scrolls the page over the timeline, and drags it sideways', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chrome can be sent real touches')
   const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
   const page = await context.newPage()
   await page.goto('/')
