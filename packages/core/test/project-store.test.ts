@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto' // IndexedDB globals (IDBKeyRange…) for Node
 import { readFileSync } from 'node:fs'
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { CorruptDocumentError, DocumentStore, exportHistory, History, MissingDocumentError, Project, ProjectStore } from '../src/index.ts'
+import { CorruptDocumentError, DocumentStore, exportHistory, History, MissingDocumentError, Project, ProjectAssembler, projectInfo, ProjectStore } from '../src/index.ts'
 import { openDatabase } from '../src/persist/db.ts'
 
 afterEach(() => { vi.restoreAllMocks() })
@@ -311,5 +311,73 @@ describe('documents written by Rootline 1.0', () => {
     // The two opens that were given up must not hold the database when their turn came.
     const next = factory.open('rootline', 3)
     await expect(new Promise((ok, fail) => { next.onsuccess = () => ok('open'); next.onblocked = () => fail(new Error('blocked')) })).resolves.toBe('open')
+  })
+})
+
+describe('a page that keeps the project itself', () => {
+  /** What the worker sends and the page rebuilds, record by record. */
+  function onPage(s: ProjectStore, p: Project) {
+    const sent = structuredClone(s.snapshot(p))
+    const a = new ProjectAssembler(sent.files)
+    for (const f of sent.files) {
+      for (const n of f.batch.nodes) a.addNodes(f.file, [n])
+      a.putVersions(f.file, f.batch.versions)
+    }
+    a.addEntries(sent.entries)
+    return a.finish(sent, { now })
+  }
+
+  test('rebuilds it, writes batches, and both agree', async () => {
+    const { factory, id } = await sample()
+    const s = await reopen(factory)
+    const { project: inWorker } = await s.load(id)
+    const { project: p, writer } = onPage(s, inWorker)
+    expect(everything(p)).toEqual(everything(inWorker))
+    expect([p.head.id, p.lineName(6)]).toEqual([inWorker.head.id, 'no readme'])
+    expect(writer.collect()).toMatchObject({ files: [], entries: [] })
+    p.edit(0, [{ from: 0, to: 0, text: '/' }])
+    p.create('new.js', 'n')
+    const batch = structuredClone(writer.collect())
+    expect([batch.files.map((f) => f.batch.versions.length), batch.entries.length]).toEqual([[1, 1], 2])
+    await s.writeBatch(id, batch, projectInfo(p))
+    expect(everything((await (await reopen(factory)).load(id)).project)).toEqual(everything(p))
+    expect((await s.list())[0]).toMatchObject({ entries: p.size, files: 2, paths: ['main.js', 'new.js'] })
+  })
+
+  test('converts an old document with its first batch', async () => {
+    const factory = new IDBFactory()
+    const docs = await DocumentStore.open(factory, 'rootline', now)
+    const { id, history } = await docs.create('Old', 'one', undefined)
+    history.insert(3, ' two')
+    await docs.save(id, history)
+    const s = await reopen(factory)
+    const { project: p, writer } = onPage(s, (await s.load(id)).project)
+    p.edit(0, [{ from: 0, to: 0, text: '# ' }])
+    await s.writeBatch(id, structuredClone(writer.collect()), projectInfo(p))
+    const db = await dump(factory)
+    expect([db.docs!.length, db.projects!.length, (db.files![0] as { doc: string }).doc]).toEqual([0, 1, id])
+    expect(everything((await (await reopen(factory)).load(id)).project)).toEqual(everything(p))
+  })
+
+  test('a file that was lost stays lost, and the others are saved', async () => {
+    const { factory, id } = await sample()
+    await change(factory, 'versions', (st) => { st.delete([`${id}/0`, 0]) })
+    const s = await reopen(factory)
+    const { project: p, writer } = onPage(s, (await s.load(id)).project)
+    p.create('again.js', 'x')
+    await s.writeBatch(id, structuredClone(writer.collect()), projectInfo(p))
+    const again = await (await reopen(factory)).load(id)
+    expect([again.report.files, state(again.project)]).toEqual([[], { 'again.js': 'x' }])
+  })
+
+  test('what was set aside, or everything stored, can be downloaded', async () => {
+    const { factory, id } = await sample()
+    const s = await reopen(factory)
+    expect(await s.asideCount(id)).toBe(0)
+    expect(JSON.parse(await s.rescued(id))).toMatchObject({ entries: { length: 7 }, files: { length: 3 } })
+    await change(factory, 'versions', (st) => { st.put({ doc: `${id}/0`, id: 1, junk: true }) })
+    await s.load(id)
+    expect(await s.asideCount(id)).toBe(1)
+    expect(await s.rescued(id)).toContain('"junk":true')
   })
 })

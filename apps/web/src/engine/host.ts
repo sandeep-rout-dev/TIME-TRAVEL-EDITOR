@@ -1,6 +1,7 @@
 /** The worker's side of the protocol. Free of worker globals, so tests can run it directly. */
 import { CorruptDocumentError, type DocumentStore, exportHistory, gunzip, gzip, type History } from '@rootline/core'
-import type { FromWorker, OpenResult, Requests, ToWorker } from './protocol.ts'
+import type { FromHost, ToHost } from './client.ts'
+import type { FromWorker, OpenResult, Requests } from './protocol.ts'
 
 const PIECE = 2000
 const PRUNE_AFTER = 5000
@@ -15,7 +16,7 @@ async function readFile(name: string, bytes: Uint8Array): Promise<{ history: str
   return { title: name.replace(/\.[^.]+$/, '') || 'Imported document', text: normalizeLines(raw) }
 }
 
-function decode(bytes: Uint8Array): string {
+export function decode(bytes: Uint8Array): string {
   let text: string
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
@@ -67,15 +68,18 @@ export function createHost(store: Promise<DocumentStore>, post: (m: FromWorker) 
     setTimeout(() => { s.prune(id, history).catch(() => { /* only wastes space; tried again next time */ }) }, PRUNE_AFTER)
   }
 
-  return async ({ n, op, args }: ToWorker): Promise<void> => {
+  return respond(post as (m: FromHost) => void, (n, op, args) => (op === 'open'
+    ? open(n, args[0] as string)
+    : (requests[op as keyof Requests] as (...a: unknown[]) => Promise<unknown>)(...args)))
+}
+
+/** Runs each request and sends back its answer, or its error as a name and a message. */
+export const respond = (post: (m: FromHost) => void, act: (n: number, op: string, args: unknown[]) => Promise<unknown>) =>
+  async ({ n, op, args }: ToHost): Promise<void> => {
     try {
-      const value = op === 'open'
-        ? await open(n, args[0] as string)
-        : await (requests[op] as (...a: unknown[]) => Promise<unknown>)(...args)
-      post({ n, ok: true, value })
+      post({ n, ok: true, value: await act(n, op, args) })
     } catch (e) {
       const { name, message } = e instanceof Error || e instanceof DOMException ? e : new Error(String(e))
       post({ n, ok: false, error: { name, message } })
     }
   }
-}

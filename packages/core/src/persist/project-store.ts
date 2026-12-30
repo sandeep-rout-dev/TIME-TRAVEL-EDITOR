@@ -12,7 +12,7 @@ import { type History } from '../history.ts'
 import { Project, type ProjectOptions } from '../project.ts'
 import { CorruptDocumentError, importHistory } from './codec.ts'
 import { done, finished, openDatabase, range } from './db.ts'
-import { exportProject, importProject, isProjectFile, loadProject, type LoadedProject, type ProjectBatch, type ProjectReport, ProjectWriter, type StoredFile } from './project-codec.ts'
+import { exportProject, importProject, isProjectFile, loadProject, type LoadedProject, type ProjectBatch, type ProjectReport, type ProjectSnapshot, ProjectWriter, type StoredFile } from './project-codec.ts'
 import { type DocMeta, DocumentStore, MissingDocumentError } from './store.ts'
 
 export interface ProjectMeta {
@@ -42,11 +42,8 @@ interface FileRow extends Omit<StoredFile, 'nodes' | 'versions'> {
   doc: string
 }
 
-interface Known {
-  writer: ProjectWriter
-  /** Files whose records are not under the usual key: the text of an old document. */
-  docs: Map<number, string>
-}
+/** What the project list shows about a project. */
+export type ProjectInfo = Pick<ProjectMeta, 'entries' | 'files' | 'paths'>
 
 const PATHS_SHOWN = 5
 const ALL = ['projects', 'files', 'entries', 'nodes', 'versions', 'quarantine', 'docs']
@@ -67,7 +64,7 @@ export class ProjectStore {
   private readonly now: () => number
   private readonly old: DocumentStore
   /** Keyed by the object: a save must never use what is known about another loaded copy. */
-  private readonly known = new WeakMap<Project, Known>()
+  private readonly known = new WeakMap<Project, ProjectWriter>()
 
   private constructor(db: IDBDatabase, now: () => number) {
     this.db = db
@@ -101,7 +98,7 @@ export class ProjectStore {
   /** Stores a whole project as a new one. */
   async add(title: string, project: Project): Promise<string> {
     const id = crypto.randomUUID()
-    this.known.set(project, { writer: new ProjectWriter(project), docs: new Map() })
+    this.known.set(project, new ProjectWriter(project))
     await this.write(id, project, { title, createdAt: this.now() })
     return id
   }
@@ -126,7 +123,7 @@ export class ProjectStore {
     const { project, writer, report } = loaded
     const docs = new Map(parts.map(([row]) => [row.id, row.doc]))
     if (report.dropped > 0 || report.files.length > 0) await this.setAside(meta, loaded, files, entries.result, docs)
-    this.known.set(project, { writer, docs })
+    this.known.set(project, writer)
     return { project, report, meta }
   }
 
@@ -134,7 +131,7 @@ export class ProjectStore {
     const { history, report, meta } = await this.old.load(id)
     const project = Project.fromHistory(history, nameFor(meta.title), options)
     const writer = new ProjectWriter(project, new Map([[0, this.old.writerOf(history)!]]))
-    this.known.set(project, { writer, docs: new Map([[0, id]]) })
+    this.known.set(project, writer)
     return { project, report: { ...report, files: [] }, meta: asProject(meta) }
   }
 
@@ -166,7 +163,7 @@ export class ProjectStore {
     }
     const projects = tx.objectStore('projects')
     const get = projects.get(id) as IDBRequest<ProjectMeta | undefined>
-    get.onsuccess = () => { if (get.result) projects.put({ ...get.result, ...summary(project) }) }
+    get.onsuccess = () => { if (get.result) projects.put({ ...get.result, ...projectInfo(project), head: project.head.id, lineNames: [...project.lineNames] }) }
     await ok
   }
 
@@ -179,9 +176,19 @@ export class ProjectStore {
   // browsers commit a transaction as soon as control returns to the event loop.
 
   private async write(id: string, project: Project, created?: { title: string; createdAt: number }): Promise<ProjectSaveStats> {
-    const known = this.known.get(project)
-    if (!known) throw new RangeError('this project was not loaded from this store')
-    const batch = known.writer.collect()
+    const writer = this.known.get(project)
+    if (!writer) throw new RangeError('this project was not loaded from this store')
+    const batch = writer.collect()
+    await this.writeBatch(id, batch, projectInfo(project), created)
+    writer.confirm(batch)
+    return {
+      files: batch.files.length, entries: batch.entries.length,
+      versions: batch.files.reduce((n, f) => n + f.batch.versions.length, 0), nodes: batch.files.reduce((n, f) => n + f.batch.nodes.length, 0),
+    }
+  }
+
+  /** Writes a batch collected elsewhere, by a writer that started from `snapshot`. Confirm it there once this resolves. */
+  async writeBatch(id: string, batch: ProjectBatch, info: ProjectInfo, created?: { title: string; createdAt: number }): Promise<void> {
     const tx = this.db.transaction(['projects', 'files', 'entries', 'nodes', 'versions', 'docs'], 'readwrite')
     const ok = finished(tx)
     let failure: unknown
@@ -193,38 +200,45 @@ export class ProjectStore {
         tx.abort()
       }
     }
-    if (created) attempt(() => this.put(tx, id, project, batch, known.docs, created))
+    const put = ({ title, createdAt }: { title: string; createdAt: number }, converting = false) => attempt(() => {
+      const rows = tx.objectStore('files')
+      for (const f of batch.files) {
+        // A converted document keeps its text under its own key; its row says so.
+        const get = rows.get([id, f.file]) as IDBRequest<FileRow | undefined>
+        get.onsuccess = () => attempt(() => this.putFile(tx, id, get.result?.doc ?? (converting && f.file === 0 ? id : docOf(id, f.file)), f))
+      }
+      for (const e of batch.entries) tx.objectStore('entries').put({ project: id, ...e })
+      const { entries, files, paths } = info
+      tx.objectStore('projects').put({ id, title, createdAt, updatedAt: this.now(), head: batch.head, entries, files, paths, lineNames: batch.lineNames } satisfies ProjectMeta)
+      if (converting) tx.objectStore('docs').delete(id)
+    })
+    if (created) put(created)
     else {
       // Reading the title here means a rename or removal at the same time is never undone.
       const get = tx.objectStore('projects').get(id) as IDBRequest<ProjectMeta | undefined>
       get.onsuccess = () => {
-        if (get.result) return attempt(() => this.put(tx, id, project, batch, known.docs, get.result!))
+        if (get.result) return put(get.result)
         const old = tx.objectStore('docs').get(id) as IDBRequest<DocMeta | undefined>
         old.onsuccess = () => attempt(() => {
           if (!old.result) throw new MissingDocumentError(id)
-          this.put(tx, id, project, batch, known.docs, old.result)
-          tx.objectStore('docs').delete(id)
+          put(old.result, true)
         })
       }
     }
     await ok.catch((e: unknown) => { throw failure ?? e })
-    known.writer.confirm(batch)
-    return {
-      files: batch.files.length, entries: batch.entries.length,
-      versions: batch.files.reduce((n, f) => n + f.batch.versions.length, 0), nodes: batch.files.reduce((n, f) => n + f.batch.nodes.length, 0),
-    }
   }
 
-  private put(tx: IDBTransaction, id: string, project: Project, { files, entries }: ProjectBatch, docs: Map<number, string>, { title, createdAt }: { title: string; createdAt: number }): void {
-    const [nodes, versions, rows, entryStore] = ['nodes', 'versions', 'files', 'entries'].map((s) => tx.objectStore(s)) as [IDBObjectStore, IDBObjectStore, IDBObjectStore, IDBObjectStore]
-    for (const { file, maxLeaf, batch } of files) {
-      const doc = docs.get(file) ?? docOf(id, file)
-      for (const n of batch.nodes) nodes.put({ doc, ...n })
-      for (const v of batch.versions) versions.put({ doc, ...v })
-      rows.put({ project: id, id: file, doc, maxLeaf, nextNodeId: batch.nextNodeId } satisfies FileRow)
-    }
-    for (const e of entries) entryStore.put({ project: id, ...e })
-    tx.objectStore('projects').put({ id, title, createdAt, updatedAt: this.now(), ...summary(project) } satisfies ProjectMeta)
+  private putFile(tx: IDBTransaction, id: string, doc: string, { file, maxLeaf, batch }: ProjectBatch['files'][number]): void {
+    for (const n of batch.nodes) tx.objectStore('nodes').put({ doc, ...n })
+    for (const v of batch.versions) tx.objectStore('versions').put({ doc, ...v })
+    tx.objectStore('files').put({ project: id, id: file, doc, maxLeaf, nextNodeId: batch.nextNodeId } satisfies FileRow)
+  }
+
+  /** A loaded project as records, to send to another thread. */
+  snapshot(project: Project): ProjectSnapshot {
+    const writer = this.known.get(project)
+    if (!writer) throw new RangeError('this project was not loaded from this store')
+    return writer.snapshot()
   }
 
   async rename(id: string, title: string): Promise<void> {
@@ -266,24 +280,44 @@ export class ProjectStore {
   async prune(id: string, project: Project): Promise<number> {
     const known = this.known.get(project)
     if (!known) throw new RangeError('this project was not loaded from this store')
-    const tx = this.db.transaction('nodes', 'readwrite')
+    const tx = this.db.transaction(['nodes', 'files'], 'readwrite')
     const ok = finished(tx)
     const store = tx.objectStore('nodes')
     let removed = 0
-    for (const [file, writer] of known.writer.stored()) {
-      const doc = known.docs.get(file) ?? docOf(id, file)
-      const live = writer.liveNodeIds()
-      const keys = store.getAllKeys(IDBKeyRange.bound([doc, -Infinity], [doc, writer.nextNodeId], false, true))
-      keys.onsuccess = () => {
-        for (const key of keys.result) {
-          if (live.has((key as [string, number])[1])) continue
-          store.delete(key)
-          removed++
+    const rows = tx.objectStore('files').getAll(range(id)) as IDBRequest<FileRow[]>
+    rows.onsuccess = () => {
+      for (const { id: file, doc } of rows.result) {
+        const writer = known.stored().get(file)
+        if (!writer) continue
+        const live = writer.liveNodeIds()
+        const keys = store.getAllKeys(IDBKeyRange.bound([doc, -Infinity], [doc, writer.nextNodeId], false, true))
+        keys.onsuccess = () => {
+          for (const key of keys.result) {
+            if (live.has((key as [string, number])[1])) continue
+            store.delete(key)
+            removed++
+          }
         }
       }
     }
     await ok
     return removed
+  }
+
+  /** How many recoveries of this project have set records aside. */
+  asideCount(id: string): Promise<number> {
+    return this.old.asideCount(id)
+  }
+
+  /** Records set aside after damage, or everything stored if there are none. JSON. */
+  async rescued(id: string): Promise<string> {
+    const aside = await this.old.quarantined(id)
+    if (aside.length > 0) return JSON.stringify(aside)
+    const tx = this.db.transaction(['files', 'entries', 'nodes', 'versions'])
+    const all = (s: string) => done(tx.objectStore(s).getAll(range(id)))
+    const inside = (s: string) => done(tx.objectStore(s).getAll(filesOf(id)))
+    const [files, entries, oldNodes, oldVersions, nodes, versions] = await Promise.all([all('files'), all('entries'), all('nodes'), all('versions'), inside('nodes'), inside('versions')])
+    return JSON.stringify({ files, entries, nodes: [...oldNodes, ...nodes], versions: [...oldVersions, ...versions] })
   }
 
   async exportJson(id: string): Promise<string> {
@@ -308,7 +342,7 @@ export class ProjectStore {
   }
 }
 
-function summary(project: Project): Pick<ProjectMeta, 'head' | 'entries' | 'files' | 'paths' | 'lineNames'> {
+export function projectInfo(project: Project): ProjectInfo {
   const files = project.files()
-  return { head: project.head.id, entries: project.size, files: files.length, paths: files.slice(0, PATHS_SHOWN).map((f) => f.path), lineNames: [...project.lineNames] }
+  return { entries: project.size, files: files.length, paths: files.slice(0, PATHS_SHOWN).map((f) => f.path) }
 }

@@ -1,31 +1,35 @@
 /** Test helper: the real client and host, joined without a worker thread. */
 import { DocumentStore } from '@rootline/core'
 import { IDBFactory } from 'fake-indexeddb'
-import { connect } from './client.ts'
+import { connect, type FromHost, type ToHost, type WorkerLike } from './client.ts'
 import { createHost } from './host.ts'
-import type { FromWorker, ToWorker } from './protocol.ts'
 
-export function joined(factory = new IDBFactory()) {
-  const store = DocumentStore.open(factory)
-  const sent: FromWorker[] = []
+/** Puts a host behind a client. `workers` and `crash` reach the thread that isn't there. */
+export function join<S>(connect: (start: () => WorkerLike) => S, host: (post: (m: FromHost) => void) => (m: ToHost) => Promise<void>) {
+  const sent: FromHost[] = []
   const workers: { onerror: ((e: ErrorEvent) => void) | null; silent: boolean }[] = []
   const storage = connect(() => {
     const w = {
-      onmessage: null as ((e: MessageEvent<FromWorker>) => void) | null,
+      onmessage: null as ((e: MessageEvent<FromHost>) => void) | null,
       onerror: null as ((e: ErrorEvent) => void) | null,
       silent: false,
       terminate() { w.silent = true },
-      postMessage(m: ToWorker) { if (!w.silent) void handle(structuredClone(m)) },
+      postMessage(m: ToHost) { if (!w.silent) void handle(structuredClone(m)) },
     }
-    const handle = createHost(store, (m) => {
+    const handle = host((m) => {
       if (w.silent) return
       const copy = structuredClone(m)
       sent.push(copy)
-      w.onmessage?.({ data: copy } as MessageEvent<FromWorker>)
+      w.onmessage?.({ data: copy } as MessageEvent<FromHost>)
     })
     workers.push(w)
     return w
   })
   const crash = () => workers.at(-1)!.onerror?.({} as ErrorEvent)
-  return { storage, store, sent, workers, crash }
+  return { storage, sent, workers, crash }
+}
+
+export function joined(factory = new IDBFactory()) {
+  const store = DocumentStore.open(factory)
+  return { ...join(connect, (post) => createHost(store, post)), store }
 }

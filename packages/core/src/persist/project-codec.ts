@@ -12,7 +12,8 @@
 import { History } from '../history.ts'
 import { type Entry, ENTRY_KINDS, type EntryKind, type FileChange, Project, type ProjectOptions } from '../project.ts'
 import type { Version } from '../history.ts'
-import { CorruptDocumentError, hash53, HistoryWriter, isInt, isObj, loadHistory, restoreLineNames, type SaveBatch } from './codec.ts'
+import { HistoryAssembler } from './assemble.ts'
+import { CorruptDocumentError, hash53, HistoryWriter, isInt, isObj, loadHistory, type NodeRecord, restoreLineNames, type SaveBatch, type VersionRecord } from './codec.ts'
 
 type StoredChange = [file: number, path: string | null, version: number | null]
 
@@ -42,6 +43,13 @@ export interface ProjectBatch {
   entries: EntryRecord[]
   head: number
   lineNames: [number, string][]
+}
+
+export interface ProjectSnapshot extends ProjectBatch {
+  /** Files that could not be read. They only keep the numbers of the others. */
+  lost: number[]
+  /** False for an old document that has not been saved as a project yet. */
+  stored: boolean
 }
 
 export interface StoredFile {
@@ -143,6 +151,16 @@ export class ProjectWriter {
     this.pending.delete(batch)
   }
 
+  /** Everything as it is stored, so that another thread can rebuild the project (see ProjectAssembler). */
+  snapshot(): ProjectSnapshot {
+    const files = [...this.writers].map(([file, writer]): FileBatch => {
+      const { maxLeaf, size } = this.project.history(file)
+      return { file, maxLeaf, size, batch: writer.snapshot() }
+    })
+    const entries = Array.from({ length: this.project.size }, (_, id) => entryRecord(this.project.version(id)))
+    return { files, entries, head: this.project.head.id, lineNames: [...this.project.lineNames], lost: [...this.lost], stored: this.storedEntries.length > 0 }
+  }
+
   /** The writers of all stored files, for cleaning up. */
   stored(): ReadonlyMap<number, HistoryWriter> {
     return this.writers
@@ -150,6 +168,51 @@ export class ProjectWriter {
 }
 
 const newest = (h: History) => h.version(h.size - 1)
+
+/**
+ * Builds a Project from records that arrive in pieces. The storage worker has validated them
+ * (`loadProject`), and the page must not repeat that, so records are trusted here.
+ */
+export class ProjectAssembler {
+  private readonly files = new Map<number, HistoryAssembler>()
+  private readonly entries: EntryRecord[] = []
+
+  constructor(files: readonly Pick<FileBatch, 'file' | 'maxLeaf'>[]) {
+    for (const { file, maxLeaf } of files) this.files.set(file, new HistoryAssembler(maxLeaf))
+  }
+
+  addNodes(file: number, records: readonly NodeRecord[]): void {
+    this.files.get(file)!.addNodes(records)
+  }
+
+  putVersions(file: number, records: readonly VersionRecord[]): void {
+    this.files.get(file)!.putVersions(records)
+  }
+
+  addEntries(records: readonly EntryRecord[]): void {
+    this.entries.push(...records)
+  }
+
+  finish(
+    { files, head, lineNames, lost, stored }: Pick<ProjectSnapshot, 'head' | 'lineNames' | 'lost' | 'stored'> & { files: readonly { file: number; size: number; batch: Pick<SaveBatch, 'nextNodeId'> }[] },
+    options: ProjectOptions = {},
+  ): { project: Project; writer: ProjectWriter } {
+    const histories: History[] = []
+    const writers = new Map<number, HistoryWriter>()
+    for (const file of lost) histories[file] = new History('', options)
+    for (const { file, size, batch } of files) {
+      const { history, writer } = this.files.get(file)!.finish(size - 1, batch.nextNodeId)
+      histories[file] = history
+      writers.set(file, writer)
+    }
+    const entries = this.entries.map(({ hash: _, changes, ...e }) => ({
+      ...e, changes: changes.map(([file, path, version]): FileChange => ({ file, to: path === null ? null : { path, version: version! } })),
+    }))
+    const project = Project.restore(histories, entries, head, options)
+    restoreLineNames(project, lineNames)
+    return { project, writer: new ProjectWriter(project, writers, stored, new Set(lost)) }
+  }
+}
 
 /** A stored entry, or why it cannot be used. */
 function readEntry(raw: unknown, id: number): Omit<Entry, 'tree' | 'depth' | 'sealed'> | string {
