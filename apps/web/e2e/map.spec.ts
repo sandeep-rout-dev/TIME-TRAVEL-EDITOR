@@ -21,6 +21,8 @@ test('dragging along a line shows only its versions, nothing moves, and letting 
     p = await at(page, v, 0)
     await page.mouse.move(p.x, p.y + 6)
     await frame(page)
+    // WebKit can need more than two frames here, so wait for a version that is on this line.
+    if (![5, 6, 9, 10].includes(v)) await expect.poll(() => shown(page)).toBe(v)
     seen.push(await shown(page))
     expect([await body(page).locator('..').boundingBox(), await map(page).boundingBox()]).toEqual(before)
   }

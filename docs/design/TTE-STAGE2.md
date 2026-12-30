@@ -32,4 +32,4 @@ Engine and storage only. No screen changes. Tests are written before the code.
 - [x] 3. Saved format: round trip, small saves, damage
 - [x] 4. Store: transactions, old documents, blocked upgrade, export and import
 - [x] 5. Measurements with 100 files
-- [ ] 6. All tests
+- [x] 6. All tests
