@@ -1,5 +1,5 @@
 /** Finds when a text came and went, in every file the project ever had. */
-import { type Project, TimeSearch } from '@rootline/core'
+import { findAll, type Project, TimeSearch } from '@rootline/core'
 import { useEffect, useState } from 'react'
 import { type Place, placeOfEvent, snippet } from '../../features/search.ts'
 
@@ -18,6 +18,48 @@ const short = ([before, match, after]: [string, string, string]): [string, strin
 const SLICE = 6
 const SETTLE = 200
 
+/**
+ * When a text came and went in one file, told by the steps of the project. The versions of the
+ * file alone would not know that a restore brought an older one back, or that the file was
+ * deleted. `counts`: how often each version has the text.
+ */
+function hitsIn(p: Project, file: number, counts: readonly number[], query: string, caseSensitive: boolean): TimeHit[] {
+  const h = p.history(file)
+  const has = (version: number | undefined) => version !== undefined && counts[version]! > 0
+  const first = (version: number) => findAll(h.text(version), query, { caseSensitive })[0]!
+  const out: TimeHit[] = []
+  for (let entry = 0; entry < p.size; entry++) {
+    const e = p.version(entry)
+    if (!e.changes.some((c) => c.file === file)) continue
+    const parent = e.parents[0]
+    const before = parent === undefined ? undefined : p.version(parent).tree.get(file)?.version
+    const after = e.tree.get(file)?.version
+    if (has(before) === has(after)) continue
+    const kind = has(after) ? 'appeared' : 'disappeared'
+    // Where it was typed or deleted, if that is what happened; or else the first place it is at.
+    let place = after !== undefined && h.parent(after) === (before ?? null) ? placeOfEvent(h, { version: after, kind, count: 0 }, query, caseSensitive) : null
+    const source = kind === 'appeared' ? after! : before!
+    if (!place) {
+      const at = first(source)
+      const from = kind === 'appeared' ? at : Math.min(at, after === undefined ? 0 : h.version(after).rope.length)
+      place = { from, to: kind === 'appeared' ? at + query.length : from, source, at }
+    }
+    out.push({ file, kind, entry, place, words: short(snippet(h, place, query.length)) })
+  }
+  return out
+}
+
+const inOrder = (hits: TimeHit[]) => hits.sort((a, b) => b.entry - a.entry || a.file - b.file)
+
+/** All of it at once. Newest first. */
+export function timeHits(p: Project, query: string, caseSensitive: boolean): TimeHit[] {
+  return inOrder(Array.from({ length: p.fileCount }, (_, file) => file).flatMap((file) => {
+    const search = new TimeSearch(p.history(file), query, { caseSensitive })
+    search.advance()
+    return search.counts.some((n) => n > 0) ? hitsIn(p, file, search.counts, query, caseSensitive) : []
+  }))
+}
+
 /** Newest first. `done` is false while it still looks. */
 export function useTimeSearch(p: Project, query: string, caseSensitive: boolean, on: boolean, revision: number): { hits: TimeHit[]; done: boolean } {
   const [result, setResult] = useState<{ hits: TimeHit[]; done: boolean; query: string }>({ hits: [], done: true, query: '' })
@@ -32,24 +74,15 @@ export function useTimeSearch(p: Project, query: string, caseSensitive: boolean,
     const work = () => {
       const until = performance.now() + SLICE
       while (!stopped && file < p.fileCount && performance.now() < until) {
-        const h = p.history(file)
-        search ??= new TimeSearch(h, query, { caseSensitive })
+        search ??= new TimeSearch(p.history(file), query, { caseSensitive })
         if (!search.advance(until)) break
-        if (search.events.length > 0) {
-          const entries = p.entriesByVersion(file)
-          for (const e of search.events) {
-            const entry = entries.get(e.version)
-            if (entry === undefined) continue
-            const place = placeOfEvent(h, e, query, caseSensitive)
-            hits.push({ file, kind: e.kind, entry, place, words: place && short(snippet(h, place, query.length)) })
-          }
-        }
+        if (search.counts.some((n) => n > 0)) hits.push(...hitsIn(p, file, search.counts, query, caseSensitive))
         search = null
         file++
       }
       if (stopped) return
       if (file < p.fileCount) timer = setTimeout(work, 0)
-      else setResult({ hits: hits.sort((a, b) => b.entry - a.entry), done: true, query })
+      else setResult({ hits: inOrder(hits), done: true, query })
     }
     timer = setTimeout(work, SETTLE)
     return () => {

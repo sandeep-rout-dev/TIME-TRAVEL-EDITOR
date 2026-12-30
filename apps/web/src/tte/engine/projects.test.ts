@@ -3,6 +3,7 @@ import { exportHistory, gunzip, gzip, History, ProjectStore } from '@rootline/co
 import { IDBFactory } from 'fake-indexeddb'
 import { expect, test, vi } from 'vitest'
 import { join } from '../../engine/testing.ts'
+import { outside } from '../../ui/files.ts'
 import { connectProjects } from './client.ts'
 import { createProjectHost } from './host.ts'
 import { ProjectSession } from './session.ts'
@@ -109,6 +110,27 @@ test('files become a project; what is not text is named and left out', async () 
   expect(await storage.importFiles('pictures', [{ path: 'logo.png', bytes: new Uint8Array([0xff, 0]) }])).toEqual({ id: null, skipped: ['logo.png'] })
   expect(await storage.list()).toHaveLength(1)
   await expect(storage.importFile('x.tte', utf8('{"a":1}'))).rejects.toMatchObject({ name: 'CorruptDocumentError' })
+})
+
+test('line endings and byte-order marks are remembered, and come back with the file', async () => {
+  const { storage } = joined()
+  const mark = [0xef, 0xbb, 0xbf]
+  const { id } = await storage.importFiles('mixed', [
+    { path: 'win.bat', bytes: new Uint8Array([...mark, ...utf8('@echo off\r\necho hi\r\n')]) }, { path: 'unix.sh', bytes: utf8('a\nb\n') }, { path: 'odd.txt', bytes: utf8('a\r\nb\nc\n') },
+  ])
+  const s = await open(storage, id!)
+  const at = (path: string) => s.project.find(path)!
+  expect(s.project.text(at('win.bat'))).toBe('@echo off\necho hi\n')
+  const out = (path: string) => [...outside(s.project.text(at(path)), s.project.form(at(path)))]
+  expect(out('win.bat')).toEqual([...mark, ...utf8('@echo off\r\necho hi\r\n')])
+  expect(out('unix.sh')).toEqual([...utf8('a\nb\n')])
+  expect(out('odd.txt')).toEqual([...utf8('a\nb\nc\n')]) // most lines end this way
+  s.project.edit(at('win.bat'), [{ from: 0, to: 0, text: '\n' }])
+  s.changed()
+  await s.close()
+  const again = await open(storage, id!)
+  expect(again.project.form(again.project.find('win.bat')!)).toEqual({ crlf: true, bom: true })
+  await again.close()
 })
 
 test('a missing project says so, and damage is reported', async () => {

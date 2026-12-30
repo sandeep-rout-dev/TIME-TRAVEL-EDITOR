@@ -1,4 +1,4 @@
-/** A zip file of text files, stored without compression: small enough here, and every system opens it. */
+/** A zip file, stored without compression: small enough here, and every system opens it. */
 const TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
   for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1
   return n
@@ -7,12 +7,12 @@ const crc32 = (data: Uint8Array) => ~data.reduce((c, b) => TABLE[(c ^ b) & 255]!
 
 const NAMES_IN_UTF8 = 1 << 11
 
-export function zip(files: readonly (readonly [path: string, text: string])[], at = new Date()): Uint8Array<ArrayBuffer> {
+export function zip(files: readonly (readonly [path: string, content: string | Uint8Array])[], at = new Date()): Uint8Array<ArrayBuffer> {
   const encoder = new TextEncoder()
   const time = (at.getHours() << 11) | (at.getMinutes() << 5) | (at.getSeconds() >> 1)
   const date = ((Math.max(1980, at.getFullYear()) - 1980) << 9) | ((at.getMonth() + 1) << 5) | at.getDate()
-  const parts = files.map(([path, text]) => {
-    const [name, data] = [encoder.encode(path), encoder.encode(text)]
+  const parts = files.map(([path, content]) => {
+    const [name, data] = [encoder.encode(path), typeof content === 'string' ? encoder.encode(content) : content]
     // What both of a file's headers have in common.
     const facts = new DataView(new ArrayBuffer(26))
     ;[20, NAMES_IN_UTF8, 0, time, date].forEach((v, i) => facts.setUint16(i * 2, v, true))

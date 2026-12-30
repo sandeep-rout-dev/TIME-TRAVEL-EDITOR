@@ -1,10 +1,10 @@
 import { openSearchPanel } from '@codemirror/search'
-import { exportProject, gzip } from '@rootline/core'
+import { exportProject, type FileForm, gzip } from '@rootline/core'
 import { Code2, Columns2, Diamond, Diff, Ellipsis, Files, GitMerge, History as Past, PanelLeft, PanelRight, Search, Settings as Gear, Square } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'wouter'
-import { download, plural } from '../../ui/files.ts'
-import { decode, normalizeLines } from '../../engine/host.ts'
+import { download, outside, plural } from '../../ui/files.ts'
+import { readText } from '../../engine/host.ts'
 import { enterAs, leave, setUnfinished } from '../../engine/registry.ts'
 import type { SaveState } from '../../engine/session.ts'
 import { type Command, KEYS, type Keys, keysFor, matches } from '../../features/commands.ts'
@@ -54,7 +54,11 @@ export function WorkbenchPage({ id }: { id: string }) {
 type Side = 'files' | 'search'
 type PhoneView = Side | 'code' | 'time'
 type Asking = { what: 'snapshot'; entry: number } | { what: 'line'; line: number } | null
-interface Toast { text: string; undo?: boolean }
+interface Toast {
+  text: string
+  /** Takes back exactly what the message is about, or is not offered any more. */
+  undo?: { after: number; otherwise?: () => void }
+}
 
 function Workbench({ workspace, session }: { workspace: Workspace; session: ProjectSession }) {
   const view = useSyncExternalStore(session.subscribe, session.getView)
@@ -144,34 +148,41 @@ function Workbench({ workspace, session }: { workspace: Workspace; session: Proj
     askSearch({ text })
   }
   const remove = (files: number[], what: string) => {
+    const before = project.head.id
     workspace.remove(files)
-    setToast({ text: `Deleted ${what}. It stays in the history.`, undo: true })
+    setToast({ text: `Deleted ${what}. It stays in the history.`, undo: { after: project.head.id, otherwise: () => restore(before, files) } })
   }
   const rename = (row: Row, path: string) => { workspace.act((p) => (row.kind === 'file' ? p.rename(row.file, path) : p.moveFolder(row.path, path))) }
   const add = async (picked: File[]) => {
     const { take, left } = chosen(picked.map((f) => ({ path: f.name, size: f.size, from: f })))
     const out = [...left]
-    const texts: [string, string][] = []
+    const texts: { path: string; text: string; form: FileForm }[] = []
     for (const f of take) {
       try {
         if (project.find(f.path) !== null) throw new RangeError()
-        texts.push([f.path, normalizeLines(decode(new Uint8Array(await f.from.arrayBuffer())))])
+        texts.push({ path: f.path, ...readText(new Uint8Array(await f.from.arrayBuffer())) })
       } catch {
         out.push(f.path)
       }
     }
     try {
-      if (texts.length > 0) opened(workspace.act((p) => p.createMany(texts))[0]!)
+      if (texts.length > 0) {
+        opened(workspace.act((p) => {
+          const made = p.createMany(texts.map((t) => [t.path, t.text]))
+          made.forEach((file, i) => p.setForm(file, texts[i]!.form))
+          return made
+        })[0]!)
+      }
       if (out.length > 0) setToast({ text: `Not added, because the name is taken, or it is not text or too large: ${out.join(', ')}` })
     } catch (e) {
       setToast({ text: `Could not add the files: ${e instanceof Error ? e.message : e}.` })
     }
   }
   /** The files as they are at the moment shown. */
-  const saveZip = () => download(`${title}.zip`, zip(project.files(shown).map((f) => [f.path, project.text(f.file, shown)] as const)), 'application/zip')
+  const saveZip = () => download(`${title}.zip`, zip(project.files(shown).map((f) => [f.path, outside(project.text(f.file, shown), project.form(f.file))] as const)), 'application/zip')
   /** From the page's own copy, so it is complete even when saving is the problem. */
   const saveFile = async () => download(`${title}.tte`, await gzip(exportProject(project, title)))
-  const saveOne = () => { if (active !== null && project.version(shown).tree.get(active)) download(pathOf(project, active, shown).split('/').at(-1)!, project.text(active, shown), 'text/plain;charset=utf-8') }
+  const saveOne = () => { if (active !== null && project.version(shown).tree.get(active)) download(pathOf(project, active, shown).split('/').at(-1)!, outside(project.text(active, shown), project.form(active))) }
   const saveAside = async () => download(`${title} set aside.json`, await projects().rescued(session.id), 'application/json')
 
   // ------------------------------------------------------------ time
@@ -192,7 +203,7 @@ function Workbench({ workspace, session }: { workspace: Workspace; session: Proj
     const before = project.head.id
     try {
       workspace.restore(entry, only)
-      setToast(project.head.id === before ? { text: 'It is like that already.' } : { text: 'Restored as a new step. What came after is still in the history.', undo: true })
+      setToast(project.head.id === before ? { text: 'It is like that already.' } : { text: 'Restored as a new step. What came after is still in the history.', undo: { after: project.head.id } })
     } catch (e) {
       setToast({ text: `Could not restore: ${e instanceof Error ? e.message : e}.` })
     }
@@ -220,7 +231,7 @@ function Workbench({ workspace, session }: { workspace: Workspace; session: Proj
   const carryOut = () => {
     workspace.act((p) => p.merge(plan!, finished(plan!, made)))
     setMode('write')
-    setToast({ text: `Merged ${project.lineName(project.lineOf(plan!.theirs))}.`, undo: true })
+    setToast({ text: `Merged ${project.lineName(project.lineOf(plan!.theirs))}.`, undo: { after: project.head.id } })
     workspace.focus()
   }
   const halfMerged = mode === 'merge' && made.size > 0
@@ -445,7 +456,7 @@ function Workbench({ workspace, session }: { workspace: Workspace; session: Proj
         <b className={viewing ? 'then' : ''}>{open && project.lineName(project.lineOf(shown))}</b>
         <span role="status" data-testid="save">{open ? STATUS[save] : 'Opening'}</span>
         {open && <span>{plural(project.size - 1, 'step')}</span>}
-        {active !== null && open && <><CaretPlace workspace={workspace} /><span>{languageOf(pathOf(project, active, shown)).name}</span></>}
+        {active !== null && open && <><CaretPlace workspace={workspace} />{project.form(active).crlf && <span title="Lines end with CR and LF when this file is downloaded">CRLF</span>}<span>{languageOf(pathOf(project, active, shown)).name}</span></>}
       </footer>
       <nav className="dock" aria-label="Views">
         {([['files', 'Files', Files], ['code', 'Code', Code2], ['time', 'History', Past], ['search', 'Search', Search]] as const).map(([k, text, Icon]) => (
@@ -456,7 +467,7 @@ function Workbench({ workspace, session }: { workspace: Workspace; session: Proj
       {toast && (
         <div role="status" className="toast pop">
           <span className="min-w-0">{toast.text}</span>
-          {toast.undo && <button type="button" className="b small" onClick={() => { workspace.undo(); setToast(null) }}>Undo</button>}
+          {toast.undo && (toast.undo.after === head || toast.undo.otherwise) && <button type="button" className="b small" onClick={() => { const { after, otherwise } = toast.undo!; setToast(null); if (after === head) { workspace.live(); workspace.undo() } else otherwise!() }}>Undo</button>}
           <button type="button" className="b small" onClick={() => setToast(null)}>Dismiss</button>
         </div>
       )}

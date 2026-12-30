@@ -43,6 +43,14 @@ export interface FileComparison {
 
 export type ProjectOptions = HistoryOptions
 
+/** How a file is written outside of here. Inside, every line ends with "\n". */
+export interface FileForm {
+  /** Lines end with "\r\n". */
+  readonly crlf?: true
+  /** It starts with a byte-order mark. */
+  readonly bom?: true
+}
+
 /** Forward slashes, no empty parts, one form for accented letters. */
 export function tidyPath(path: string): string {
   const parts = path.normalize('NFC').split(/[/\\]/).map((p) => p.trim()).filter(Boolean)
@@ -53,6 +61,7 @@ export function tidyPath(path: string): string {
 
 export class Project extends VersionGraph<Entry> {
   private readonly histories: History[] = []
+  private readonly forms = new Map<number, FileForm>()
   private readonly options: ProjectOptions
   private coalesce: CoalesceOptions
   private readonly now: () => number
@@ -112,6 +121,22 @@ export class Project extends VersionGraph<Entry> {
     const h = this.histories[file]
     if (!h) throw new RangeError(`no file ${file}`)
     return h
+  }
+
+  /** A trait of the file and not of a moment, so it has no history. */
+  form(file: number): FileForm {
+    return this.forms.get(file) ?? {}
+  }
+
+  setForm(file: number, { crlf, bom }: FileForm): void {
+    this.history(file)
+    if (crlf || bom) this.forms.set(file, { ...(crlf && { crlf }), ...(bom && { bom }) })
+    else this.forms.delete(file)
+  }
+
+  /** The files that are not written plainly. */
+  get fileForms(): ReadonlyMap<number, FileForm> {
+    return this.forms
   }
 
   /** The files of an entry, sorted by path. */

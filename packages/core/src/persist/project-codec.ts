@@ -10,10 +10,10 @@
  * and every other file keeps everything.
  */
 import { History } from '../history.ts'
-import { type Entry, ENTRY_KINDS, type EntryKind, type FileChange, Project, type ProjectOptions } from '../project.ts'
+import { type Entry, ENTRY_KINDS, type EntryKind, type FileChange, type FileForm, Project, type ProjectOptions, tidyPath } from '../project.ts'
 import type { Version } from '../history.ts'
 import { HistoryAssembler } from './assemble.ts'
-import { CorruptDocumentError, hash53, HistoryWriter, isInt, isObj, loadHistory, type NodeRecord, restoreLineNames, type SaveBatch, type VersionRecord } from './codec.ts'
+import { CorruptDocumentError, hash53, HistoryWriter, isInt, isObj, isTime, loadHistory, type NodeRecord, restoreLineNames, type SaveBatch, type VersionRecord } from './codec.ts'
 
 type StoredChange = [file: number, path: string | null, version: number | null]
 
@@ -43,6 +43,8 @@ export interface ProjectBatch {
   entries: EntryRecord[]
   head: number
   lineNames: [number, string][]
+  /** Written in full each time, like the names; most files have none. */
+  forms: [number, FileForm][]
 }
 
 export interface ProjectSnapshot extends ProjectBatch {
@@ -136,7 +138,7 @@ export class ProjectWriter {
     }
     const entries: Entry[] = []
     for (let id = 0; id < p.size; id++) if (this.storedEntries[id] !== p.version(id)) entries.push(p.version(id))
-    const batch: ProjectBatch = { files, entries: entries.map(entryRecord), head: p.head.id, lineNames: [...p.lineNames] }
+    const batch: ProjectBatch = { files, entries: entries.map(entryRecord), head: p.head.id, lineNames: [...p.lineNames], forms: [...p.fileForms] }
     this.pending.set(batch, { files: newestOf, entries })
     return batch
   }
@@ -158,7 +160,7 @@ export class ProjectWriter {
       return { file, maxLeaf, size, batch: writer.snapshot() }
     })
     const entries = Array.from({ length: this.project.size }, (_, id) => entryRecord(this.project.version(id)))
-    return { files, entries, head: this.project.head.id, lineNames: [...this.project.lineNames], lost: [...this.lost], stored: this.storedEntries.length > 0 }
+    return { files, entries, head: this.project.head.id, lineNames: [...this.project.lineNames], forms: [...this.project.fileForms], lost: [...this.lost], stored: this.storedEntries.length > 0 }
   }
 
   /** The writers of all stored files, for cleaning up. */
@@ -194,7 +196,7 @@ export class ProjectAssembler {
   }
 
   finish(
-    { files, head, lineNames, lost, stored }: Pick<ProjectSnapshot, 'head' | 'lineNames' | 'lost' | 'stored'> & { files: readonly { file: number; size: number; batch: Pick<SaveBatch, 'nextNodeId'> }[] },
+    { files, head, lineNames, forms, lost, stored }: Pick<ProjectSnapshot, 'head' | 'lineNames' | 'forms' | 'lost' | 'stored'> & { files: readonly { file: number; size: number; batch: Pick<SaveBatch, 'nextNodeId'> }[] },
     options: ProjectOptions = {},
   ): { project: Project; writer: ProjectWriter } {
     const histories: History[] = []
@@ -210,7 +212,26 @@ export class ProjectAssembler {
     }))
     const project = Project.restore(histories, entries, head, options)
     restoreLineNames(project, lineNames)
+    restoreForms(project, forms)
     return { project, writer: new ProjectWriter(project, writers, stored, new Set(lost)) }
+  }
+}
+
+/** Bad ones are skipped: a file can be used without them. */
+function restoreForms(p: Project, raw: unknown): void {
+  if (!Array.isArray(raw)) return
+  for (const f of raw as unknown[]) {
+    if (!Array.isArray(f) || !isInt(f[0]) || f[0] >= p.fileCount || !isObj(f[1])) continue
+    p.setForm(f[0], { ...(f[1].crlf === true && { crlf: true }), ...(f[1].bom === true && { bom: true }) })
+  }
+}
+
+/** Only paths that this program would have written itself, so that nothing outside a project can be named. */
+function isPath(x: unknown): x is string {
+  try {
+    return typeof x === 'string' && tidyPath(x) === x
+  } catch {
+    return false
   }
 }
 
@@ -220,14 +241,14 @@ function readEntry(raw: unknown, id: number): Omit<Entry, 'tree' | 'depth' | 'se
   const { parents, createdAt, updatedAt, label, kind, changes, hash } = raw
   if (!Array.isArray(parents) || (id === 0 ? parents.length !== 0 : parents.length < 1 || parents.length > 2)
     || !parents.every((p) => isInt(p) && p < id)) return `entry ${id} has invalid parents`
-  if (typeof createdAt !== 'number' || typeof updatedAt !== 'number') return `entry ${id} has invalid times`
+  if (!isTime(createdAt) || !isTime(updatedAt)) return `entry ${id} has invalid times`
   if (label !== undefined && (typeof label !== 'string' || !label.trim())) return `entry ${id} has an invalid label`
   if (!ENTRY_KINDS.includes(kind as EntryKind) || !Array.isArray(changes)) return `entry ${id} is unreadable`
   const list: FileChange[] = []
   for (const c of changes as unknown[]) {
     if (!Array.isArray(c) || !isInt(c[0])) return `entry ${id} is unreadable`
     if (c[1] === null && c[2] === null) list.push({ file: c[0], to: null })
-    else if (typeof c[1] === 'string' && isInt(c[2])) list.push({ file: c[0], to: { path: c[1], version: c[2] } })
+    else if (isPath(c[1]) && isInt(c[2])) list.push({ file: c[0], to: { path: c[1], version: c[2] } })
     else return `entry ${id} is unreadable`
   }
   if (hash !== entryHash(id, parents as number[], createdAt, kind as string, changes as StoredChange[])) return `entry ${id} fails its integrity check`
@@ -235,20 +256,30 @@ function readEntry(raw: unknown, id: number): Omit<Entry, 'tree' | 'depth' | 'se
   return label === undefined ? e : { ...e, label: label as string }
 }
 
+const SPARE = 1000
+
 /** Rebuilds a project from records in any order. Throws CorruptDocumentError only if its first entry is unusable. */
 export function loadProject(
-  input: { files: readonly StoredFile[]; entries: readonly unknown[]; head: number; lineNames?: unknown }, options: ProjectOptions = {},
+  input: { files: readonly StoredFile[]; entries: readonly unknown[]; head: number; lineNames?: unknown; forms?: unknown }, options: ProjectOptions = {},
 ): LoadedProject {
   const byId = new Map<number, unknown>()
   for (const e of input.entries) if (isObj(e) && isInt(e.id) && !byId.has(e.id)) byId.set(e.id, e)
   const entries: Omit<Entry, 'tree' | 'depth' | 'sealed'>[] = []
   let problem: string | null = null
+  // Files are numbered one after another. Damage can leave holes, but not a number far beyond.
+  const seen = new Set(input.files.map((f) => f.id))
   for (let id = 0; id < input.entries.length || byId.has(id); id++) {
     const e = readEntry(byId.get(id), id)
     if (typeof e === 'string') {
       problem = e
       break
     }
+    const far = e.changes.find((c) => c.file > seen.size * 2 + SPARE)
+    if (far) {
+      problem = `entry ${id} names a file that cannot exist`
+      break
+    }
+    for (const c of e.changes) seen.add(c.file)
     entries.push(e)
   }
   if (entries.length === 0) throw new CorruptDocumentError(problem ?? 'the project has no history')
@@ -262,7 +293,7 @@ export function loadProject(
     }
   }
   const stored = new Map(input.files.map((f) => [f.id, f]))
-  for (const id of stored.keys()) count = Math.max(count, id + 1)
+  for (const id of stored.keys()) if (id <= seen.size * 2 + SPARE) count = Math.max(count, id + 1)
   const histories: History[] = []
   const writers = new Map<number, HistoryWriter>()
   const lost = new Set<number>()
@@ -296,6 +327,7 @@ export function loadProject(
   const head = isInt(input.head) && input.head < usable.length ? input.head : usable.length - 1
   const project = Project.restore(histories, usable, head, options)
   restoreLineNames(project, input.lineNames)
+  restoreForms(project, input.forms)
   const report = { kept: usable.length, dropped: Math.max(0, input.entries.length - usable.length), problem, files }
   return { project, writer: new ProjectWriter(project, writers, true, lost), report, trimmed }
 }
@@ -306,9 +338,9 @@ const FORMAT = 'tte-project'
 
 /** The whole project with its history as one JSON document. */
 export function exportProject(project: Project, title: string): string {
-  const { files, entries, head, lineNames } = new ProjectWriter(project).collect()
+  const { files, entries, head, lineNames, forms } = new ProjectWriter(project).collect()
   return JSON.stringify({
-    format: FORMAT, formatVersion: 1, title, head, lineNames, entries,
+    format: FORMAT, formatVersion: 1, title, head, lineNames, forms, entries,
     files: files.map(({ file, maxLeaf, batch }) => ({ id: file, maxLeaf, nodes: batch.nodes, versions: batch.versions })),
   })
 }
@@ -316,9 +348,9 @@ export function exportProject(project: Project, title: string): string {
 export const isProjectFile = (data: unknown): data is Record<string, unknown> => isObj(data) && data.format === FORMAT
 
 export function importProject(data: Record<string, unknown>, options: ProjectOptions = {}): { project: Project; report: ProjectReport; title: string } {
-  const { files, entries, head, lineNames, title, formatVersion } = data
+  const { files, entries, head, lineNames, forms, title, formatVersion } = data
   if (formatVersion !== 1 || !Array.isArray(files) || !Array.isArray(entries)) throw new CorruptDocumentError('the file has no project history')
   const readable = files.filter((f): f is StoredFile & Record<string, unknown> => isObj(f) && isInt(f.id) && Array.isArray(f.nodes) && Array.isArray(f.versions))
-  const { project, report } = loadProject({ files: readable, entries, head: isInt(head) ? head : 0, lineNames }, options)
+  const { project, report } = loadProject({ files: readable, entries, head: isInt(head) ? head : 0, lineNames, forms }, options)
   return { project, report, title: typeof title === 'string' ? title : 'Imported project' }
 }

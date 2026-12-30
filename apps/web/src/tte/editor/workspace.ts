@@ -134,12 +134,13 @@ export class Workspace {
     const editor: Editor = { view: undefined as unknown as EditorView, file: null, version: 0, kept: new Map(), marked: false, set: '' }
     editor.view = new EditorView({
       parent,
-      state: EditorState.create(),
+      state: EditorState.create({ extensions: [setup, EditorState.readOnly.of(true)] }),
       dispatchTransactions: (trs, view) => {
         const edits = trs.filter((tr) => tr.docChanged && !tr.annotation(ours))
         // The editors are read-only then; this is the second lock on the same door.
         if (edits.length > 0 && !this.writable) return
         const { file } = editor
+        if (edits.length > 0 && file !== null) this.catchUp(editor, file)
         for (const tr of file === null ? [] : edits) {
           this.project.edit(file!, changesOf(tr), tr.isUserEvent('input.type.compose') ? { composition: this.composition } : {})
           editor.version = this.versionOf(file!)!
@@ -147,8 +148,10 @@ export class Workspace {
         view.update(trs)
         if (trs.some((tr) => tr.docChanged || tr.selection)) this.readCaret(pane)
         if (edits.length === 0 || file === null) return
+        // The project has the edit already, so it is saved whatever happens to the other editor.
+        this.session.changed()
         this.follow(editor, file, edits)
-        this.changed()
+        this.emit()
       },
     })
     this.editors[pane] = editor
@@ -476,7 +479,22 @@ export class Workspace {
     // Files that are only passing by, while the past is on screen, leave nothing behind.
     if (!this.view.viewing || this.view.layout.panes.some((p) => p.tabs.includes(editor.file!))) editor.kept.set(editor.file, { state: editor.view.state, version: editor.version, scroll: editor.view.scrollSnapshot() })
     editor.file = null
-    editor.view.setState(EditorState.create({ extensions: EditorState.readOnly.of(true) }))
+    // With everything a file has: timers of the editor may still look for their part of the state.
+    editor.view.setState(EditorState.create({ extensions: [setup, EditorState.readOnly.of(true)] }))
+  }
+
+  /**
+   * Before an edit: what the other pane keeps of this file must show the version that the edit
+   * is made on. It is not brought up to date while it is out of sight, for example by an undo.
+   */
+  private catchUp(from: Editor, file: number): void {
+    for (const other of this.editors) {
+      const kept = other && other !== from ? other.kept.get(file) : undefined
+      if (!kept || kept.version === from.version) continue
+      kept.state = kept.state.update(jump(this.project.history(file), kept.version, from.version)).state
+      kept.version = from.version
+      delete kept.scroll // it belongs to the older text
+    }
   }
 
   /** The same edit in the other pane, or in a state it keeps, so both always show the same text. */

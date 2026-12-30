@@ -1,5 +1,5 @@
 /** What the page can ask of the project storage. */
-import type { EntryRecord, NodeRecord, ProjectBatch, ProjectInfo, ProjectMeta, ProjectReport, VersionRecord } from '@rootline/core'
+import type { EntryRecord, FileForm, NodeRecord, ProjectBatch, ProjectInfo, ProjectMeta, ProjectReport, VersionRecord } from '@rootline/core'
 
 export interface FileHead { file: number; maxLeaf: number; size: number; batch: { nextNodeId: number } }
 
@@ -16,6 +16,7 @@ export interface Opened {
   files: FileHead[]
   head: number
   lineNames: [number, string][]
+  forms: [number, FileForm][]
   lost: number[]
   stored: boolean
   report: ProjectReport

@@ -228,6 +228,8 @@ export class HistoryWriter {
 // ---------------------------------------------------------------- loading
 
 export const isInt = (x: unknown, min = 0): x is number => Number.isInteger(x) && (x as number) >= min
+/** A moment that a calendar has. */
+export const isTime = (x: unknown): x is number => typeof x === 'number' && Math.abs(x) <= 8.64e15
 export const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 
 class Bad extends Error {}
@@ -305,7 +307,7 @@ function readVersion(raw: unknown, id: number, nodes: NodeBuilder, maxLeaf: numb
     throw new Bad(`version ${id} has invalid parents`)
   }
   for (const p of parents) if (!isInt(p) || p >= id) throw new Bad(`version ${id} has invalid parents`)
-  if (typeof createdAt !== 'number' || typeof updatedAt !== 'number') throw new Bad(`version ${id} has invalid times`)
+  if (!isTime(createdAt) || !isTime(updatedAt)) throw new Bad(`version ${id} has invalid times`)
   if (label !== undefined && (typeof label !== 'string' || !label.trim())) throw new Bad(`version ${id} has an invalid label`)
   let rope: Rope
   if (root === null) {

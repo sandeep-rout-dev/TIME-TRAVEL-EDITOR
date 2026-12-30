@@ -1,7 +1,7 @@
 /** The worker's side. Free of worker globals, so tests can run it directly. */
-import { CorruptDocumentError, exportProject, gunzip, gzip, type Project, type ProjectReport, type ProjectStore } from '@rootline/core'
+import { CorruptDocumentError, exportProject, gunzip, gzip, Project, type ProjectReport, type ProjectStore } from '@rootline/core'
 import type { FromHost } from '../../engine/client.ts'
-import { decode, normalizeLines, respond } from '../../engine/host.ts'
+import { decode, normalizeLines, readText, respond } from '../../engine/host.ts'
 import type { FileHead, Opened, ProjectRequests } from './protocol.ts'
 
 const PIECE = 2000
@@ -28,15 +28,18 @@ export function createProjectHost(store: Promise<ProjectStore>, post: (m: FromHo
     },
     async importFiles(title, files) {
       const skipped: string[] = []
-      const texts = files.flatMap(({ path, bytes }): [string, string][] => {
+      const texts = files.flatMap(({ path, bytes }) => {
         try {
-          return [[path, normalizeLines(decode(bytes))]]
+          return [{ path, ...readText(bytes) }]
         } catch {
           skipped.push(path)
           return []
         }
       })
-      return { id: texts.length > 0 ? (await (await store).create(title, texts)).id : null, skipped }
+      if (texts.length === 0) return { id: null, skipped }
+      const project = new Project(texts.map(({ path, text }) => [path, text]))
+      texts.forEach(({ form }, file) => project.setForm(file, form))
+      return { id: await (await store).add(title, project), skipped }
     },
     rescued: async (id) => (await store).rescued(id),
   }
@@ -44,7 +47,7 @@ export function createProjectHost(store: Promise<ProjectStore>, post: (m: FromHo
   async function open(n: number, id: string): Promise<Opened> {
     const s = await store
     const { project, report, meta } = await s.load(id)
-    const { files, entries, head, lineNames, lost, stored } = s.snapshot(project)
+    const { files, entries, head, lineNames, forms, lost, stored } = s.snapshot(project)
     const send = (piece: string, records: readonly unknown[], ...first: unknown[]) => {
       for (let i = 0; i < records.length; i += PIECE) post({ n, piece, data: [...first, records.slice(i, i + PIECE)] })
     }
@@ -56,7 +59,7 @@ export function createProjectHost(store: Promise<ProjectStore>, post: (m: FromHo
     }
     send('entries', entries)
     pruneLater(s, id, project)
-    return { meta, files: heads, head, lineNames, lost, stored, report, aside: await s.asideCount(id) }
+    return { meta, files: heads, head, lineNames, forms, lost, stored, report, aside: await s.asideCount(id) }
   }
 
   /** Cleaning up after the last visit can wait until this one has settled. */

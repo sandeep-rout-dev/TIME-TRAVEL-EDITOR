@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto' // IndexedDB globals (IDBKeyRange…) for Node
 import { readFileSync } from 'node:fs'
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { CorruptDocumentError, DocumentStore, exportHistory, History, MissingDocumentError, Project, ProjectAssembler, projectInfo, ProjectStore } from '../src/index.ts'
+import { CorruptDocumentError, DocumentStore, exportHistory, hash53, History, MissingDocumentError, Project, ProjectAssembler, projectInfo, ProjectStore } from '../src/index.ts'
 import { openDatabase } from '../src/persist/db.ts'
 
 afterEach(() => { vi.restoreAllMocks() })
@@ -202,6 +202,30 @@ describe('damage', () => {
     expect(state(q, 5)).toEqual({ 'main.js': 'let a = 123', 'lib/b.js': 'b' })
   })
 
+  test('what belongs to a file without a record is set aside before it goes', async () => {
+    const { factory, id } = await sample()
+    const before = (await dump(factory)).packs!.filter((k) => (k as { doc: string }).doc === `${id}/1`)
+    expect(before.length).toBeGreaterThan(0)
+    await change(factory, 'files', (s) => { s.delete([id, 1]) })
+    const s = await reopen(factory)
+    await s.load(id)
+    const after = await dump(factory)
+    expect(after.packs!.some((k) => (k as { doc: string }).doc === `${id}/1`)).toBe(false)
+    expect(after.quarantine).toHaveLength(1)
+    const kept = JSON.stringify(after.quarantine)
+    for (const k of before) for (const n of (k as { nodes: unknown[] }).nodes) expect(kept).toContain(JSON.stringify(n))
+    expect(await s.rescued(id)).toContain('Hello!')
+  })
+
+  test('the download for emergencies holds what was set aside and what is stored now', async () => {
+    const { factory, id } = await sample()
+    await change(factory, 'versions', (s) => { s.put({ doc: `${id}/0`, id: 1, junk: true }) })
+    const s = await reopen(factory)
+    await s.load(id)
+    const all = JSON.parse(await s.rescued(id)) as { setAside: unknown[]; stored: { entries: unknown[] } }
+    expect([all.setAside.length, all.stored.entries.length]).toEqual([1, 7])
+  })
+
   test('a damaged entry ends the history before it, and what is dropped is set aside', async () => {
     const { factory, id, p } = await sample()
     const db = await dump(factory)
@@ -327,6 +351,55 @@ describe('documents written by Rootline 1.0', () => {
     // The two opens that were given up must not hold the database when their turn came.
     const next = factory.open('rootline', 4)
     await expect(new Promise((ok, fail) => { next.onsuccess = () => ok('open'); next.onblocked = () => fail(new Error('blocked')) })).resolves.toBe('open')
+  })
+})
+
+describe('the form of a file outside', () => {
+  test('line endings and a byte-order mark are remembered, also for a page and in a file', async () => {
+    time = 0
+    const factory = new IDBFactory()
+    const store = await ProjectStore.open(factory, 'rootline', now)
+    const p = new Project([['run.bat', '@echo off\n'], ['a.js', 'x']], { now })
+    p.setForm(0, { crlf: true, bom: true })
+    const id = await store.add('Forms', p)
+    const { project: q } = await (await reopen(factory)).load(id)
+    expect([q.form(0), q.form(1)]).toEqual([{ crlf: true, bom: true }, {}])
+    q.setForm(1, { crlf: true })
+    const s = await reopen(factory)
+    const { project: r } = await s.load(id)
+    r.setForm(1, { crlf: true })
+    await s.save(id, r)
+    const copy = await s.importJson(await s.exportJson(id))
+    expect((await s.load(copy.id)).project.form(1)).toEqual({ crlf: true })
+  })
+})
+
+describe('files made to do harm', () => {
+  const file = async (entries: (e: Record<string, unknown>[]) => void) => {
+    const { store, id } = await sample()
+    const data = JSON.parse(await store.exportJson(id)) as { entries: Record<string, unknown>[] }
+    entries(data.entries)
+    for (const e of data.entries) e.hash = hash53(JSON.stringify([e.id, e.parents, e.createdAt, e.kind, e.changes])) // anyone can work it out
+    return { store, json: JSON.stringify(data) }
+  }
+
+  test.each(['../../evil.sh', '/etc/passwd', '', 'a/./b', 'C:\\x', 'a\u0000b'])('a path like %j is not taken over', async (path) => {
+    const { store, json } = await file((e) => { (e[4]!.changes as unknown[][])[0]![1] = path })
+    const { id, report } = await store.importJson(json)
+    expect(report).toMatchObject({ kept: 4, dropped: 3 })
+    expect((await store.load(id)).project.size).toBe(4)
+  })
+
+  test('a file with an absurd number does not make a million files', async () => {
+    const { store, json } = await file((e) => { (e[4]!.changes as unknown[][])[0]![0] = 5_000_000 })
+    const start = performance.now()
+    await store.importJson(json).then(({ report }) => { expect(report.kept).toBe(4) })
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+
+  test.each([1e300, -1e17])('a time that no calendar has (%d) ends the history there', async (at) => {
+    const { store, json } = await file((e) => { e[3]!.createdAt = at })
+    expect((await store.importJson(json)).report.kept).toBe(3)
   })
 })
 
@@ -457,7 +530,7 @@ describe('a page that keeps the project itself', () => {
     const { factory, id } = await sample()
     const s = await reopen(factory)
     expect(await s.asideCount(id)).toBe(0)
-    expect(JSON.parse(await s.rescued(id))).toMatchObject({ entries: { length: 7 }, files: { length: 3 } })
+    expect(JSON.parse(await s.rescued(id))).toMatchObject({ setAside: [], stored: { entries: { length: 7 }, files: { length: 3 } } })
     await change(factory, 'versions', (st) => { st.put({ doc: `${id}/0`, id: 1, junk: true }) })
     await s.load(id)
     expect(await s.asideCount(id)).toBe(1)

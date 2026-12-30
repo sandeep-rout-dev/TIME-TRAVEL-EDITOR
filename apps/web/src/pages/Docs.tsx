@@ -53,7 +53,10 @@ editor  ⇄  history engine  ── changes ──▶  browser storage
       <p>Only one tab can write to a project. Others open it read-only and can take over when the first one closes.</p>
 
       <h2>When something is damaged</h2>
-      <p>Every stored node carries a checksum of its content and of the nodes below it. If a check fails, that file keeps the versions that are intact, every other file keeps everything, and what could not be read is set aside for download instead of being deleted.</p>
+      <p>Every stored node carries a checksum of its content and of the nodes below it. If a check fails, that file keeps its versions up to the damaged one, and every other file keeps everything. If a step of the project itself is damaged, the history ends before it. What is left out is set aside for download instead of being deleted.</p>
+
+      <h2>Line endings</h2>
+      <p>Inside, every line ends in one way. TTE remembers how a file you bring in was written, and downloads it that way again. If a file mixes two kinds, all its lines get the kind that most of them had.</p>
 
       <h2>Your privacy</h2>
       <p>The site contacts nobody else. Fonts and code come from the site itself, and your code never leaves the browser unless you download them.</p>

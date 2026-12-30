@@ -1,3 +1,4 @@
+import { tidyPath } from '@rootline/core'
 import { ChevronDown, ChevronRight, Ellipsis, FileCode, FilePlus, FileUp } from 'lucide-react'
 import { type KeyboardEvent, memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Menu, MenuItem } from '../../ui/index.tsx'
@@ -41,7 +42,21 @@ export const Explorer = memo(function Explorer({ files, absent, badges, active, 
     setAt(row.path)
     tree.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(row.path)}"]`)?.focus()
   }
-  const remove = (row: Row) => onRemove(row.kind === 'file' ? [row.file] : files.filter((f) => f.path.startsWith(`${row.path}/`)).map((f) => f.file), row.path)
+  /** Where the focus belongs once the list has changed: a row, or a place in the list. */
+  const next = useRef<{ file?: number; path?: string; place?: number } | null>(null)
+  const add = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const want = next.current
+    if (!want) return
+    next.current = null
+    const row = list.find((r) => (want.file !== undefined ? r.kind === 'file' && r.file === want.file : want.path !== undefined ? r.path === want.path : false)) ?? list[Math.min(want.place ?? 0, list.length - 1)]
+    if (row) go(row)
+    else add.current?.focus()
+  }, [files])
+  const remove = (row: Row) => {
+    next.current = { place: list.indexOf(row) }
+    onRemove(row.kind === 'file' ? [row.file] : files.filter((f) => f.path.startsWith(`${row.path}/`)).map((f) => f.file), row.path)
+  }
 
   const onKey = (e: KeyboardEvent, row: Row) => {
     if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return
@@ -76,7 +91,7 @@ export const Explorer = memo(function Explorer({ files, absent, badges, active, 
     <>
       <div className="cap">
         <h2 className="mr-auto">Files</h2>
-        <button type="button" className="ic" aria-label="New file" title="New file" disabled={!writable} onClick={() => onNaming({ what: 'new', value: '' })}><FilePlus size={16} /></button>
+        <button ref={add} type="button" className="ic" aria-label="New file" title="New file" disabled={!writable} onClick={() => onNaming({ what: 'new', value: '' })}><FilePlus size={16} /></button>
         <button type="button" className="ic" aria-label="Add files from this device" title="Add files from this device" disabled={!writable} onClick={onAdd}><FileUp size={16} /></button>
       </div>
       <div className="scroll">
@@ -89,7 +104,7 @@ export const Explorer = memo(function Explorer({ files, absent, badges, active, 
         )}
         <div role="tree" aria-label="Files" ref={tree}>
           {list.map((row) => (naming?.what === 'rename' && naming.row.path === row.path ? (
-            <NameField key={row.path} label={`New path of ${row.path}`} value={row.path} select={row.name} onDone={() => { onNaming(null); setTimeout(() => go(row), 0) }} onSave={(path) => onRename(row, path)} />
+            <NameField key={row.path} label={`New path of ${row.path}`} value={row.path} select={row.name} onDone={() => { onNaming(null); setTimeout(() => go(row), 0) }} onSave={(path) => { onRename(row, path); next.current = { ...(row.kind === 'file' ? { file: row.file } : { path: tidyPath(path) }), place: list.indexOf(row) } }} />
           ) : (
             <div
               key={row.path} role="treeitem" className="row" data-path={row.path} tabIndex={row === current ? 0 : -1}

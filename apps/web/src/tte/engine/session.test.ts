@@ -256,7 +256,7 @@ describe('with real storage', () => {
     const broken = ProjectSession.open(storage, id, { page: page() })
     await until(() => broken.getView().phase === 'unreadable')
     expect(broken.getView().problem).toContain('no history')
-    expect(JSON.parse(await storage.rescued(id)).versions).toHaveLength(1)
+    expect(JSON.parse(await storage.rescued(id)).stored.versions).toHaveLength(1)
     await Promise.all([missing.close(), broken.close()])
   })
 

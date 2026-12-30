@@ -9,7 +9,7 @@
  * summary; the text records stay where they are.
  */
 import { type History } from '../history.ts'
-import { Project, type ProjectOptions } from '../project.ts'
+import { type FileForm, Project, type ProjectOptions } from '../project.ts'
 import { CorruptDocumentError, importHistory, type NodeRecord } from './codec.ts'
 import { done, finished, openDatabase, range } from './db.ts'
 import { exportProject, importProject, isProjectFile, loadProject, type LoadedProject, type ProjectBatch, type ProjectReport, type ProjectSnapshot, ProjectWriter, type StoredFile } from './project-codec.ts'
@@ -27,6 +27,8 @@ export interface ProjectMeta {
   /** The first few of them, for the project list. */
   paths: string[]
   lineNames: [number, string][]
+  /** Missing in projects saved before files had forms. */
+  forms?: [number, FileForm][]
 }
 
 export interface ProjectSaveStats {
@@ -133,7 +135,7 @@ export class ProjectStore {
     const meta = get.result
     if (!meta) return this.loadOld(id, options)
     const files = parts.map(({ row, nodes, packs, versions }): StoredFile => ({ ...row, nodes: [...nodes.result, ...unpacked(packs.result)], versions: versions.result }))
-    const loaded = loadProject({ files, entries: entries.result, head: meta.head, lineNames: meta.lineNames }, options)
+    const loaded = loadProject({ files, entries: entries.result, head: meta.head, lineNames: meta.lineNames, forms: meta.forms }, options)
     const { project, writer, report } = loaded
     const docs = new Map(parts.map(({ row }) => [row.id, row.doc]))
     if (report.dropped > 0 || report.files.length > 0) await this.setAside(meta, loaded, files, entries.result, docs)
@@ -160,11 +162,18 @@ export class ProjectStore {
     const damaged = new Set(report.files.map((f) => f.file))
     const tx = this.db.transaction(ALL, 'readwrite')
     const ok = finished(tx)
-    tx.objectStore('quarantine').add({
-      doc: id, at: this.now(),
-      entries: entries.filter((e) => cut.has(e.id) || !(Number(e.id) < report.kept)),
-      files: files.filter((f) => damaged.has(f.id)),
-    })
+    // The records of a file whose own row is missing were not read yet. Requests are answered in
+    // the order they are made, so these see everything before it is deleted below.
+    const read = new Set(files.map((f) => f.id))
+    const unread = report.files.filter((f) => !read.has(f.file)).map(({ file }) => ({
+      id: file, parts: ['nodes', 'packs', 'versions'].map((s) => tx.objectStore(s).getAll(range(docOf(id, file))) as IDBRequest<unknown[]>) as [IDBRequest<unknown[]>, IDBRequest<unknown[]>, IDBRequest<unknown[]>],
+    }))
+    const aside = { doc: id, at: this.now(), entries: entries.filter((e) => cut.has(e.id) || !(Number(e.id) < report.kept)), files: files.filter((f) => damaged.has(f.id)) as unknown[] }
+    // Any answer that comes after those will do as the moment to write them down.
+    tx.objectStore('projects').count().onsuccess = () => {
+      for (const { id, parts: [nodes, packs, versions] } of unread) aside.files.push({ id, nodes: [...nodes.result, ...unpacked(packs.result)], versions: versions.result })
+      tx.objectStore('quarantine').add(aside)
+    }
     const entryStore = tx.objectStore('entries')
     entryStore.delete(IDBKeyRange.bound([id, report.kept], [id, Infinity]))
     for (const e of trimmed) entryStore.put({ project: id, ...e })
@@ -177,7 +186,7 @@ export class ProjectStore {
     }
     const projects = tx.objectStore('projects')
     const get = projects.get(id) as IDBRequest<ProjectMeta | undefined>
-    get.onsuccess = () => { if (get.result) projects.put({ ...get.result, ...projectInfo(project), head: project.head.id, lineNames: [...project.lineNames] }) }
+    get.onsuccess = () => { if (get.result) projects.put({ ...get.result, ...projectInfo(project), head: project.head.id, lineNames: [...project.lineNames], forms: [...project.fileForms] }) }
     await ok
   }
 
@@ -223,7 +232,7 @@ export class ProjectStore {
       }
       for (const e of batch.entries) tx.objectStore('entries').put({ project: id, ...e })
       const { entries, files, paths } = info
-      tx.objectStore('projects').put({ id, title, createdAt, updatedAt: this.now(), head: batch.head, entries, files, paths, lineNames: batch.lineNames } satisfies ProjectMeta)
+      tx.objectStore('projects').put({ id, title, createdAt, updatedAt: this.now(), head: batch.head, entries, files, paths, lineNames: batch.lineNames, forms: batch.forms } satisfies ProjectMeta)
       if (converting) tx.objectStore('docs').delete(id)
     })
     if (created) put(created)
@@ -329,16 +338,15 @@ export class ProjectStore {
     return this.old.asideCount(id)
   }
 
-  /** Records set aside after damage, or everything stored if there are none. JSON. */
+  /** What was set aside after damage, and everything stored now: the last resort. JSON. */
   async rescued(id: string): Promise<string> {
-    const aside = await this.old.quarantined(id)
-    if (aside.length > 0) return JSON.stringify(aside)
+    const setAside = await this.old.quarantined(id)
     const tx = this.db.transaction(['files', 'entries', 'nodes', 'packs', 'versions'])
     const all = (s: string) => done(tx.objectStore(s).getAll(range(id)))
     const inside = (s: string) => done(tx.objectStore(s).getAll(filesOf(id)))
     const [files, entries, ...rest] = await Promise.all([all('files'), all('entries'), all('nodes'), inside('nodes'), all('packs'), inside('packs'), all('versions'), inside('versions')])
     const [nodesA, nodesB, packsA, packsB, versionsA, versionsB] = rest as [unknown[], unknown[], unknown[], unknown[], unknown[], unknown[]]
-    return JSON.stringify({ files, entries, nodes: [...nodesA, ...nodesB], packs: [...packsA, ...packsB], versions: [...versionsA, ...versionsB] })
+    return JSON.stringify({ setAside, stored: { files, entries, nodes: [...nodesA, ...nodesB], packs: [...packsA, ...packsB], versions: [...versionsA, ...versionsB] } })
   }
 
   async exportJson(id: string): Promise<string> {
