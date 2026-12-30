@@ -27,9 +27,29 @@ TTE is built at `/next` and `/next/:id`, with its own page file, styles and font
 
 ## Tasks
 
-- [ ] 1. Engine to page: load in pieces, save batches, one writer
-- [ ] 2. Page file, colours, fonts, logo, projects page
-- [ ] 3. Workspace: tabs, panes, undo across files
-- [ ] 4. Workbench: files, tabs, split, palette, search, settings, phone
-- [ ] 5. Languages, find, import and download
-- [ ] 6. Tests in three browsers, accessibility, speed, pictures
+- [x] 1. Engine to page: load in pieces, save batches, one writer
+- [x] 2. Page file, colours, fonts, logo, projects page
+- [x] 3. Workspace: tabs, panes, undo across files
+- [x] 4. Workbench: files, tabs, split, palette, search, settings, phone
+- [x] 5. Languages, find, import and download
+- [x] 6. Tests in three browsers, accessibility, speed, pictures
+
+## Result
+
+Pictures: [editor](stage3/editor.png), [light theme](stage3/light.png), [phone](stage3/phone.png). To open it: `npm run dev`, then http://127.0.0.1:5173/next.
+
+Measured in Chrome on the development laptop (headless, one run each unless noted), 100 files of 9 KB:
+
+| | TTE | Rootline, measured the same way |
+|---|---|---|
+| Key to the next drawn frame, median | 17.5 to 18.6 ms (2 runs, small project); 18.4 ms with 100 files | 8.7 to 14.7 ms (2 runs) |
+| The same, slowest 5% | 25 to 27 ms (2 runs); 53 ms with 100 files | 19 to 28 ms |
+| Opening a file | 34 ms | – |
+| Reload to code on screen, 100 files | about 1 s, slowest of 6: 2.6 s | – |
+| First download with one language | 294 KB | – |
+
+## Left for later stages
+
+- Typing makes many small steps in the history (a bracket pair is one). The timeline has to group them: stage 4.
+- Compare, merge, search through time and the ages of words are still only in the old app: stages 4 and 6.
+- Not tested: a real phone and real Safari.
