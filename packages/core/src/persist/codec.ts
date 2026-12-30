@@ -227,8 +227,8 @@ export class HistoryWriter {
 
 // ---------------------------------------------------------------- loading
 
-const isInt = (x: unknown, min = 0): x is number => Number.isInteger(x) && (x as number) >= min
-const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+export const isInt = (x: unknown, min = 0): x is number => Number.isInteger(x) && (x as number) >= min
+export const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 
 class Bad extends Error {}
 
@@ -348,7 +348,7 @@ export function headText({ nodes, versions, head }: Pick<LoadInput, 'nodes' | 'v
 }
 
 /** Names are only labels, so a bad one is skipped instead of making the document unreadable. */
-export function restoreLineNames(h: History, raw: unknown): void {
+export function restoreLineNames(h: Pick<History, 'lines' | 'nameLine'>, raw: unknown): void {
   if (!Array.isArray(raw)) return
   const lines = new Set(h.lines())
   for (const entry of raw) {

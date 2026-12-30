@@ -1,11 +1,8 @@
 /**
  * Local-first document storage in IndexedDB.
  *
- * Object stores (one database for all documents):
- *   docs      { id, title, createdAt, updatedAt, head, versions, nextNodeId, maxLeaf, preview }
- *   nodes     key [doc, id]  – rope nodes, shared between versions
- *   versions  key [doc, id]
- *   quarantine  auto key – records set aside when a damaged document was recovered
+ * The object stores are described in db.ts. A document's summary is
+ *   { id, title, createdAt, updatedAt, head, versions, nextNodeId, maxLeaf, preview }
  * Keep one live History per document: two copies saving in turn would overwrite each
  * other's versions.
  *
@@ -15,6 +12,7 @@
 import type { History } from '../history.ts'
 import { History as HistoryClass } from '../history.ts'
 import { exportHistory, headText, HistoryWriter, importHistory, loadHistory, type LoadReport, type SaveBatch } from './codec.ts'
+import { done, finished, openDatabase, range } from './db.ts'
 
 export interface DocMeta {
   id: string
@@ -43,8 +41,6 @@ export interface SaveStats {
   versions: number
 }
 
-const DB_VERSION = 1
-
 export class MissingDocumentError extends RangeError {
   override name = 'MissingDocumentError'
   constructor(id: string) {
@@ -52,18 +48,6 @@ export class MissingDocumentError extends RangeError {
   }
 }
 
-const done = <T>(req: IDBRequest<T>) => new Promise<T>((ok, fail) => {
-  req.onsuccess = () => ok(req.result)
-  req.onerror = () => fail(req.error)
-})
-
-const finished = (tx: IDBTransaction) => new Promise<void>((ok, fail) => {
-  tx.oncomplete = () => ok()
-  tx.onerror = () => fail(tx.error)
-  tx.onabort = () => fail(tx.error ?? new DOMException('transaction aborted', 'AbortError'))
-})
-
-const range = (doc: string) => IDBKeyRange.bound([doc, -Infinity], [doc, Infinity])
 const strip = <T extends { doc?: string }>({ doc: _d, ...rest }: T) => rest
 
 const startOf = ({ head: { rope } }: History) => rope.slice(0, Math.min(120, rope.length))
@@ -83,15 +67,12 @@ export class DocumentStore {
   }
 
   static async open(factory: IDBFactory = indexedDB, name = 'rootline', now: () => number = Date.now): Promise<DocumentStore> {
-    const req = factory.open(name, DB_VERSION)
-    req.onupgradeneeded = () => {
-      const db = req.result
-      db.createObjectStore('docs', { keyPath: 'id' })
-      db.createObjectStore('nodes', { keyPath: ['doc', 'id'] })
-      db.createObjectStore('versions', { keyPath: ['doc', 'id'] })
-      db.createObjectStore('quarantine', { autoIncrement: true }).createIndex('doc', 'doc')
-    }
-    return new DocumentStore(await done(req), now)
+    return new DocumentStore(await openDatabase(factory, name), now)
+  }
+
+  /** The documents of a database that is already open. */
+  static of(db: IDBDatabase, now: () => number): DocumentStore {
+    return new DocumentStore(db, now)
   }
 
   close(): void {
@@ -197,6 +178,11 @@ export class DocumentStore {
    */
   async writeBatch(id: string, batch: SaveBatch, info: BatchInfo): Promise<void> {
     await this.transact(id, undefined, () => ({ batch, info }))
+  }
+
+  /** The writer that knows what is stored of a history this store has loaded. */
+  writerOf(history: History): HistoryWriter | undefined {
+    return this.writers.get(history)
   }
 
   /** A loaded history as records, to send to another thread. */
