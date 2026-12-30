@@ -7,9 +7,10 @@ import { standardKeymap } from '@codemirror/commands'
 import { Annotation, Compartment, EditorState, type Extension, type Transaction, type TransactionSpec } from '@codemirror/state'
 import { dropCursor, EditorView, keymap, placeholder } from '@codemirror/view'
 import type { EditorSession } from '../engine/memory.ts'
+import { Settled } from './settled.ts'
 
 /** Marks transactions that show a version, so they are not recorded as edits. */
-const ours = Annotation.define<true>()
+export const ours = Annotation.define<true>()
 
 /** With "\n" as the only line end, CodeMirror's offsets equal the engine's. */
 export const textBase: Extension = [
@@ -53,9 +54,7 @@ export class EditorLink {
   private readonly access = new Compartment()
   private readonly marks = new Compartment()
   private composition = 0
-  private gone = false
-  /** What to do once the word being composed is finished. Only the newest request counts. */
-  private pending: (() => void) | null = null
+  private readonly settling = new Settled(() => this.view)
 
   constructor(parent: HTMLElement, session: EditorSession, on: { shown(id: number): void }) {
     this.session = session
@@ -129,12 +128,12 @@ export class EditorLink {
 
   /** Shows a version without making it current. */
   preview(id: number): void {
-    this.settled(() => this.show(id))
+    this.settling.run(() => this.show(id))
   }
 
   /** Makes a version current. The next edit continues from it. */
   land(id: number): void {
-    this.settled(() => {
+    this.settling.run(() => {
       if (this.history.head.id !== id) {
         this.history.checkout(id)
         this.session.changed()
@@ -146,7 +145,7 @@ export class EditorLink {
   /** Makes a version current with part of its text selected and in view. */
   goTo(id: number, from: number, to: number): void {
     this.land(id)
-    this.settled(() => {
+    this.settling.run(() => {
       if (this.shown !== id) return
       const { length } = this.view.state.doc
       const selection = { anchor: Math.min(from, length), head: Math.min(to, length) }
@@ -167,15 +166,15 @@ export class EditorLink {
   }
 
   cancelPreview(): void {
-    this.settled(() => this.show(this.history.head.id))
+    this.settling.run(() => this.show(this.history.head.id))
   }
 
   undo(): void {
-    this.settled(() => this.step(() => this.history.undo().id))
+    this.settling.run(() => this.step(() => this.history.undo().id))
   }
 
   redo(): void {
-    this.settled(() => this.step(() => this.history.redo().id))
+    this.settling.run(() => this.step(() => this.history.redo().id))
   }
 
   focus(): void {
@@ -183,8 +182,7 @@ export class EditorLink {
   }
 
   destroy(): void {
-    this.pending = null
-    this.gone = true
+    this.settling.stop()
     this.view.destroy()
   }
 
@@ -202,29 +200,4 @@ export class EditorLink {
     this.view.dispatch(spec)
     this.onShown(id)
   }
-
-  /**
-   * Runs `act` now, or just after a word being composed has been finished: changing the text
-   * under an input method would lose or double the word.
-   */
-  private settled(act: () => void): void {
-    const { view } = this
-    if (this.gone) return
-    if (this.pending) {
-      this.pending = act
-      return
-    }
-    if (!view.composing && !view.compositionStarted) return act()
-    this.pending = act
-    const run = () => {
-      const newest = this.pending
-      this.pending = null
-      newest?.()
-    }
-    // CodeMirror reads the final text shortly after the event.
-    view.contentDOM.addEventListener('compositionend', () => setTimeout(run, 80), { once: true })
-    setTimeout(run, 500)
-    view.contentDOM.blur() // asks the input method to finish
-  }
 }
-
