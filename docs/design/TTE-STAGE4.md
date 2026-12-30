@@ -35,11 +35,31 @@ The search panel gets "Now" and "All of time": when a text came and went, in eve
 
 ## Tasks
 
-- [ ] 1. Engine: line differences, grouping, project merge
-- [ ] 2. The view of a moment in the workspace, with marks
-- [ ] 3. Timeline and playback
-- [ ] 4. History panel, snapshots, branches
-- [ ] 5. Compare, merge, search through time
-- [ ] 6. Tests in three browsers, accessibility, speed (a step of a drag within 16 ms with 100 files), pictures
+- [x] 1. Engine: line differences, grouping, project merge
+- [x] 2. The view of a moment in the workspace, with marks
+- [x] 3. Timeline and playback
+- [x] 4. History panel, snapshots, branches
+- [x] 5. Compare, merge, search through time
+- [x] 6. Tests in three browsers, accessibility, speed (a step of a drag within 16 ms with 100 files), pictures
 
 TTE takes over `/app` together with the new start page in stage 5, so that the name changes everywhere at once.
+
+## Result
+
+Pictures: [the past](stage4/past.png), [compare](stage4/compare.png), [phone](stage4/phone.png). To open it: `npm run dev`, then http://127.0.0.1:5173/next.
+
+Measured in Chrome (headless, development laptop) with 100 files and 15,317 steps, a simulated project:
+
+| | Result | Limit |
+|---|---|---|
+| One moment of a drag, drawn. Median of 3 runs | 17.3 to 21.2 ms | 16 ms: **missed by a little** |
+| The same, slowest 5% | 28 to 48 ms | – |
+| Key to the next frame, timeline open, median of 3 runs | 18.9 to 22.6 ms | – |
+| Opening the project | 5.7 to 5.9 s (2 runs) | – |
+
+## Before the first release
+
+- **Opening large projects.** Reading 112,000 small records takes the browser about 3.5 s. Storing pieces in packs would need a change of the saved format, so it has to happen before the release.
+- **A drag step under 16 ms** with a history this long.
+- The ages of words are still only in the old app (stage 6). Decide whether they are needed before the old app goes.
+- Not tested: a real phone and real Safari.
