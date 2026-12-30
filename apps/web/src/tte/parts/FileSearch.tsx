@@ -1,6 +1,6 @@
 import type { Project } from '@rootline/core'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { plural } from '../../engine/app.ts'
+import { plural } from '../../ui/files.ts'
 import { searchFiles } from '../files/search.ts'
 import { type TimeHit, useTimeSearch } from '../files/useTimeSearch.ts'
 import { moment } from '../format.ts'

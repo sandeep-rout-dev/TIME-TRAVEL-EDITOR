@@ -5,18 +5,18 @@ import { Landing } from './Landing.tsx'
 
 export interface SitePage { title: string; description: string; Page: ComponentType }
 
-const ABOUT = 'A text editor where you can revisit, branch and search every moment of your writing.'
+const ABOUT = 'A code editor where a whole project can go back to any moment. Branch, compare, merge and search every step. Free, private, and it works offline.'
 
-export const START: SitePage = { title: 'Rootline: every draft is still here', description: ABOUT, Page: Landing }
-export const NOWHERE: SitePage = { title: 'No page here · Rootline', description: ABOUT, Page: Nowhere }
+export const START: SitePage = { title: 'TTE, the Time-Travel Editor: your code, every moment, reversible', description: ABOUT, Page: Landing }
+export const NOWHERE: SitePage = { title: 'No page here · TTE', description: ABOUT, Page: Nowhere }
 
 function Nowhere() {
   return (
     <Frame>
-      <main id="main" className="mx-auto max-w-2xl px-5 py-24">
-        <h1 className="text-3xl font-semibold tracking-tight">There is no page here</h1>
-        <p className="mt-3 max-w-prose text-soft">The address may be mistyped, or the page may have moved. Your documents are not affected: they are kept in this browser.</p>
-        <p className="mt-6 flex flex-wrap gap-3"><Action href="/">Go to the start page</Action><Action href="/app" quiet>See your documents</Action></p>
+      <main id="main" className="land lost">
+        <h1>There is no page here</h1>
+        <p className="sub">The address may be mistyped, or the page may have moved. Your projects are not affected: they are kept in this browser.</p>
+        <p className="cta"><Action href="/">Go to the start page</Action><Action href="/app" quiet>See your projects</Action></p>
       </main>
     </Frame>
   )

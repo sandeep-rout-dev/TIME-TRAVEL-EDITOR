@@ -1,7 +1,7 @@
 import type { Project } from '@rootline/core'
 import { ArrowDown, ArrowLeftRight, ArrowUp, X } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { plural } from '../../engine/app.ts'
+import { plural } from '../../ui/files.ts'
 import { marksOf } from '../editor/marks.ts'
 import { moment } from '../format.ts'
 import { Count } from '../timeline/Timeline.tsx'

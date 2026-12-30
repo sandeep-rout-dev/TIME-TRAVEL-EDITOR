@@ -1,12 +1,10 @@
 /** An open project. Loading, saving and locking are shared with documents (see LiveSession). */
-import { type CoalesceOptions, Project, ProjectAssembler, type ProjectBatch, projectInfo, type ProjectMeta, type ProjectReport, ProjectWriter } from '@rootline/core'
-import { rest } from '../../engine/read.ts'
+import { type CoalesceOptions, Project, type ProjectBatch, projectInfo, type ProjectMeta, type ProjectReport, ProjectWriter } from '@rootline/core'
 import { LiveSession, type Page, type View } from '../../engine/session.ts'
 import type { ProjectStorage } from './protocol.ts'
+import { readProject } from './read.ts'
 
 export type ProjectView = View<ProjectMeta, ProjectReport>
-
-const SLICE = 8
 
 export class ProjectSession extends LiveSession<Project, ProjectBatch, ProjectMeta, ProjectReport> {
   private readonly storage: ProjectStorage
@@ -28,33 +26,9 @@ export class ProjectSession extends LiveSession<Project, ProjectBatch, ProjectMe
     return this.content
   }
 
-  /** Rebuilds the project in short slices, so the page stays responsive. */
   protected async read(early: (text: string | null, meta: ProjectMeta) => void) {
-    let parts: ProjectAssembler | undefined
-    let busy = Promise.resolve()
-    const build = <T>(records: T[], add: (to: ProjectAssembler, some: T[]) => void) => {
-      busy = busy.then(async () => {
-        let since = performance.now()
-        for (let i = 0; i < records.length; i += 100) {
-          add(parts!, records.slice(i, i + 100))
-          if (performance.now() - since > SLICE) {
-            await rest()
-            since = performance.now()
-          }
-        }
-      })
-      busy.catch(() => { /* reported below */ })
-    }
-    const opened = await this.storage.open(this.id, {
-      files: (heads) => { parts = new ProjectAssembler(heads) },
-      nodes: (file, records) => build(records, (p, some) => p.addNodes(file, some)),
-      versions: (file, records) => build(records, (p, some) => p.putVersions(file, some)),
-      entries: (records) => build(records, (p, some) => p.addEntries(some)),
-    })
-    early(null, opened.meta)
-    await busy
-    const { project, writer } = parts!.finish(opened, { coalesce: this.coalesce })
-    return { content: project, writer, meta: opened.meta, report: opened.report, aside: opened.aside }
+    const { project, ...rest } = await readProject(this.storage, this.id, { coalesce: this.coalesce }, (meta) => early(null, meta))
+    return { ...rest, content: project }
   }
 
   protected write(batch: ProjectBatch): Promise<void> {

@@ -2,8 +2,14 @@ import { History, magnify, type Node } from '@rootline/core'
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { play, scenario } from '../../../../packages/core/test/scenario.ts'
-import { buildSample } from '../features/sample.ts'
 import { fitLimit, shownTree } from './tree.ts'
+
+/** A short text with a dozen steps. */
+function buildSample(): History {
+  const h = new History('The tide came in slowly. We watched it from the harbour wall. '.repeat(3), { now: () => 0 })
+  for (let i = 1; i <= 12; i++) h.replace(i * 3, i * 3 + 2, `${i} words`)
+  return h
+}
 
 const all = (n: Node | null, into = new Set<Node>()): Set<Node> => {
   if (n) {

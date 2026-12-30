@@ -2,7 +2,7 @@ import type { ProjectMeta } from '@rootline/core'
 import { Ellipsis, FolderUp, Plus, Settings as Gear, Upload } from 'lucide-react'
 import { type DragEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
-import { download, plural } from '../../engine/app.ts'
+import { download, plural } from '../../ui/files.ts'
 import { onDocumentsChanged, useUnsaved } from '../../engine/registry.ts'
 import { Dialog, Input, Menu, MenuItem, Notice } from '../../ui/index.tsx'
 import { projects } from '../engine/client.ts'
@@ -77,7 +77,7 @@ export function Projects() {
     }
     await refresh()
   }
-  const create = () => attempt('Could not create a project', async () => go(`/next/${await projects().create('Untitled project', [['main.js', '']])}`))
+  const create = () => attempt('Could not create a project', async () => go(`/app/${await projects().create('Untitled project', [['main.js', '']])}`))
 
   const take = (picked: File[]) => {
     const [one] = picked
@@ -85,7 +85,7 @@ export function Projects() {
     if (picked.length === 1 && WITH_HISTORY.test(one.name)) {
       return attempt(`Could not import “${one.name}”`, async () => {
         const { id, damaged } = await projects().importFile(one.name, new Uint8Array(await one.arrayBuffer()))
-        if (!damaged) return go(`/next/${id}`)
+        if (!damaged) return go(`/app/${id}`)
         setNote({ bad: true, text: `“${one.name}” was imported, but some of its history is damaged and could not be read.` })
       })
     }
@@ -94,7 +94,7 @@ export function Projects() {
       const plain = await Promise.all(take.map(async (f) => ({ path: f.path, bytes: new Uint8Array(await f.from.arrayBuffer()) })))
       const { id, skipped } = plain.length > 0 ? await projects().importFiles(title, plain) : { id: null, skipped: [] }
       const out = [...left, ...skipped]
-      if (id && out.length === 0) return go(`/next/${id}`)
+      if (id && out.length === 0) return go(`/app/${id}`)
       setNote({ bad: !id, text: `${id ? `“${title}” was imported.` : 'Nothing was imported.'} Left out, because ${out.length === 1 ? 'it is' : 'they are'} not text, too large or not part of the source: ${some(out)}.` })
     })
   }
@@ -120,7 +120,7 @@ export function Projects() {
     <div className={`home ${over ? 'over' : ''}`} {...drag}>
       <div>
         <header>
-          <span className="logo mr-auto"><Mark size={24} />TTE</span>
+          <a href="/" className="logo mr-auto"><Mark size={24} />TTE</a>
           <button type="button" className="ic" aria-label="Settings" title="Settings" onClick={() => setSettings(true)}><Gear size={18} /></button>
         </header>
         <main>
@@ -140,7 +140,7 @@ export function Projects() {
                 actions={u.save === 'deleted' ? <>
                   <button type="button" className="b small" onClick={() => void attempt('Could not keep it', () => u.session.saveAsCopy(`${u.title} (copy)`))}>Keep it as a new project</button>
                   <button type="button" className="b small" onClick={() => u.session.discard()}>Discard</button>
-                </> : <Link href={`/next/${u.id}`} className="b small">Open it</Link>}
+                </> : <Link href={`/app/${u.id}`} className="b small">Open it</Link>}
               >
                 {u.save === 'deleted'
                   ? <>“{u.title}” was deleted in another tab, but has work that isn’t saved anywhere else.</>
@@ -173,7 +173,7 @@ export function Projects() {
             <ul className="list">
               {list.map((p) => (
                 <li key={p.id}>
-                  <Link href={`/next/${p.id}`}>{p.title}</Link>
+                  <Link href={`/app/${p.id}`}>{p.title}</Link>
                   <p className="paths">{p.paths.length === 0 ? 'No files' : p.paths.join('  ')}{p.files > p.paths.length && `  and ${p.files - p.paths.length} more`}</p>
                   <p className="facts">{moment(p.updatedAt)}<br /> {plural(p.entries - 1, 'change')}</p>
                   <div className="more">

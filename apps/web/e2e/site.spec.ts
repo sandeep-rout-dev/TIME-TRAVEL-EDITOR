@@ -10,7 +10,7 @@ test('reading pages are complete without JavaScript', async ({ browser }) => {
   for (const path of READING) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Open the app' }).first()).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Launch editor' }).first()).toBeVisible()
     expect((await page.getByRole('main').innerText()).length).toBeGreaterThan(100)
     expect(await page.evaluate(() => getComputedStyle(document.body).color)).not.toBe('rgb(0, 0, 0)') // the theme's colours apply
     titles.add(await page.title())
@@ -43,27 +43,28 @@ test('both entries start in the right theme, before any script has loaded', asyn
   }
 })
 
-test('the landing page starts up without the editor, and nothing complains', async ({ browser, baseURL }) => {
+test('the start page is there before the editor is asked for, and nothing complains', async ({ browser, baseURL }) => {
   const page = await (await browser.newContext({ serviceWorkers: 'allow', ...(baseURL && { baseURL }) })).newPage()
   const scripts: string[] = []
   const complaints: string[] = []
   page.on('response', async (r) => { if (r.url().endsWith('.js')) scripts.push(await r.text().catch(() => '')) })
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') complaints.push(m.text()) })
   page.on('pageerror', (e) => complaints.push(e.message))
+  await page.setViewportSize({ width: 1280, height: 400 }) // the demo is below the edge
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   expect(scripts.length).toBeGreaterThan(0)
-  for (const s of scripts) expect(s.includes('cm-content') || s.includes('rootline-history')).toBe(false)
+  for (const s of scripts) expect(s.includes('cm-content') || s.includes('tte-project')).toBe(false)
   expect(page.workers()).toEqual([])
   expect(complaints).toEqual([])
 })
 
 test('the app links back to the start page', async ({ page }) => {
   await page.goto('/app')
-  await page.getByRole('link', { name: 'Rootline' }).click()
+  await page.getByRole('link', { name: 'TTE' }).click()
   await expect(page).toHaveURL(/\/$/)
-  await page.getByRole('link', { name: 'Open the app' }).first().click()
-  await expect(page.getByRole('heading', { name: 'Documents' })).toBeVisible()
+  await page.getByRole('link', { name: 'Launch editor' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible()
 })
 
 test('the first load of the start page is small', async ({ page }) => {
@@ -72,6 +73,7 @@ test('the first load of the start page is small', async ({ page }) => {
   page.on('response', (r) => {
     reading.push(r.body().then((b) => { sizes[new URL(r.url()).pathname] = /\.(woff2|png)$/.test(r.url()) ? b.length : gzipSync(b).length }))
   })
+  await page.setViewportSize({ width: 1280, height: 400 }) // without the live editor, which comes by itself when it is in sight
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   await Promise.all(reading)

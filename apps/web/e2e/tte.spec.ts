@@ -16,13 +16,13 @@ const editor = (page: Page, i = 0) => page.locator('.cm-content').nth(i)
 const code = (page: Page, i = 0) => editor(page, i).evaluate((el) => [...el.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\n'))
 
 async function openSample(page: Page) {
-  await page.goto('/next')
+  await page.goto('/app')
   await page.getByRole('link', { name: 'job-queue' }).click()
   await expect(row(page, 'queue.js')).toBeVisible()
   await expect(editor(page)).toContainText('new Queue()')
 }
 async function newProject(page: Page, text = '') {
-  await page.goto('/next')
+  await page.goto('/app')
   await page.getByRole('button', { name: 'New project' }).first().click()
   await expect(row(page, 'main.js')).toBeVisible()
   await editor(page).click()
@@ -182,7 +182,7 @@ test('files and commands are found by name', async ({ page }) => {
 })
 
 test('files from this device become a project, and it can be downloaded', async ({ page }) => {
-  await page.goto('/next')
+  await page.goto('/app')
   await expect(page.getByRole('link', { name: 'job-queue' })).toBeVisible()
   await page.getByLabel('Import files').setInputFiles([
     { name: 'a.js', mimeType: 'text/javascript', buffer: Buffer.from('let a\r\n') },
@@ -200,7 +200,7 @@ test('files from this device become a project, and it can be downloaded', async 
   expect([zip.name, zip.data.includes('let a\n')]).toEqual(['Imported files.zip', true])
   const whole = await get('Download the project with its history')
   expect(JSON.parse(gunzipSync(whole.data).toString())).toMatchObject({ format: 'tte-project', title: 'Imported files' })
-  await page.goto('/next')
+  await page.goto('/app')
   await page.getByLabel('Import files').setInputFiles({ name: whole.name, mimeType: 'application/octet-stream', buffer: whole.data })
   await expect(editor(page)).toContainText('let a')
 })
@@ -215,7 +215,7 @@ test('a second tab may only look, until the first one closes', async ({ page, co
   await editor(second).click()
   await second.keyboard.type('x')
   expect(await code(second)).toBe('mine')
-  await page.goto('/next')
+  await page.goto('/app')
   await second.getByRole('button', { name: 'Edit here' }).click()
   await expect(second.getByText('read-only here')).toHaveCount(0)
   await editor(second).click()
@@ -224,33 +224,41 @@ test('a second tab may only look, until the first one closes', async ({ page, co
   expect(await code(second)).toBe('mine!')
 })
 
-test('a document from Rootline opens here with its history', async ({ page }) => {
-  await page.goto('/app')
-  await page.getByRole('link', { name: 'Harbour, late' }).click()
-  await expect(save(page)).toHaveText('Saved on this device')
-  await page.goto('/next')
-  await page.getByRole('link', { name: 'Harbour, late' }).click()
-  await expect(editor(page)).toContainText('The tide came in')
-  await expect(open(page)).toHaveText('Harbour, late.txt')
-  await expect(page.locator('footer')).toContainText('12 steps')
-  await editor(page).click()
-  await page.keyboard.press('Control+z')
-  expect(await code(page)).not.toContain('So I looked.')
-  await saved(page)
+test('leaving the page with a half-finished merge asks first', async ({ page }) => {
+  await openSample(page)
+  await page.getByRole('button', { name: 'Merge a branch' }).first().click()
+  await page.getByLabel('Keep both').check()
+  const asked = page.waitForEvent('dialog')
+  await page.evaluate(() => { setTimeout(() => location.reload(), 0) })
+  const d = await asked
+  expect(d.type()).toBe('beforeunload')
+  await d.dismiss()
+  await expect(page.getByLabel('Keep both')).toBeChecked()
+})
+
+test('blocked storage is explained', async ({ page }) => {
+  await page.route('**/worker-*.js', async (route) => {
+    const r = await route.fetch()
+    await route.fulfill({ response: r, body: `IDBFactory.prototype.open = () => { throw new DOMException('denied', 'SecurityError') };${await r.text()}` })
+  })
+  for (const path of ['/app', '/app/some-project']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { name: 'TTE can’t reach its storage' })).toBeVisible()
+  }
 })
 
 test('a project can be renamed and deleted, and the sample does not come back', async ({ page }) => {
   await openSample(page)
   await page.getByLabel('Project name').fill('Line of jobs')
   await page.getByLabel('Project name').press('Enter')
-  await page.goto('/next')
+  await page.goto('/app')
   await page.getByRole('button', { name: 'Options for Line of jobs' }).click()
   await page.getByRole('menuitem', { name: 'Delete' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
-  await page.goto('/next/no-such-project')
+  await page.goto('/app/no-such-project')
   await expect(page.getByRole('heading', { name: 'This project isn’t on this device' })).toBeVisible()
 })
 
@@ -307,7 +315,7 @@ test('the panel is resized and hidden, and stays so', async ({ page }) => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
   test('files, code and search are one tap away, and nothing is squeezed', async ({ page }) => {
-    await page.goto('/next')
+    await page.goto('/app')
     await page.getByRole('link', { name: 'job-queue' }).tap()
     await expect(editor(page)).toContainText('new Queue()')
     const views = page.getByRole('navigation', { name: 'Views' })
@@ -326,7 +334,7 @@ test.describe('on a phone', () => {
 for (const theme of ['dark', 'light']) {
   test(`no accessibility faults in the ${theme} theme`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem('tte:theme', t), theme)
-    await page.goto('/next')
+    await page.goto('/app')
     await expect(page.getByRole('link', { name: 'job-queue' })).toBeVisible()
     const check = async (where: string) => {
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()

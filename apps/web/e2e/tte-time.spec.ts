@@ -15,7 +15,7 @@ const saved = async (page: Page) => {
 /** The sample: 0–5 and 8–11 on main, 6 and 7 on heap, which leaves main at 4. */
 async function openSample(page: Page) {
   await page.addInitScript(() => { if (!localStorage.getItem('tte:settings')) localStorage.setItem('tte:settings', '{"infoOpen":true}') })
-  await page.goto('/next')
+  await page.goto('/app')
   await page.getByRole('link', { name: 'job-queue' }).click()
   await expect(editor(page)).toContainText('new Queue()')
   await expect(page.locator('[data-entry="11"]')).toBeVisible()
@@ -144,7 +144,7 @@ test('playing goes from the start to live, and can be stopped', async ({ page })
 })
 
 test('typing is one point, and each step of it can still be reached', async ({ page }) => {
-  await page.goto('/next')
+  await page.goto('/app')
   await page.getByRole('button', { name: 'New project' }).first().click()
   await editor(page).click()
   await page.keyboard.type('one two three four')
@@ -252,7 +252,7 @@ test('the filter shows only what happened to one file', async ({ page }) => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
   test('the timeline is under the code, and everything fits', async ({ page }) => {
-    await page.goto('/next')
+    await page.goto('/app')
     await page.getByRole('link', { name: 'job-queue' }).tap()
     await expect(editor(page)).toContainText('new Queue()')
     await page.getByRole('button', { name: 'Previous change' }).tap()

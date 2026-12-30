@@ -8,11 +8,19 @@ import { Compartment, EditorState, type Extension, type StateEffect } from '@cod
 import { EditorView } from '@codemirror/view'
 import { changesOf, jump, ours } from '../../editor/link.ts'
 import { Settled } from '../../editor/settled.ts'
-import type { ProjectSession } from '../engine/session.ts'
 import { close, focus, type Layout, merge, open, parse, split, start, step } from './layout.ts'
 import { languageOf } from './languages.ts'
 import { drawn, marksOf } from './marks.ts'
 import { setup } from './setup.ts'
+
+/** What the editor needs to know about the project it shows. */
+export interface WorkSession {
+  readonly id: string
+  readonly project: Project
+  getView(): { phase: string }
+  /** Call after every change to the project. */
+  changed(): void
+}
 
 /** An earlier (or later) moment on screen, while the project stays where it is. */
 export interface Viewing {
@@ -67,7 +75,7 @@ export function firstFile(p: Project): number | null {
 }
 
 export class Workspace {
-  readonly session: ProjectSession
+  readonly session: WorkSession
   private readonly editors: (Editor | undefined)[] = []
   private readonly listeners = new Set<() => void>()
   private readonly caretListeners = new Set<() => void>()
@@ -81,11 +89,12 @@ export class Workspace {
   private composition = 0
   private wrap = false
   private ready = false
-  private readonly key: string
+  /** Where the open tabs are remembered. Null: nowhere. */
+  private readonly key: string | null
 
-  constructor(session: ProjectSession) {
+  constructor(session: WorkSession, { remember = true } = {}) {
     this.session = session
-    this.key = `tte:open:${session.id}`
+    this.key = remember ? `tte:open:${session.id}` : null
   }
 
   get project(): Project {
@@ -110,7 +119,7 @@ export class Workspace {
     this.ready = true
     let raw: string | null = null
     try {
-      raw = localStorage.getItem(this.key)
+      if (this.key) raw = localStorage.getItem(this.key)
     } catch { /* begins without the tabs of last time */ }
     const first = firstFile(this.project)
     const layout = parse(raw, new Set(this.project.files().map((f) => f.file))) ?? (first === null ? start : open(start, first))
@@ -214,20 +223,36 @@ export class Workspace {
   /** Makes another moment the one where work goes on. Editing there starts a branch. */
   goLive(entry: number): void {
     this.settling.run(() => {
+      const file = this.view.viewing?.file ?? null
       this.view = { ...this.view, viewing: null }
       if (entry !== this.project.head.id) {
         this.project.checkout(entry)
         this.session.changed()
       }
-      this.refresh()
+      this.settle(file)
     })
   }
 
   /** Brings the project, or some of its files, back to how it was, as a new step. */
   restore(entry: number, files?: readonly number[]): void {
+    const file = this.view.viewing?.file ?? null
     this.view = { ...this.view, viewing: null }
     this.act((p) => p.restore(entry, files))
-    this.refresh()
+    this.settle(file)
+  }
+
+  /** After the present has changed: what was on screen stays there, and a pane whose file is gone shows one that is there. */
+  private settle(seen: number | null): void {
+    let { layout } = this.view
+    const { tree } = this.project.head
+    if (seen !== null && tree.get(seen)) layout = open(layout, seen)
+    const first = firstFile(this.project)
+    layout.panes.forEach(({ tabs, active }, i) => {
+      if (active === null || tree.get(active) || first === null) return
+      const { focused } = layout
+      layout = focus(open(layout, tabs.findLast((t) => tree.get(t)) ?? first, i), focused)
+    })
+    this.set(layout)
   }
 
   /** The file a pane shows. */
@@ -369,7 +394,7 @@ export class Workspace {
 
   private store(): void {
     try {
-      localStorage.setItem(this.key, JSON.stringify(this.view.layout))
+      if (this.key) localStorage.setItem(this.key, JSON.stringify(this.view.layout))
     } catch { /* the tabs are then not remembered */ }
   }
 

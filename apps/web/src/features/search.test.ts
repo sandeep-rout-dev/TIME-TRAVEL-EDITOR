@@ -1,9 +1,8 @@
 import { findAll, History, timeSearch } from '@rootline/core'
 import fc from 'fast-check'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { play, scenario } from '../../../../packages/core/test/scenario.ts'
-import { longHistory } from '../map/testing.ts'
-import { placeOfEvent, runSearch, snippet } from './search.ts'
+import { placeOfEvent, snippet } from './search.ts'
 
 describe('where an event happened', () => {
   const h = new History('I saw a cat today. A cat!', { now: () => 0 })
@@ -38,32 +37,6 @@ describe('where an event happened', () => {
         else expect(p.from >= 0 && p.from === p.to && p.to <= g.text(e.version).length).toBe(true)
       }
     }), { numRuns: 300 })
-  })
-})
-
-describe('running between frames', () => {
-  beforeEach(() => { vi.useFakeTimers() })
-  afterEach(() => { vi.useRealTimers() })
-
-  test('reports the finished result, and again after the history grows', async () => {
-    const h = longHistory(300, 5)
-    const on = vi.fn()
-    const run = runSearch(h, 'a', true, on)
-    await vi.runAllTimersAsync()
-    expect(on.mock.lastCall![1]).toBe(true)
-    expect(on.mock.lastCall![0].counts).toEqual([...timeSearch(h, 'a').counts])
-    h.insert(0, 'a ')
-    run.refresh()
-    await vi.runAllTimersAsync()
-    expect(on.mock.lastCall![0].counts).toHaveLength(301)
-  })
-  test('a stopped search never reports again', async () => {
-    const on = vi.fn()
-    const run = runSearch(longHistory(300, 5), 'a', true, on)
-    run.stop()
-    run.refresh()
-    await vi.runAllTimersAsync()
-    expect(on).not.toHaveBeenCalled()
   })
 })
 

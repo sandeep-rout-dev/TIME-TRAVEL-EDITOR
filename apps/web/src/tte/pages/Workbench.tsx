@@ -3,11 +3,11 @@ import { exportProject, gzip } from '@rootline/core'
 import { Code2, Columns2, Diamond, Diff, Ellipsis, Files, GitMerge, History as Past, PanelLeft, PanelRight, Search, Settings as Gear, Square } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'wouter'
-import { download, plural } from '../../engine/app.ts'
+import { download, plural } from '../../ui/files.ts'
 import { decode, normalizeLines } from '../../engine/host.ts'
 import { enterAs, leave, setUnfinished } from '../../engine/registry.ts'
 import type { SaveState } from '../../engine/session.ts'
-import { type Command, type Keys, keysFor, matches } from '../../features/commands.ts'
+import { type Command, KEYS, type Keys, keysFor, matches } from '../../features/commands.ts'
 import { useWide } from '../../ui/basic.tsx'
 import { Menu, MenuItem, Notice, Tip } from '../../ui/index.tsx'
 import { Compare, type Ends } from '../compare/Compare.tsx'
@@ -35,42 +35,20 @@ import { Steps } from '../timeline/steps.ts'
 import { Timeline } from '../timeline/Timeline.tsx'
 import { usePlayer } from '../timeline/usePlayer.ts'
 
-const KEYS = {
-  finder: { pc: 'Ctrl K', mac: '⌘ K' },
-  undo: { pc: 'Ctrl Z', mac: '⌘ Z' },
-  redo: { pc: 'Ctrl Shift Z', mac: '⌘ Shift Z' },
-  redoToo: { pc: 'Ctrl Y', mac: '⌘ Y' },
-  save: { pc: 'Ctrl S', mac: '⌘ S' },
-  find: { pc: 'Ctrl F', mac: '⌘ F' },
-  search: { pc: 'Ctrl Shift F', mac: '⌘ Shift F' },
-  side: { pc: 'Ctrl B', mac: '⌘ B' },
-  split: { pc: 'Ctrl \\', mac: '⌘ \\' },
-  create: { pc: 'Alt N', mac: 'Ctrl N' },
-  close: { pc: 'Alt W', mac: 'Ctrl W' },
-  next: { pc: 'Alt ]', mac: 'Ctrl ]' },
-  previous: { pc: 'Alt [', mac: 'Ctrl [' },
-  back: { pc: 'Alt ,', mac: 'Ctrl ,' },
-  forward: { pc: 'Alt .', mac: 'Ctrl .' },
-  snapshot: { pc: 'Alt K', mac: 'Ctrl Shift K' },
-  compare: { pc: 'Alt C', mac: 'Ctrl C' },
-  history: { pc: 'Alt H', mac: 'Ctrl H' },
-  timeline: { pc: 'Alt M', mac: 'Ctrl M' },
-} satisfies Record<string, Keys>
-
 const STATUS: Record<SaveState, string> = { saving: 'Saving', saved: 'Saved on this device', failed: 'Could not save', deleted: 'Deleted in another tab' }
 
 export function WorkbenchPage({ id }: { id: string }) {
-  const [workspace, setWorkspace] = useState<Workspace | null>(null)
+  const [open, setOpen] = useState<{ workspace: Workspace; session: ProjectSession } | null>(null)
   useEffect(() => {
     const session = enterAs(id, () => ProjectSession.open(projects(), id, { coalesce: { pauseMs: getSettings().pause * 1000 } }))
     const w = new Workspace(session)
-    setWorkspace(w)
+    setOpen({ workspace: w, session })
     return () => {
       w.stop()
       leave(session)
     }
   }, [id])
-  return workspace && workspace.session.id === id ? <Workbench key={id} workspace={workspace} /> : null
+  return open && open.session.id === id ? <Workbench key={id} {...open} /> : null
 }
 
 type Side = 'files' | 'search'
@@ -78,8 +56,7 @@ type PhoneView = Side | 'code' | 'time'
 type Asking = { what: 'snapshot'; entry: number } | { what: 'line'; line: number } | null
 interface Toast { text: string; undo?: boolean }
 
-function Workbench({ workspace }: { workspace: Workspace }) {
-  const { session } = workspace
+function Workbench({ workspace, session }: { workspace: Workspace; session: ProjectSession }) {
   const view = useSyncExternalStore(session.subscribe, session.getView)
   const { layout, files, absent, viewing, revision } = useSyncExternalStore(workspace.subscribe, workspace.getView)
   const settings = useSettings()
@@ -298,7 +275,8 @@ function Workbench({ workspace }: { workspace: Workspace }) {
     { id: 'file', title: 'Download the project with its history', enabled: () => open, run: () => void saveFile() },
     { id: 'save', title: 'Save now', keys: KEYS.save, enabled: () => writable, run: () => void session.flush() },
     { id: 'settings', title: 'Settings', enabled: () => true, run: () => setSettingsOpen(true) },
-    { id: 'projects', title: 'All projects', enabled: () => true, run: () => go('/next') },
+    { id: 'hood', title: 'Look under the hood', enabled: () => open, run: () => go(`/under-the-hood?project=${session.id}`) },
+    { id: 'projects', title: 'All projects', enabled: () => true, run: () => go('/app') },
   ]
   const latest = useRef(commands)
   latest.current = commands
@@ -359,7 +337,7 @@ function Workbench({ workspace }: { workspace: Workspace }) {
   return (
     <div className="tte" style={{ '--code-size': `${settings.codeSize}px` } as React.CSSProperties}>
       <header className="top">
-        <Link href="/next" aria-label="All projects" title="All projects"><Mark /></Link>
+        <Link href="/app" aria-label="All projects" title="All projects"><Mark /></Link>
         <h1 className="sr-only">{title || 'Opening a project'}</h1>
         <Title key={title} title={title} disabled={!writable} onRename={(t) => session.rename(t)} />
         {active !== null && <span className="crumb" aria-hidden="true">/ {pathOf(project, active, shown)}</span>}
@@ -391,7 +369,7 @@ function Workbench({ workspace }: { workspace: Workspace }) {
           </Notice>
         )}
         {save === 'deleted' && (
-          <Notice tone="problem" actions={<button type="button" className="b small" onClick={() => void session.saveAsCopy(`${title} (copy)`).then((id) => go(`/next/${id}`), (e) => setToast({ text: `Could not keep it: ${e instanceof Error ? e.message : e}.` }))}>Keep it as a new project</button>}>
+          <Notice tone="problem" actions={<button type="button" className="b small" onClick={() => void session.saveAsCopy(`${title} (copy)`).then((id) => go(`/app/${id}`), (e) => setToast({ text: `Could not keep it: ${e instanceof Error ? e.message : e}.` }))}>Keep it as a new project</button>}>
             This project was deleted in another tab. What you see here is no longer saved.
           </Notice>
         )}
@@ -417,7 +395,7 @@ function Workbench({ workspace }: { workspace: Workspace }) {
           <Grip label="Width of the side panel" value={settings.side} limits={LIMITS.side} step={16} onChange={(v) => changeSettings({ side: v })} read={(x) => x - 48} />
         </aside>
       )}
-      <div className={`mid ${viewing ? 'past' : ''}`}>
+      <main className={`mid ${viewing ? 'past' : ''}`}>
       {mode === 'compare' && open && <Compare project={project} revision={history} head={head} ends={ends} onEnds={setEnds} writable={writable} onClose={() => setMode('write')} onRestore={(entry, file) => { restore(entry, [file]); setEnds((e) => ({ ...e, b: project.head.id })) }} />}
       {mode === 'merge' && open && <Merge project={project} plan={plan} branches={branches} onBranch={setTheirs} choices={made} onChoices={(c) => setChoices({ at: `${head} ${source}`, made: c })} onMerge={carryOut} onClose={() => setMode('write')} />}
       <div className={mode === 'write' ? 'contents' : 'hidden'}>
@@ -441,7 +419,7 @@ function Workbench({ workspace }: { workspace: Workspace }) {
         actions={<Tip text={`${split ? 'Close the second editor' : 'Split the editor'} (${keysFor(KEYS.split)})`}><button type="button" className="ic wide m-0.5" aria-label={split ? 'Close the second editor' : 'Split the editor'} disabled={active === null} onClick={run('split')}>{split ? <Square size={15} /> : <Columns2 size={16} />}</button></Tip>}
       />
       </div>
-      </div>
+      </main>
       {infoOpen && open && (
         <aside className="info" aria-label="History" style={{ width: settings.info }}>
           <Grip left label="Width of the history panel" value={settings.info} limits={LIMITS.info} step={-16} onChange={(v) => changeSettings({ info: v })} read={(x) => innerWidth - x} />
@@ -563,7 +541,7 @@ function Stuck({ title, children, actions }: { title: string; children: ReactNod
       <Mark size={32} />
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">{title}</h1>
       <p className="text-soft">{children}</p>
-      <div className="mt-3 flex flex-wrap gap-2"><Link href="/next" className="b main">See your projects</Link>{actions}</div>
+      <div className="mt-3 flex flex-wrap gap-2"><Link href="/app" className="b main">See your projects</Link>{actions}</div>
     </main>
   )
 }

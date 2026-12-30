@@ -10,18 +10,25 @@ export interface Command {
 export interface Keys { pc: string; mac: string }
 
 export const KEYS = {
-  palette: { pc: 'Ctrl K', mac: '⌘ K' },
+  finder: { pc: 'Ctrl K', mac: '⌘ K' },
   undo: { pc: 'Ctrl Z', mac: '⌘ Z' },
   redo: { pc: 'Ctrl Shift Z', mac: '⌘ Shift Z' },
+  redoToo: { pc: 'Ctrl Y', mac: '⌘ Y' },
+  save: { pc: 'Ctrl S', mac: '⌘ S' },
+  find: { pc: 'Ctrl F', mac: '⌘ F' },
+  search: { pc: 'Ctrl Shift F', mac: '⌘ Shift F' },
+  side: { pc: 'Ctrl B', mac: '⌘ B' },
+  split: { pc: 'Ctrl \\', mac: '⌘ \\' },
+  create: { pc: 'Alt N', mac: 'Ctrl N' },
+  close: { pc: 'Alt W', mac: 'Ctrl W' },
+  next: { pc: 'Alt ]', mac: 'Ctrl ]' },
+  previous: { pc: 'Alt [', mac: 'Ctrl [' },
   back: { pc: 'Alt ,', mac: 'Ctrl ,' },
   forward: { pc: 'Alt .', mac: 'Ctrl .' },
-  bookmark: { pc: 'Alt K', mac: 'Ctrl Shift K' },
-  map: { pc: 'Alt M', mac: 'Ctrl M' },
+  snapshot: { pc: 'Alt K', mac: 'Ctrl Shift K' },
   compare: { pc: 'Alt C', mac: 'Ctrl C' },
-  search: { pc: 'Ctrl Shift F', mac: '⌘ Shift F' },
-  ages: { pc: 'Alt B', mac: 'Ctrl B' },
-  previous: { pc: 'Alt ArrowUp', mac: 'Ctrl Shift ArrowUp' },
-  next: { pc: 'Alt ArrowDown', mac: 'Ctrl Shift ArrowDown' },
+  history: { pc: 'Alt H', mac: 'Ctrl H' },
+  timeline: { pc: 'Alt M', mac: 'Ctrl M' },
 } satisfies Record<string, Keys>
 
 export const isMac = typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform)

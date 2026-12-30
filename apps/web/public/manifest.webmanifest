@@ -1,12 +1,12 @@
 {
-  "name": "Rootline",
-  "short_name": "Rootline",
-  "description": "A text editor where you can revisit, branch and search every moment of your writing.",
+  "name": "TTE, Time-Travel Editor",
+  "short_name": "TTE",
+  "description": "A code editor where a whole project can go back to any moment.",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#eef1f5",
-  "theme_color": "#1b4fd6",
+  "background_color": "#08090d",
+  "theme_color": "#08090d",
   "icons": [
     {
       "src": "/icon-192.png",

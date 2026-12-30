@@ -30,6 +30,9 @@ describe.each(['dark', 'light'])('%s', (name) => {
   test('white on buttons', () => {
     for (const on of ['btn', 'btn2', 'stop']) expect(contrast('#ffffff', t[on]!)).toBeGreaterThanOrEqual(4.5)
   })
+  test('marks of the charts', () => {
+    for (const n of [1, 2, 3, 4]) expect(contrast(t[`chart-${n}`]!, t['bg2']!)).toBeGreaterThanOrEqual(3)
+  })
   test('edges of controls stand out', () => {
     for (const on of ['bg', 'bg2', 'up']) expect(contrast(t['ctl']!, t[on]!)).toBeGreaterThanOrEqual(3)
   })

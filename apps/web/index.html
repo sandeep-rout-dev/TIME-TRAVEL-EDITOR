@@ -1,19 +1,18 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="A text editor where you can revisit, branch and search every moment of your writing." />
+    <meta name="description" content="A code editor where a whole project can go back to any moment." />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
-    <meta name="theme-color" content="#eef1f5" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#161c25" media="(prefers-color-scheme: dark)" />
-    <title>Rootline</title>
+    <meta name="theme-color" content="#08090d" />
+    <title>TTE</title>
     <script>
-      // Before the first paint, so the page never flashes the other theme. See src/ui/theme.ts.
-      try { var t = localStorage.getItem('rootline:theme') } catch {}
-      document.documentElement.dataset.theme = t === 'dark' || t === 'light' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+      // Before the first paint, so the page never flashes the other theme. See src/tte/theme.ts.
+      try { var t = localStorage.getItem('tte:theme') } catch {}
+      document.documentElement.dataset.theme = t === 'light' || (t === 'system' && !matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark'
     </script>
   </head>
   <body>

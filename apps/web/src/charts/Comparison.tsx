@@ -1,4 +1,4 @@
-/** Rootline beside the two usual ways of keeping history. Every point comes from comparison.json, which the benchmark writes. */
+/** This engine beside the two usual ways of keeping history. Every point comes from comparison.json, which the benchmark writes. */
 import { useState } from 'react'
 import { formatBytes, METHOD_NAMES, type Measure, MEASURES, type Summary } from '../../../../packages/core/bench/compare/summary.ts'
 import { Choice } from '../ui/basic.tsx'

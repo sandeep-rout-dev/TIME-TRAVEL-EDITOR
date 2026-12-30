@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { Comparison, MEASURED } from '../charts/Comparison.tsx'
-import { cx } from '../ui/basic.tsx'
 import { Frame, SOURCE } from './Frame.tsx'
 import { TABLES } from './numbers.ts'
 
@@ -11,13 +10,9 @@ function Doc({ at, lead, children }: { at: (typeof PAGES)[number][0]; lead: stri
   const title = PAGES.find(([p]) => p === at)![1]
   return (
     <Frame>
-      <div className="mx-auto grid max-w-6xl gap-x-14 gap-y-6 px-5 pt-8 lg:grid-cols-[11rem_minmax(0,1fr)]">
-        <nav aria-label="Docs" className="flex flex-wrap gap-x-2 gap-y-1 text-base lg:sticky lg:top-8 lg:flex-col lg:self-start">
-          {PAGES.map(([path, name]) => (
-            <a key={path} href={path} aria-current={path === at ? 'page' : undefined} className={cx('rounded-control px-3 py-1.5', path === at ? 'bg-ink font-semibold text-bg' : 'hover:bg-line/60')}>{name}</a>
-          ))}
-        </nav>
-        <main id="main" className="doc max-w-[68ch] min-w-0 text-lg">
+      <div className="docs">
+        <nav aria-label="Docs">{PAGES.map(([path, name]) => <a key={path} href={path} aria-current={path === at ? 'page' : undefined}>{name}</a>)}</nav>
+        <main id="main" className="doc">
           <h1>{title}</h1>
           <p className="lead">{lead}</p>
           {children}
@@ -31,32 +26,37 @@ const Cost = ({ children }: { children: ReactNode }) => <p className="cost"><str
 
 export function Architecture() {
   return (
-    <Doc at="/docs" lead="Rootline has one idea at its centre: the engine remembers everything, and the rest of the program only shows or stores what it says.">
+    <Doc at="/docs" lead="TTE has one idea at its centre: the engine remembers everything, and the rest of the program only shows or stores what it says.">
       <h2>The parts</h2>
       <pre>{`page                                        worker
 editor  ⇄  history engine  ── changes ──▶  browser storage
   ▲            │          ◀── confirmed ──
   └─ changes ──┘`}</pre>
       <ul>
-        <li><strong>The engine</strong> is written from scratch in TypeScript, with no other libraries. It holds every version of the document and answers every question about them.</li>
+        <li><strong>The engine</strong> is written from scratch in TypeScript, with no other libraries. It holds every version of every file and answers every question about them.</li>
         <li><strong>The editor</strong> is CodeMirror, with its own undo switched off. What you type goes to the engine. When you travel, the engine sends back only the difference.</li>
-        <li><strong>The worker</strong> is a second thread. It reads, checks and writes documents, so a long one never freezes the page.</li>
+        <li><strong>The worker</strong> is a second thread. It reads, checks and writes projects, so a long history never freezes the page.</li>
       </ul>
+
+      <h2>One history for all files</h2>
+      <p>Every file has its own history of versions. Above them, the project has a history of <em>steps</em>. A step says what happened, such as an edit, a new name or a deleted file, and which version of every file belongs to that moment. So going back to a step brings the whole project back.</p>
+      <p>A step does not copy the list of files. The list is a small tree as well, and two neighbouring steps share almost all of it.</p>
+      <p>Looking at a moment and going there are two things. While you drag the timeline, the project stays where it is. Only “Restore” and “Branch from here” change it, and both add to the history without removing anything.</p>
 
       <h2>Why each part runs where it does</h2>
       <p>A page can do one thing at a time. Anything that takes longer than a frame makes typing stutter, so slow work belongs in another thread. But threads talk by messages, and waiting for an answer takes time too.</p>
-      <p>So the living history stays on the page, where a key press takes the engine a few microseconds. Reading and checking a long document takes seconds, so that happens in the worker. It sends the result in pieces, and the page puts them together in steps of about 8 ms.</p>
+      <p>So the living history stays on the page, where a key press takes the engine a few microseconds. Reading and checking a long history takes much longer, so that happens in the worker. It sends the result in pieces, and the page puts them together in steps of about 8 ms.</p>
       <p>Searching was planned for the worker as well. Measuring showed that one version takes a fraction of a millisecond, so the page does it in steps of about 4 ms between frames. That saves keeping a second copy of the history.</p>
 
       <h2>Saving</h2>
-      <p>Changes are saved 500 ms after you stop typing, at least every 3 seconds while you type, and when you leave the tab. Only new nodes are written. The page counts something as saved once the worker confirms it, so a failed save loses nothing: the next one includes everything again.</p>
-      <p>Only one tab can write to a document. Others open it read-only and can take over when the first one closes.</p>
+      <p>Changes are saved 500 ms after you stop typing, at least every 3 seconds while you type, and when you leave the tab. Only new nodes are written, and the text, the steps and the summary go into one transaction, so a crash cannot separate them. The page counts something as saved once the worker confirms it, so a failed save loses nothing: the next one includes everything again.</p>
+      <p>Only one tab can write to a project. Others open it read-only and can take over when the first one closes.</p>
 
       <h2>When something is damaged</h2>
-      <p>Every stored node carries a checksum of its content and of the nodes below it. If a check fails, the document opens with the versions that are intact, and the others are set aside for download instead of being deleted.</p>
+      <p>Every stored node carries a checksum of its content and of the nodes below it. If a check fails, that file keeps the versions that are intact, every other file keeps everything, and what could not be read is set aside for download instead of being deleted.</p>
 
       <h2>Your privacy</h2>
-      <p>The site contacts nobody else. Fonts and code come from the site itself, and documents never leave the browser unless you download them.</p>
+      <p>The site contacts nobody else. Fonts and code come from the site itself, and your code never leaves the browser unless you download them.</p>
       <p className="more"><a href={file('docs/DECISIONS.md')}>Every design decision, with the alternatives</a></p>
     </Doc>
   )
@@ -81,25 +81,25 @@ The tide came in   The tide came back`}</pre>
 
       <h2>Comparing two versions</h2>
       <p>Every node knows which version made it. Walking down a newer version, any node older than the other version must be shared, so everything under it can be skipped. Only the pieces around the edits are left, and those are compared word by word with Myers’ algorithm.</p>
-      <p>An insertion can often be described in two ways: added after a full stop, or before it. Rootline always chooses the later place. Otherwise two branches could describe the same spot differently, and shared text would look changed.</p>
+      <p>An insertion can often be described in two ways: added after a full stop, or before it. TTE always chooses the later place. Otherwise two branches could describe the same spot differently, and shared text would look changed.</p>
       <Cost>O(k log n), instead of O(n) for reading both texts.</Cost>
 
       <h2>Searching through time</h2>
-      <p>How often does “harbour” occur in version 900? As often as in version 899, plus or minus what happened near the edit between them. So the first version is read in full, and every other only around its edit.</p>
+      <p>How often does “size” occur in version 900? As often as in version 899, plus or minus what happened near the edit between them. So the first version is read in full, and every other only around its edit.</p>
       <Cost>O(V · k log n) for all versions.</Cost>
 
       <h2>Merging</h2>
-      <p>Both branches are compared with the newest version they have in common. Where only one changed the text, that change is taken. Where both made the same change, it is taken once. Where they differ, you decide. The preview and the merge are made from the same list of steps, so what you see is what you get.</p>
+      <p>Both branches are compared with the newest step they have in common, file by file. A file that only one of them changed is taken from there. If both changed it, the text is merged by whole lines: where only one side changed, that change is taken, and where they differ, you decide.</p>
+      <p>Other things are questions too: a file deleted on one side and edited on the other, or renamed in two ways. Two new files with one name are both kept, and one gets the name of its branch.</p>
       <Cost>O(k log n).</Cost>
 
-      <h2>Word ages</h2>
-      <p>Each piece of text records who wrote it in runs, such as “12 characters by version 8, then 5 by version 10”. Copying text in a merge copies its runs, so a word keeps its origin.</p>
-      <Cost>O(log n + r) for a stretch of text with r runs.</Cost>
+      <h2>Grouping steps</h2>
+      <p>Typing makes a step for every word or two. Drawn one by one, they would hide what happened. Steps in one file with pauses of less than a minute become one point on the timeline, for up to five minutes. Dragging still goes through every step.</p>
 
       <h2>Finding damage</h2>
       <p>The checksum of a node covers its text, or the checksums of the two nodes below it. The top one therefore covers a whole version, and one wrong character anywhere changes it. Git and other systems use the same idea, known as a <em>Merkle tree</em>.</p>
       <Cost>O(1) per new node when saving.</Cost>
-      <p className="more"><a href={file('docs/LEARN.md')}>The full notes</a> <a href="/under-the-hood">See it on your own document</a></p>
+      <p className="more"><a href={file('docs/LEARN.md')}>The full notes</a> <a href="/under-the-hood">See it in your own files</a></p>
     </Doc>
   )
 }
@@ -108,7 +108,7 @@ export function Benchmarks() {
   return (
     <Doc at="/docs/benchmarks" lead="What was measured, how, and where the limits are. Every figure on this site comes from here.">
       <h2>How</h2>
-      <p>All measurements come from one laptop: AMD Ryzen 7 8840HS, Windows 11, Node 26. The documents are written by simulated writers that type, pause, delete, click elsewhere, and sometimes go back and start a branch. Ranges are from several runs. Times change from run to run, so compare sizes, not decimals.</p>
+      <p>All measurements come from one laptop: AMD Ryzen 7 8840HS, Windows 11, Node 26. The files are written by simulated writers that type, pause, delete, click elsewhere, and sometimes go back and start a branch. Ranges are from several runs. Times change from run to run, so compare sizes, not decimals.</p>
       {TABLES.map((t) => (
         <section key={t.title} aria-label={t.title}>
           <h2>{t.title}</h2>
@@ -123,22 +123,22 @@ export function Benchmarks() {
         <>
           <h2 id="comparison">Beside simpler methods</h2>
           <p>The two usual ways to keep history are a full copy of every version, and a list of changes to replay. A third keeps the list and adds a full copy every 100 versions. All four replayed the same writing and had to give the same texts.</p>
-          <p>No method wins everywhere. In long texts with many versions, Rootline opens any version about as fast as changes with regular copies, and uses less memory. A plain list of changes uses the least memory of all. Each step of a scale is ten times the last.</p>
+          <p>No method wins everywhere. In long texts with many versions, TTE opens any version about as fast as changes with regular copies, and uses less memory. A plain list of changes uses the least memory of all. Each step of a scale is ten times the last.</p>
           <Comparison measures={['memory', 'open', 'search', 'file']} />
           <h3>When a simpler method is better</h3>
           <ul>
-            <li><strong>Short texts.</strong> Changes with a copy every 100 versions use less memory than Rootline and still open any version in a moment.</li>
+            <li><strong>Short texts.</strong> Changes with a copy every 100 versions use less memory than TTE and still open any version in a moment.</li>
             <li><strong>Space matters most.</strong> A list of changes takes the least, in memory and as a file. It is slower to open old versions, but for many editors still fast enough.</li>
             <li><strong>Searching.</strong> Lists of changes search every version faster in nearly every case.</li>
-            <li><strong>Comparing versions of a short text.</strong> With many versions Rootline is the slowest there. It is the fastest with long texts.</li>
+            <li><strong>Comparing versions of a short text.</strong> With many versions TTE is the slowest there. It is the fastest with long texts.</li>
             <li><strong>Few versions.</strong> Full copies are the simplest of all, and open at once.</li>
           </ul>
         </>
       )}
       <h2>Limits</h2>
       <ul>
-        <li><strong>Opening a very long history takes a few seconds,</strong> because every node is read and checked.</li>
-        <li><strong>A jump between distant versions can miss a few frames,</strong> and typing or dragging in a document this long drops one now and then.</li>
+        <li><strong>Opening a very long history takes a second or more,</strong> because every node is read and checked.</li>
+        <li><strong>Dragging a large project drops a frame now and then,</strong> most often when the next moment shows another file.</li>
         <li><strong>Speed was measured only in Chrome.</strong> The main steps were also tested in Firefox and in WebKit, the engine of Safari, but not in Safari itself.</li>
         {MEASURED.cells.length > 0
           ? <li><strong>The simpler methods are our own versions of them,</strong> written with care but not taken from a product.</li>

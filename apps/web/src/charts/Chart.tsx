@@ -11,7 +11,7 @@ const COLOUR: Record<MethodName, string> = { ours: 'var(--chart-1)', copies: 'va
 
 /** Ring in the surface colour, so a marker stays readable where it crosses a line. */
 export function Marker({ method, x, y, hollow = false, size = 5 }: { method: MethodName; x: number; y: number; hollow?: boolean; size?: number }) {
-  const common = { fill: hollow ? 'var(--sheet)' : COLOUR[method], stroke: hollow ? COLOUR[method] : 'var(--sheet)', strokeWidth: 2 }
+  const common = { fill: hollow ? 'var(--bg2)' : COLOUR[method], stroke: hollow ? COLOUR[method] : 'var(--bg2)', strokeWidth: 2 }
   const s = size
   if (method === 'ours') return <circle cx={x} cy={y} r={s} {...common} />
   if (method === 'copies') return <rect x={x - s} y={y - s} width={2 * s} height={2 * s} {...common} />

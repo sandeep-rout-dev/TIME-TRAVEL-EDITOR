@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Page, test as base } from '@playwright/test'
 import { serveSite } from '../build/serve.ts'
-import { body, text } from './helpers.ts'
+import { code, text } from './helpers.ts'
 
 interface Site { url: string; down(): Promise<void>; update(): void; /** Changes the app's page only. `slow`: how long it takes to answer. */ edit(marker: string, slow?: number): void; /** The app's page stops half way for this long. */ stall(ms: number): void; /** Requests for new files fail. */ refuse(yes: boolean): void; /** This many requests for one file are never answered. */ ignore(times: number): void; /** One file trickles in for this many seconds, and another gets no answer until then. */ crawl(seconds: number): void; /** The first answer for one file stops half way for good. */ choke(): void; /** The app's script gets a new name, and is not answered the first time. */ rename(): void; add(file: string): void; asked: string[] }
 
@@ -96,7 +96,7 @@ test.setTimeout(90_000) // each test copies the site and installs it
 const installed = (page: Page) => page.evaluate(async () => { await navigator.serviceWorker.ready })
 const build = (page: Page) => page.evaluate(() => document.querySelector('meta[name=build]')?.getAttribute('content') ?? '1')
 const check = (page: Page) => page.evaluate(async () => { await (await navigator.serviceWorker.ready).update() })
-const notice = (page: Page) => page.getByRole('status').filter({ hasText: 'new version of Rootline' })
+const notice = (page: Page) => page.getByRole('status').filter({ hasText: 'new version of TTE' })
 
 test('after one visit to the start page, everything opens without a connection', async ({ page, site }) => {
   await page.goto(site.url)
@@ -106,20 +106,21 @@ test('after one visit to the start page, everything opens without a connection',
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await page.getByRole('navigation', { name: 'Site' }).getByRole('link', { name: 'Docs' }).click()
   await expect(page.getByRole('heading', { name: 'Architecture' })).toBeVisible()
-  await page.getByRole('link', { name: 'Open the app' }).click()
-  await page.getByRole('link', { name: 'Harbour, late' }).click()
-  await expect(body(page)).toContainText('So I looked.')
-  await body(page).click()
+  await page.getByRole('link', { name: 'Launch editor' }).click()
+  await page.getByRole('link', { name: 'job-queue' }).click()
+  await expect(code(page)).toContainText('new Queue()')
+  await code(page).click()
   await page.keyboard.press('Control+End')
+  await page.keyboard.press('Backspace')
   await page.keyboard.type(' Offline.')
   await page.waitForTimeout(50)
   await expect(page.getByTestId('save')).toHaveText('Saved on this device')
   await page.reload()
-  await expect(body(page)).toContainText('So I looked. Offline.')
+  await expect(code(page)).toContainText('} Offline.')
 })
 
-test('TTE works without a connection, with the colours of a language it has not used before', async ({ page, site }) => {
-  await page.goto(`${site.url}/next`)
+test('the editor works without a connection, with the colours of a language it has not used before', async ({ page, site }) => {
+  await page.goto(`${site.url}/app`)
   await installed(page)
   await site.down()
   await page.reload()
@@ -157,7 +158,7 @@ test('a request that is never answered does not cost the offline copy', async ({
   await installed(page)
   await site.down()
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Documents' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible()
 })
 
 test('a file that stops half way is asked for again', async ({ page, site }) => {
@@ -180,7 +181,7 @@ test('after an update, a new file that hangs does not leave the page empty', asy
   await page.reload()
   site.rename()
   await page.goto(`${site.url}/app`)
-  await expect(page.getByRole('heading', { name: 'Documents' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible({ timeout: 20_000 })
   expect(site.asked.filter((u) => u.includes('-renamed'))).toHaveLength(2)
 })
 
@@ -204,19 +205,20 @@ test('a first visit is not taken for an update', async ({ page, site }) => {
 test('an update waits for permission, then saves and reloads', async ({ page, site }) => {
   await page.goto(`${site.url}/app`)
   await installed(page)
-  await page.getByRole('link', { name: 'Harbour, late' }).click()
+  await page.getByRole('link', { name: 'job-queue' }).click()
   await expect(page.getByTestId('save')).toHaveText('Saved on this device')
   site.update()
   await check(page)
   await expect(notice(page)).toBeVisible()
   expect(await build(page)).toBe('1') // nothing happens by itself
   expect(await page.evaluate(async () => (await navigator.serviceWorker.ready).waiting?.state)).toBe('installed')
-  await body(page).click()
+  await code(page).click()
   await page.keyboard.press('Control+End')
+  await page.keyboard.press('Backspace')
   await page.keyboard.type(' Just now.')
   await notice(page).getByRole('button', { name: 'Reload' }).click()
   await expect.poll(() => build(page).catch(() => '')).toBe('2')
-  await expect(body(page)).toContainText('So I looked. Just now.')
+  await expect(code(page)).toContainText('} Just now.')
   await expect(notice(page)).toHaveCount(0)
   expect((await page.evaluate(() => caches.keys())).length).toBeLessThanOrEqual(2)
 })
@@ -224,7 +226,7 @@ test('an update waits for permission, then saves and reloads', async ({ page, si
 test('an update does not reload over writing that cannot be saved', async ({ page, site }) => {
   await page.goto(`${site.url}/app`)
   await installed(page)
-  await page.getByRole('link', { name: 'Harbour, late' }).click()
+  await page.getByRole('link', { name: 'job-queue' }).click()
   await expect(page.getByTestId('save')).toHaveText('Saved on this device')
   site.update()
   await check(page)
@@ -234,16 +236,17 @@ test('an update does not reload over writing that cannot be saved', async ({ pag
   await page.evaluate((doc) => new Promise<void>((ok) => {
     const open = indexedDB.open('rootline')
     open.onsuccess = () => {
-      const tx = open.result.transaction('docs', 'readwrite')
-      tx.objectStore('docs').delete(doc)
+      const tx = open.result.transaction('projects', 'readwrite')
+      tx.objectStore('projects').delete(doc)
       tx.oncomplete = () => { open.result.close(); ok() }
     }
   }), id)
-  await body(page).click()
+  await code(page).click()
   await page.keyboard.press('Control+End')
+  await page.keyboard.press('Backspace')
   await page.keyboard.type(' Unsaved.')
   await notice(page).getByRole('button', { name: 'Reload' }).click()
-  await expect(page.getByText('Some writing is not saved yet, so this has to wait.')).toBeVisible()
+  await expect(page.getByText('Some work is not saved yet, so this has to wait.')).toBeVisible()
   expect(await text(page)).toContain('Unsaved.')
   expect(await build(page)).toBe('1')
 })
@@ -251,7 +254,7 @@ test('an update does not reload over writing that cannot be saved', async ({ pag
 test('another tab keeps working when this one updates, and is told', async ({ page, site, context }) => {
   await page.goto(`${site.url}/app`)
   await installed(page)
-  await page.getByRole('link', { name: 'Harbour, late' }).click()
+  await page.getByRole('link', { name: 'job-queue' }).click()
   await expect(page.getByTestId('save')).toHaveText('Saved on this device')
   const other = await context.newPage()
   await other.goto(`${site.url}/app`)
@@ -260,8 +263,9 @@ test('another tab keeps working when this one updates, and is told', async ({ pa
   await notice(other).getByRole('button', { name: 'Reload' }).click()
   await expect.poll(() => build(other).catch(() => '')).toBe('2')
   await expect(notice(page)).toBeVisible()
-  await body(page).click()
+  await code(page).click()
   await page.keyboard.press('Control+End')
+  await page.keyboard.press('Backspace')
   await page.keyboard.type(' Still writing.')
   await page.waitForTimeout(50)
   await expect(page.getByTestId('save')).toHaveText('Saved on this device')
@@ -271,7 +275,7 @@ test('another tab keeps working when this one updates, and is told', async ({ pa
 test('the site can be installed as an app', async ({ request, site }) => {
   const page = await (await request.get(`${site.url}/app`)).text()
   const manifest = await (await request.get(site.url + page.match(/rel="manifest" href="([^"]+)"/)![1])).json()
-  expect(manifest).toMatchObject({ name: 'Rootline', start_url: '/app', display: 'standalone' })
+  expect(manifest).toMatchObject({ name: 'TTE, Time-Travel Editor', start_url: '/app', display: 'standalone' })
   for (const i of manifest.icons) {
     const r = await request.get(site.url + i.src)
     expect([r.status(), r.headers()['content-type']]).toEqual([200, i.type])
@@ -285,20 +289,20 @@ test('a page that stops half way is replaced by the stored one', async ({ page, 
   await page.reload()
   site.stall(6000)
   await page.reload({ waitUntil: 'commit' })
-  await expect(page.getByRole('heading', { name: 'Documents' })).toBeVisible({ timeout: 5000 })
+  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible({ timeout: 5000 })
 })
 
 test('an update does not throw away a half-finished merge', async ({ page, site }) => {
   await page.goto(`${site.url}/app`)
   await installed(page)
-  await page.getByRole('link', { name: 'Harbour, late' }).click()
-  await page.getByRole('button', { name: 'Merge a branch' }).click()
-  await page.getByRole('button', { name: 'Keep both' }).click()
+  await page.getByRole('link', { name: 'job-queue' }).click()
+  await page.getByRole('button', { name: 'Merge a branch' }).first().click()
+  await page.getByLabel('Keep both').check()
   site.update()
   await check(page)
   await notice(page).getByRole('button', { name: 'Reload' }).click()
   await expect(notice(page)).toContainText('Finish or cancel the merge first.')
-  await expect(page.getByRole('button', { name: 'Keep both' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('Keep both')).toBeChecked()
 })
 
 test('“Later” is about one update, not all of them', async ({ page, site }) => {

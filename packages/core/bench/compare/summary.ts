@@ -3,7 +3,7 @@ import type { Cell, Results, Run } from './run.ts'
 
 export type MethodName = Cell['method']
 export const METHOD_ORDER: MethodName[] = ['ours', 'copies', 'changes', 'changes100']
-export const METHOD_NAMES: Record<MethodName, string> = { ours: 'Rootline', copies: 'Full copies', changes: 'List of changes', changes100: 'Changes + copy every 100' }
+export const METHOD_NAMES: Record<MethodName, string> = { ours: 'TTE', copies: 'Full copies', changes: 'List of changes', changes100: 'Changes + copy every 100' }
 
 const trim = (n: number) => String(+n.toPrecision(n < 10 ? 2 : 3))
 

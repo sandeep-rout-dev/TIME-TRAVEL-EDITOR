@@ -124,3 +124,36 @@ test('a missing project says so, and damage is reported', async () => {
   expect(await storage.rescued(id)).toContain('"files"')
   await s.close()
 })
+
+test('when the worker stops, waiting requests fail, listeners hear of it and new requests work', async () => {
+  const { storage, crash, workers } = joined()
+  const id = await storage.create('Demo', [])
+  let restarts = 0
+  storage.onRestart(() => restarts++)
+  const lost = storage.list()
+  crash()
+  await expect(lost).rejects.toThrow('restarted')
+  expect([restarts, workers.length]).toEqual([1, 2])
+  expect(await storage.list()).toMatchObject([{ id }])
+})
+
+test('a worker that never answers is given up on, and the next request tries again', async () => {
+  const { storage, crash, workers } = joined()
+  const lost = [storage.list()]
+  for (let i = 0; i < 3; i++) crash()
+  await expect(lost[0]).rejects.toThrow('restarted')
+  expect(workers.length).toBe(3)
+  expect(await storage.list()).toEqual([])
+  expect(workers.length).toBe(4)
+})
+
+test('errors arrive with their name and message', async () => {
+  const { storage } = joined()
+  await expect(storage.rename('nope', 'x')).rejects.toMatchObject({ name: 'MissingDocumentError', message: 'no document nope' })
+})
+
+test('a cut-off compressed file is refused and adds nothing', async () => {
+  const { storage } = joined()
+  await expect(storage.importFile('x.tte', new Uint8Array([0x1f, 0x8b, 8, 0, 0]))).rejects.toMatchObject({ name: 'CorruptDocumentError' })
+  expect(await storage.list()).toEqual([])
+})

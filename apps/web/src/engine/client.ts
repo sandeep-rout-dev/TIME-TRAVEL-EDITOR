@@ -1,6 +1,4 @@
 /** The page's side of the protocol: each call becomes a message, each answer settles a promise. */
-import type { OpenPieces, OpenResult, Storage } from './protocol.ts'
-
 export interface ToHost { n: number; op: string; args: unknown[] }
 export type FromHost =
   | { n: number; piece: string; data: unknown[] }
@@ -72,23 +70,8 @@ export function channel(start: () => WorkerLike) {
   return { call, onRestart }
 }
 
-export function connect(start: () => WorkerLike): Storage {
-  const { call, onRestart } = channel(start)
-  return {
-    list: () => call('list', []),
-    create: (title, text) => call('create', [title, text]),
-    rename: (id, title) => call('rename', [id, title]),
-    remove: (id) => call('remove', [id]),
-    write: (id, batch, info) => call('write', [id, batch, info]),
-    exportFile: (id) => call('exportFile', [id]),
-    importFile: (name, bytes) => call('importFile', [name, bytes]),
-    rescued: (id) => call('rescued', [id]),
-    open: (id, on: OpenPieces) => call<OpenResult>('open', [id], (piece, data) => {
-      if (piece === 'text') on.text(...data as Parameters<OpenPieces['text']>)
-      else on[piece as 'nodes' | 'versions'](data as never[])
-    }),
-    onRestart,
-  }
-}
+export type OnRestart = (fn: () => void) => () => void
 
-export const openStorage = () => connect(() => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }))
+/** Errors cross the thread boundary as a name and a message; the page tells them apart by name. */
+export const isError = (e: unknown, name: 'MissingDocumentError' | 'CorruptDocumentError' | 'StorageBlockedError') =>
+  e instanceof Error && e.name === name

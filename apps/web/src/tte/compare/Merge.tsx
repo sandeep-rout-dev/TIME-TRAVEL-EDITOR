@@ -1,7 +1,7 @@
 import { type FileChoice, type FileMerge, openQuestions, type Project, type ProjectMergePlan, type Resolution } from '@rootline/core'
 import { Check, X } from 'lucide-react'
 import { useId } from 'react'
-import { plural } from '../../engine/app.ts'
+import { plural } from '../../ui/files.ts'
 
 export type Choices = ReadonlyMap<number, FileChoice>
 

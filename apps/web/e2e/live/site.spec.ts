@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { headersFor } from '../../build/host.ts'
-import { body, newDocument, openSample, saved, text } from '../helpers.ts'
+import { code, newProject, openSample, saved, text } from '../helpers.ts'
 
 test('every page answers, and an unknown address says so', async ({ request, baseURL }) => {
   for (const path of ['/', '/docs', '/docs/algorithms', '/docs/benchmarks', '/app', '/app/some-document', '/under-the-hood']) {
@@ -48,13 +48,14 @@ test('a whole session sends nothing to another site, and nothing is stopped by m
   await page.exposeFunction('stopped', (s: string) => { stopped.push(s) })
   await page.addInitScript(() => addEventListener('securitypolicyviolation', (e) => (window as unknown as { stopped(s: string): void }).stopped(`${e.effectiveDirective} ${e.blockedURI}`)))
   for (const path of ['/', '/docs/benchmarks', '/under-the-hood']) await page.goto(path)
-  await newDocument(page, 'a zebra crossed')
+  await newProject(page, '// a zebra crossed')
   await page.keyboard.press('Control+Shift+f')
   await page.keyboard.type('zebra')
-  await expect(page.getByRole('complementary', { name: 'Search through time' })).toContainText('Appeared')
+  await page.getByRole('button', { name: 'All of time' }).click()
+  await expect(page.getByText('Came or went 1 time')).toBeVisible()
   await page.reload()
   await saved(page)
-  expect(await text(page)).toBe('a zebra crossed')
+  expect(await text(page)).toBe('// a zebra crossed')
   expect({ elsewhere, sent, stopped }).toEqual({ elsewhere: [], sent: [], stopped: [] })
 })
 
@@ -62,7 +63,7 @@ test('a first visit is not taken for an update', async ({ page }) => {
   await page.goto('/app')
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await page.waitForTimeout(1500)
-  await expect(page.getByRole('status').filter({ hasText: 'new version of Rootline' })).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: 'new version of TTE' })).toHaveCount(0)
 })
 
 test('after one visit it opens without a connection, and keeps what is written', async ({ page, context }) => {
@@ -75,16 +76,17 @@ test('after one visit it opens without a connection, and keeps what is written',
   await write(page, ' Offline.')
   await page.reload()
   await saved(page)
-  expect(await text(page)).toContain('So I looked. Offline.')
+  expect(await text(page)).toContain('} Offline.')
   await context.setOffline(false)
   await page.reload()
   await saved(page)
-  expect(await text(page)).toContain('So I looked. Offline.')
+  expect(await text(page)).toContain('} Offline.')
 })
 
 async function write(page: Page, words: string) {
-  await body(page).click()
+  await code(page).click()
   await page.keyboard.press('Control+End')
+  await page.keyboard.press('Backspace')
   await page.keyboard.type(words)
   await saved(page)
 }

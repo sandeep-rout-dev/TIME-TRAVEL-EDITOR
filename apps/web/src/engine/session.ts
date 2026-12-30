@@ -2,10 +2,7 @@
  * One open document or project: loads it, keeps it live on the page, saves changes, and makes
  * sure only one window writes to it.
  */
-import { type CoalesceOptions, type DocMeta, History, type LoadReport, type SaveBatch } from '@rootline/core'
-import { documentInfo, storeNew } from './app.ts'
-import { isError, type Storage } from './protocol.ts'
-import { readDocument } from './read.ts'
+import { isError, type OnRestart } from './client.ts'
 
 export type SaveState = 'saving' | 'saved' | 'failed' | 'deleted'
 export type Phase = 'loading' | 'ready' | 'locked' | 'missing' | 'unreadable' | 'blocked'
@@ -26,8 +23,6 @@ export interface View<Meta, Report> {
   /** Goes up with every change to the history. */
   revision: number
 }
-
-export type SessionView = View<DocMeta, LoadReport>
 
 export interface Page {
   window: EventTarget
@@ -72,7 +67,7 @@ export abstract class LiveSession<Content, Batch, Meta extends { title: string }
   /** Resolves when the session has let go of the document. */
   readonly ended = new Promise<void>((ok) => { this.finished = ok })
 
-  protected constructor(empty: Content, onRestart: Storage['onRestart'], id: string, page: Page) {
+  protected constructor(empty: Content, onRestart: OnRestart, id: string, page: Page) {
     this.content = empty
     this.id = id
     this.page = page
@@ -242,45 +237,5 @@ export abstract class LiveSession<Content, Batch, Meta extends { title: string }
     this.end.abort()
     this.releaseLock()
     this.finished()
-  }
-}
-
-/** An open text with its history. */
-export class DocSession extends LiveSession<History, SaveBatch, DocMeta, LoadReport> {
-  private readonly storage: Storage
-  private readonly coalesce: CoalesceOptions
-
-  private constructor(storage: Storage, id: string, page: Page, coalesce: CoalesceOptions) {
-    super(new History(), storage.onRestart, id, page)
-    this.storage = storage
-    this.coalesce = coalesce
-  }
-
-  static open(storage: Storage, id: string, { page = { window, document }, coalesce = {} }: { page?: Page; coalesce?: CoalesceOptions } = {}): DocSession {
-    const s = new DocSession(storage, id, page, coalesce)
-    void s.start()
-    return s
-  }
-
-  get history(): History {
-    return this.content
-  }
-
-  protected async read(early: (text: string | null, meta: DocMeta) => void) {
-    const { history, ...r } = await readDocument(this.storage, this.id, early)
-    history.configure(this.coalesce)
-    return { ...r, content: history }
-  }
-
-  protected write(batch: SaveBatch): Promise<void> {
-    return this.storage.write(this.id, batch, documentInfo(this.history))
-  }
-
-  protected storeTitle(title: string): Promise<void> {
-    return this.storage.rename(this.id, title)
-  }
-
-  protected storeCopy(title: string): Promise<string> {
-    return storeNew(this.storage, title, this.history)
   }
 }

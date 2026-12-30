@@ -10,7 +10,7 @@ export function Panes({ workspace, project, share, empty, actions, banner }: { w
   const { panes, focused } = workspace.getView().layout
   const box = useRef<HTMLDivElement>(null)
   return (
-    <main className="panes" ref={box}>
+    <div className="panes" ref={box}>
       {panes.map((pane, i) => (
         <section key={i} aria-label={panes.length > 1 ? (i === 0 ? 'Left editor' : 'Right editor') : 'Editor'} className={`pane ${i === focused ? 'focused' : ''}`} style={{ width: panes.length === 1 ? '100%' : `${i === 0 ? share : 100 - share}%` }}>
           <Tabs workspace={workspace} project={project} pane={pane} index={i}>{i === panes.length - 1 && actions}</Tabs>
@@ -19,7 +19,7 @@ export function Panes({ workspace, project, share, empty, actions, banner }: { w
           {i === 0 && panes.length > 1 && <Grip label="Width of the left editor" value={share} limits={LIMITS.share} step={5} onChange={(v) => changeSettings({ share: v })} read={(x) => { const b = box.current!.getBoundingClientRect(); return ((x - b.left) / b.width) * 100 }} />}
         </section>
       ))}
-    </main>
+    </div>
   )
 }
 

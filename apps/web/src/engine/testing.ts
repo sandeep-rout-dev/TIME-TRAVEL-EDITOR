@@ -1,8 +1,5 @@
 /** Test helper: the real client and host, joined without a worker thread. */
-import { DocumentStore } from '@rootline/core'
-import { IDBFactory } from 'fake-indexeddb'
-import { connect, type FromHost, type ToHost, type WorkerLike } from './client.ts'
-import { createHost } from './host.ts'
+import type { FromHost, ToHost, WorkerLike } from './client.ts'
 
 /** Puts a host behind a client. `workers` and `crash` reach the thread that isn't there. */
 export function join<S>(connect: (start: () => WorkerLike) => S, host: (post: (m: FromHost) => void) => (m: ToHost) => Promise<void>) {
@@ -27,9 +24,4 @@ export function join<S>(connect: (start: () => WorkerLike) => S, host: (post: (m
   })
   const crash = () => workers.at(-1)!.onerror?.({} as ErrorEvent)
   return { storage, sent, workers, crash }
-}
-
-export function joined(factory = new IDBFactory()) {
-  const store = DocumentStore.open(factory)
-  return { ...join(connect, (post) => createHost(store, post)), store }
 }

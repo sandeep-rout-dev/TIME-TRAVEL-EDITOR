@@ -1,14 +1,16 @@
 /** Real figures for one stored document, and the trees of two of its versions. */
-import { Census, type DocMeta, type History, magnify, type Node } from '@rootline/core'
+import { Census, type History, magnify, type Node, type Project, type ProjectMeta } from '@rootline/core'
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Comparison, MEASURED } from '../charts/Comparison.tsx'
-import { plural, storage } from '../engine/app.ts'
-import { readDocument } from '../engine/read.ts'
-import { buildSample } from '../features/sample.ts'
 import { COLUMN, EDGE, STATUS, Tree } from '../hood/Tree.tsx'
 import { fitLimit, shownTree } from '../hood/tree.ts'
-import { LineMap } from '../map/LineMap.tsx'
-import { Button, Choice, cx } from '../ui/index.tsx'
+import { firstFile } from '../tte/editor/workspace.ts'
+import { projects } from '../tte/engine/client.ts'
+import { readProject } from '../tte/engine/read.ts'
+import { pathOf } from '../tte/parts/Panes.tsx'
+import { buildSample } from '../tte/sample.ts'
+import { cx } from '../ui/basic.tsx'
+import { plural } from '../ui/files.ts'
 import { Frame } from './Frame.tsx'
 
 const SLICE = 4
@@ -20,60 +22,68 @@ const MAGNIFY = { characters: 20_000, versions: 2000 }
 const FEW = 12
 
 export function UnderTheHood() {
-  /** Null: the newest document, whichever that is. */
-  const [id, setId] = useState(() => new URLSearchParams(location.search).get('doc'))
-  const [docs, setDocs] = useState<DocMeta[] | null>(null)
-  const [read, setRead] = useState<{ id: string | null; history: History } | null>(null)
+  /** Null: the newest project, whichever that is. */
+  const [id, setId] = useState(() => new URLSearchParams(location.search).get('project'))
+  const [list, setList] = useState<ProjectMeta[] | null>(null)
+  const [read, setRead] = useState<{ id: string | null; project: Project } | null>(null)
+  const [file, setFile] = useState<number | null>(null)
   const [problem, setProblem] = useState('')
-  const doc = docs?.find((d) => (id === null ? true : d.id === id)) ?? null
-  const missing = docs !== null && id !== null && !doc
-  const sample = docs?.length === 0 && !missing
+  const meta = list?.find((d) => (id === null ? true : d.id === id)) ?? null
+  const missing = list !== null && id !== null && !meta
+  const sample = list?.length === 0 && !missing
 
   useEffect(() => {
-    document.title = 'Under the hood · Rootline'
-    storage().list().then(setDocs, (e) => setProblem(`Your documents could not be listed (${say(e)}).`))
+    document.title = 'Under the hood · TTE'
+    projects().list().then(setList, (e) => setProblem(`Your projects could not be listed (${say(e)}).`))
   }, [])
   useEffect(() => {
-    if (!docs || missing) return
-    if (!doc) return setRead({ id: null, history: buildSample() })
+    if (!list || missing) return
     let mine = true
+    const show = (id: string | null, project: Project) => {
+      if (!mine) return
+      setRead({ id, project })
+      setFile(firstFile(project))
+    }
     setRead(null)
     setProblem('')
-    readDocument(storage(), doc.id).then(
-      ({ history }) => { if (mine) setRead({ id: doc.id, history }) },
-      (e) => { if (mine) setProblem(`This document could not be read (${say(e)}).`) },
-    )
+    if (!meta) show(null, buildSample())
+    else readProject(projects(), meta.id).then(({ project }) => show(meta.id, project), (e) => { if (mine) setProblem(`This project could not be read (${say(e)}).`) })
     return () => { mine = false }
-  }, [docs, doc?.id, missing])
-  const trouble = missing ? 'That document isn’t on this device. It may have been deleted, or written in another browser.' : problem
+  }, [list, meta?.id, missing])
+  const trouble = missing ? 'That project isn’t on this device. It may have been deleted, or made in another browser.' : problem
 
   return (
     <Frame>
-      <main id="main" className="mx-auto max-w-6xl px-5 pt-8">
-        <h1 className="text-4xl font-bold tracking-tight">Under the hood</h1>
-        <p className="mt-3 max-w-[65ch] text-lg text-soft">Every version of a document is a tree of small nodes. Versions share the nodes they have in common, which is why keeping all of them takes so little space. These are the real figures and trees of {sample ? 'the sample text' : 'your document'}.</p>
-        {docs && docs.length > 0 && (
-          <label className="mt-6 flex flex-wrap items-center gap-3 text-base">
-            Document
-            <select
-              value={doc?.id ?? ''} className="h-10 max-w-full truncate rounded-control border border-control bg-sheet px-2 font-semibold"
-              onChange={(e) => {
-                setId(e.target.value)
-                window.history.replaceState(null, '', `?doc=${e.target.value}`)
-              }}
-            >
-              {missing && <option value="" disabled>Choose one</option>}
-              {docs.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
-            </select>
-          </label>
+      <main id="main" className="land !pt-8">
+        <h1 className="text-[40px] leading-tight tracking-tight">Under the hood</h1>
+        <p className="sub">Every version of a file is a tree of small nodes. Versions share the nodes they have in common, which is why keeping all of them takes so little space. These are the real nodes {sample ? 'of the sample project' : 'of your own files'}.</p>
+        {(read || missing || problem) && (
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-[15px]">
+            {list && list.length > 0 && (
+              <label className="flex items-center gap-3">Project
+                <select value={missing ? '' : meta?.id ?? ''} className="field max-w-64" onChange={(e) => { setId(e.target.value); window.history.replaceState(null, '', `?project=${e.target.value}`) }}>
+                  {missing && <option value="" disabled>Choose one</option>}
+                  {list.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
+                </select>
+              </label>
+            )}
+            {read && file !== null && (
+              <label className="flex items-center gap-3">File
+                <select value={file} className="field max-w-80" onChange={(e) => setFile(Number(e.target.value))}>
+                  {Array.from({ length: read.project.fileCount }, (_, f) => <option key={f} value={f}>{pathOf(read.project, f)}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
         )}
         {trouble ? <p role="alert" className="mt-8 rounded-panel border border-line bg-del p-5">{trouble}</p>
-          : !read ? <p role="status" className="mt-8 text-soft">Reading the document</p>
-            : <Inside key={read.id ?? 'sample'} h={read.history} doc={doc} />}
+          : !read ? <p role="status" className="mt-8 text-soft">Reading the project</p>
+            : file === null ? <p className="mt-8 text-soft">This project has no files.</p>
+              : <Inside key={`${read.id} ${file}`} h={read.project.history(file)} id={read.id} />}
         {MEASURED.cells.length > 0 && (
-          <section aria-labelledby="beside" className="mt-14 max-w-3xl">
-            <h2 id="beside" className="text-2xl font-bold tracking-tight">Beside simpler methods</h2>
-            <p className="mt-3 text-soft">Measured on this project’s own laptop, not on your document. <a href="/docs/benchmarks#comparison" className="underline">How it was measured, and all results</a></p>
+          <section aria-labelledby="beside" className="mt-16 max-w-3xl">
+            <h2 id="beside" className="text-2xl tracking-tight">Beside simpler methods</h2>
+            <p className="mt-3 text-soft">Measured on this project’s own laptop, not on your files. <a href="/docs/benchmarks#comparison">How it was measured, and all results</a></p>
             <Comparison measures={['memory', 'open']} />
           </section>
         )}
@@ -86,7 +96,7 @@ const say = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 const size = (bytes: number) => (bytes < 1000 ? `${bytes} bytes` : bytes < 999_500 ? `${(bytes / 1000).toFixed(1)} KB` : `${(bytes / 1e6).toFixed(1)} MB`)
 
-function Inside({ h, doc }: { h: History; doc: DocMeta | null }) {
+function Inside({ h, id }: { h: History; id: string | null }) {
   const census = useMemo(() => new Census(h), [h])
   const [done, setDone] = useState(false)
   const [, count] = useState(0)
@@ -105,7 +115,7 @@ function Inside({ h, doc }: { h: History; doc: DocMeta | null }) {
   const measure = async () => {
     setFile('Measuring')
     try {
-      setFile(size((await storage().exportFile(doc!.id)).file.length))
+      setFile(size((await projects().exportFile(id!)).file.length))
     } catch (e) {
       setFile(`Could not be measured: ${e instanceof Error ? e.message : e}`)
     }
@@ -114,11 +124,11 @@ function Inside({ h, doc }: { h: History; doc: DocMeta | null }) {
 
   return (
     <>
-      <dl aria-busy={!done} data-testid="figures" className="mt-8 grid grid-cols-2 gap-x-8 gap-y-6 border-t-[6px] border-action pt-5 md:grid-cols-4">
+      <dl aria-busy={!done} data-testid="figures" className="mt-8 grid grid-cols-2 gap-x-8 gap-y-6 border-t-2 border-(--track) pt-5 md:grid-cols-4">
         <Figure name="Versions" value={n(h.size)} />
         <Figure name="Nodes stored" value={n(census.nodes)} note={`${n(census.references)} if nothing were shared (calculated)`} />
         <Figure name="Characters stored" value={n(census.characters)} note={`${n(census.copies)} in full copies (calculated)`} />
-        <Figure name="Compressed file" value={file ?? (doc ? <Button className="my-0.5 font-sans text-[15px]" onClick={() => void measure()}>Measure</Button> : 'Not stored')} note="the whole history, as you would download it" />
+        <Figure name="Project as a file" value={file ?? (id ? <button type="button" className="b small font-sans" onClick={() => void measure()}>Measure</button> : 'Not stored')} note="compressed, with all files and their history" />
       </dl>
       <Trees h={h} />
     </>
@@ -140,7 +150,6 @@ function Trees({ h }: { h: History }) {
   const [b, setB] = useState(h.head.id)
   /** Null: the version before B, whichever B is. */
   const [pinned, pin] = useState<number | null>(null)
-  const [active, setActive] = useState<'a' | 'b'>('b')
   const a = pinned ?? h.parent(b) ?? b
   const [opened, setOpened] = useState<ReadonlySet<Node>>(new Set())
   const [chosen, choose] = useState<Node | null>(null)
@@ -167,57 +176,38 @@ function Trees({ h }: { h: History }) {
     return m
   }, [ra, rb, a, b])
 
-  const target = useMemo(() => {
-    let before: { b: number; pinned: number | null } | null = null
-    const move = (v: number) => (active === 'a' ? pin(v) : setB(v))
-    return {
-      preview: (v: number) => { before ??= { b, pinned }; move(v) },
-      land: (v: number) => { before = null; move(v) },
-      cancelPreview: () => { if (before) { setB(before.b); pin(before.pinned) } before = null },
-      focus: () => {},
-    }
-  }, [active])
-  const marks = useMemo(() => ({ tags: a === b ? new Map([[a, 'A, B']]) : new Map([[a, 'A'], [b, 'B']]) }), [a, b])
   const picked = tree.nodes.find((x) => x.node === chosen)
   const total = tree.shared + tree.fresh
 
   return (
     <section aria-labelledby="trees" className="mt-14">
       <h2 id="trees" className="text-2xl font-bold tracking-tight">Two versions, one set of nodes</h2>
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-        {(['a', 'b'] as const).map((which) => (
-          <button
-            key={which} type="button" aria-pressed={active === which} onClick={() => setActive(which)}
-            className={cx('flex items-center gap-2 rounded-control border bg-sheet px-2 py-1', active === which ? 'border-action outline outline-1 outline-action' : 'border-control hover:bg-bg')}
-          >
-            <span className="rounded-[5px] bg-ink px-1.5 font-semibold text-bg">{which.toUpperCase()}</span>
-            <span>Version {which === 'a' ? a : b}{which === 'a' && pinned === null && a !== b && <span className="text-soft">, the one before</span>}</span>
-          </button>
-        ))}
-        {pinned !== null && <Button kind="quiet" onClick={() => { pin(null); setActive('b') }}>Follow the one before</Button>}
-        {canMagnify && <Choice label="View" value={small ? 'small' : 'real'} onChange={(v) => setSmall(v === 'small')} options={[['real', 'As stored'], ['small', 'Magnified']]} />}
+      <div className="mt-5 grid max-w-3xl gap-4 text-[15px]">
+        <Pick name="A" value={a} most={h.size - 1} note={pinned === null && a !== b ? 'the one before' : ''} onChange={pin} />
+        <Pick name="B" value={b} most={h.size - 1} note={b === h.size - 1 ? 'the newest' : ''} onChange={setB} />
+        <div className="flex flex-wrap gap-2">
+          {pinned !== null && <button type="button" className="b small" onClick={() => pin(null)}>Follow the one before</button>}
+          {canMagnify && <button type="button" className="b small" aria-pressed={small} onClick={() => setSmall(!small)}>{small ? 'Show it as stored' : 'Magnify it'}</button>}
+        </div>
       </div>
       <p className="mt-3 max-w-[75ch] text-soft" data-testid="view">
         {small
-          ? `Magnified: the same versions rebuilt in pieces of up to ${SMALL} characters, so there is a tree to look at. The stored document uses pieces of up to ${h.maxLeaf}.`
-          : `As stored: the document’s real nodes, in pieces of up to ${h.maxLeaf} characters.${canMagnify ? '' : ' This document, or an earlier version of it, is too long to magnify.'}`}
+          ? `Magnified: the same versions rebuilt in pieces of up to ${SMALL} characters, so there is a tree to look at. The stored file uses pieces of up to ${h.maxLeaf}.`
+          : `As stored: the file’s real nodes, in pieces of up to ${h.maxLeaf} characters.${canMagnify ? '' : ' This file, or an earlier version of it, is too long to magnify.'}`}
       </p>
-      <div className="mt-4 h-48 overflow-hidden rounded-t-panel border border-line bg-bg">
-        <LineMap history={h} revision={0} shown={active === 'a' ? a : b} target={target} marks={marks} inPage />
-      </div>
-      <div ref={box} className="overflow-x-auto border-x border-line bg-sheet px-2 py-4">
+      <div ref={box} tabIndex={0} role="region" aria-label="Picture of the nodes" className="mt-4 overflow-x-auto rounded-t-panel border border-b-0 border-line bg-(--bg2) px-2 py-4">
         {tree.nodes.length > 0
           ? <Tree tree={tree} names={names} chosen={picked ? chosen : null} onChoose={choose} onOpen={(x) => setOpened(new Set([...opened, x]))} />
           : <p className="p-8 text-center text-soft">Both versions are empty, so there are no nodes.</p>}
       </div>
-      <div className="rounded-b-panel border border-line bg-sheet px-4 py-3">
+      <div className="rounded-b-panel border border-line bg-(--bg2) px-4 py-3">
         <p data-testid="sharing" className="font-semibold">
           {total === 0 ? `Version ${b} is empty.` : `Version ${b} shares ${n(tree.shared)} of its ${plural(total, 'node')} with version ${a}. ${n(tree.fresh)} ${tree.fresh === 1 ? 'is' : 'are'} new.`}
         </p>
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-soft">
-          <Key className="border-2 border-ink bg-sheet">In both, stored once</Key>
+          <Key className="border-2 border-ink">In both, stored once</Key>
           <Key className="bg-action">New in B</Key>
-          <Key className="border border-dashed border-control bg-sheet">Only in A</Key>
+          <Key className="border border-dashed border-control">Only in A</Key>
           <span>A number stands for that many folded nodes. Click it to open them.</span>
         </div>
         <p data-testid="node" className="mt-3 min-h-12 border-t border-line pt-3 break-words">
@@ -229,6 +219,15 @@ function Trees({ h }: { h: History }) {
         </p>
       </div>
     </section>
+  )
+}
+
+function Pick({ name, value, most, note, onChange }: { name: string; value: number; most: number; note: string; onChange(v: number): void }) {
+  return (
+    <label className="grid grid-cols-[15rem_minmax(0,1fr)] items-center gap-4 max-sm:grid-cols-1 max-sm:gap-1">
+      <span><b className="mr-2 rounded-[5px] bg-ink px-1.5 font-medium text-(--bg)">{name}</b>Version {value}{note && <span className="text-soft">, {note}</span>}</span>
+      <input type="range" min={0} max={most} value={value} aria-label={`Version ${name}`} onChange={(e) => onChange(Number(e.target.value))} className="h-8 w-full accent-(--btn)" />
+    </label>
   )
 }
 

@@ -47,5 +47,5 @@ test('a file’s address leads back to the file', () => {
 })
 
 test('every page file can be asked for at an address of the site', () => {
-  for (const file of ['/index.html', '/app.html', '/tte.html', '/docs/index.html', '/404.html']) expect(fileOf(addressOf(file), (f) => f === '/docs/index.html' || f === '/index.html'), file).toBe(file)
+  for (const file of ['/index.html', '/app.html', '/docs/index.html', '/404.html']) expect(fileOf(addressOf(file), (f) => f === '/docs/index.html' || f === '/index.html'), file).toBe(file)
 })

@@ -6,7 +6,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { dirname, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { build, type Connect, createServer, type Plugin } from 'vite'
-import { appFile, isApp } from '../src/offline/pages.ts'
+import { isApp } from '../src/offline/pages.ts'
 import { headersFor } from './host.ts'
 import { listForOffline } from './offline.ts'
 import { isPage as isAddress, sendPage } from './serve.ts'
@@ -28,13 +28,13 @@ export function site(): Plugin {
     name: 'rootline-site',
     config: () => ({
       appType: 'mpa',
-      build: { rolldownOptions: { input: { index: resolve(root, 'index.html'), app: resolve(root, 'app.html'), tte: resolve(root, 'tte.html') } } },
+      build: { rolldownOptions: { input: { index: resolve(root, 'index.html'), app: resolve(root, 'app.html') } } },
     }),
     configResolved(c) { out = resolve(c.root, c.build.outDir) },
     configureServer(server) {
       server.middlewares.use((req, _res, next) => {
         const path = pathOf(req.url!)
-        if (isPage(req, path)) req.url = isApp(path) ? appFile(path) : '/index.html'
+        if (isPage(req, path)) req.url = isApp(path) ? '/app.html' : '/index.html'
         next()
       })
     },
@@ -52,7 +52,7 @@ export function site(): Plugin {
         if (this.meta.watchMode || this.environment?.name === 'ssr') return
         const template = readFileSync(resolve(out, 'index.html'), 'utf8')
         // Asked for with the page, so the text rarely has to change its shape.
-        const font = readdirSync(resolve(out, 'assets')).find((f) => f.startsWith('overpass-latin-wght'))!
+        const font = readdirSync(resolve(out, 'assets')).find((f) => f.startsWith('geist-latin-wght'))!
         const server = await createServer({ configFile: false, root, plugins: [react()], appType: 'custom', logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] } })
         try {
           const { paths, draw } = await server.ssrLoadModule('/src/render.tsx') as typeof import('../src/render.tsx')

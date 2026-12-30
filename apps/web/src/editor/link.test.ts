@@ -2,7 +2,16 @@ import { History, type TextChange } from '@rootline/core'
 import { EditorSelection, EditorState } from '@codemirror/state'
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { absorb, jump, textBase } from './link.ts'
+import type { Transaction } from '@codemirror/state'
+import { changesOf, jump, textBase } from './link.ts'
+
+/** Records an edit made while version `shown` is on screen, as the workspace does. Returns the version then shown. */
+function absorb(h: History, shown: number, tr: Transaction, composition?: number): number {
+  const changes = changesOf(tr)
+  if (changes.length === 0) return shown
+  if (h.head.id !== shown) h.checkout(shown)
+  return h.apply(changes, composition === undefined ? {} : { composition }).id
+}
 
 const frac = fc.integer({ min: 0, max: 9999 }).map((n) => n / 10_000)
 const text = fc.string({ unit: fc.constantFrom('a', 'b', ' ', '\n', '\r', '😀', 'ि', 'न'), maxLength: 5 })

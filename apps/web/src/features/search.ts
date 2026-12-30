@@ -1,29 +1,5 @@
-/** Runs a search through time in the gaps between frames, and finds where each event happened. */
-import { diff, findAll, type History, type TimeEvent, TimeSearch } from '@rootline/core'
-
-/** Short enough that a key press or a drag step still fits in the same frame. */
-const SLICE = 4
-/** Lets a burst of typing finish before the search catches up. */
-const SETTLE = 120
-
-/** Reports as it goes; `done` is true once every version has been searched. */
-export function runSearch(h: History, query: string, caseSensitive: boolean, on: (s: TimeSearch, done: boolean) => void): { refresh(): void; stop(): void } {
-  const search = new TimeSearch(h, query, { caseSensitive })
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let stopped = false
-  const work = () => {
-    const done = search.advance(performance.now() + SLICE)
-    if (!done) timer = setTimeout(work, 0)
-    if (done) on(search, true)
-  }
-  const refresh = () => {
-    if (stopped) return
-    clearTimeout(timer)
-    timer = setTimeout(work, SETTLE)
-  }
-  refresh()
-  return { refresh, stop() { stopped = true; clearTimeout(timer) } }
-}
+/** Finds where in a text an event of a search through time happened. */
+import { diff, findAll, type History, type TimeEvent } from '@rootline/core'
 
 /** Where to look in the event's version, and the match itself: at `at` in version `source`. */
 export interface Place { from: number; to: number; source: number; at: number }

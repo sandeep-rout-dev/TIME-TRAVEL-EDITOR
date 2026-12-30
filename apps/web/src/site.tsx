@@ -4,8 +4,8 @@ import { createRoot, hydrateRoot } from 'react-dom/client'
 import { startOffline } from './offline/register.ts'
 import { plain } from './offline/pages.ts'
 import { NOWHERE, START } from './pages/front.tsx'
-import { watchTheme } from './ui/theme.ts'
-import './ui/tokens.css'
+import { watchTheme } from './tte/theme.ts'
+import './tte/tte.css'
 
 watchTheme()
 startOffline()

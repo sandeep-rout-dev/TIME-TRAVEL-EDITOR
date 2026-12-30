@@ -602,3 +602,17 @@ An earlier set of 5 runs on the same day gave 1.05 s for the phone's first text.
 | Stored, as JSON | 21.7 MB | 32.6 MB |
 
 The limit is 16 ms for a step of a drag with 100 files. The engine leaves at least half of it for the screen, which is measured in stage 4. The slowest steps are single ones, probably pauses for garbage collection; that was not checked.
+
+## TTE stage 5: on screen
+
+**Setup:** same laptop, Chrome, headless, 1440 by 900. A simulated project of 100 files with 15,317 steps on 9 lines, imported and opened from the browser's storage. The timeline is dragged past 239 moments, and 160 keys are typed with the timeline and the history panel open. Ranges are from 2 runs.
+
+| | Before packs (stage 4) | Now |
+|---|---:|---:|
+| Opening the project | 5.7 to 5.9 s | 1.4 to 1.5 s |
+| One moment of a drag, from frame to frame, median | 17.3 to 21.2 ms | 16.7 ms |
+| The slowest 5% of them | 28 to 48 ms | 25.1 to 25.4 ms |
+| Script and layout for one moment | 16.8 to 23.8 ms | 12.9 to 13.6 ms |
+| Key to the next frame, median | 18.9 to 22.6 ms | 18.6 to 22.9 ms |
+
+"Before" is 3 runs for the drag and the keys. 16.7 ms is one frame of the screen, so the median cannot get lower. A slow key now and then remains: the slowest one took 167.6 ms.

@@ -4,21 +4,21 @@ Open [time-travel-editor.vercel.app](https://time-travel-editor.vercel.app) once
 
 | Time | Do this | Say this |
 |---|---|---|
-| 0:00 | On the start page, move the mouse slowly along the line under the headline, from right to left. | "Most editors forget your drafts. This one keeps every version. Even this headline can go back in time." |
-| 0:15 | **Open the app**, then **New document**. Type `The ship left at dawn.` Wait two seconds, then type ` Everyone waved.` | "I just write. There is no save button, and each pause or word becomes a version by itself." |
-| 0:30 | Press **Ctrl+Z** until ` Everyone waved.` is gone. Type ` Nobody came.` | "In a normal editor, the first ending would now be lost." |
-| 0:40 | On the map below, click the last stop of the **first line**. | "Here it is still there. Going back and writing makes a new branch, like in Git, but without any commands." |
-| 0:50 | Go back to the documents and open **Harbour, late**. Click **Search time** and type `slowly`. Click the first result. | "This word is not in the text any more. I can still find it, see when it appeared and when it went, and jump there." |
-| 1:10 | Press **Escape**, then **Back to latest**. Click **Merge a branch**, **Keep both**, **Merge**. | "Two branches changed the same place, so it asks me. Everything else it joins by itself." |
-| 1:25 | Open `/under-the-hood`. Point at the line above the picture: *Version 13 shares 47 of its 55 nodes with version 12.* | "A text is a tree of small pieces. A new version makes only a few new ones and shares the rest. This text is short, so it is shown in extra small pieces. In a long text, almost everything is shared." |
-| 1:40 | Open `/docs/benchmarks#comparison`. | "I measured it against three simpler methods. It needs far less memory than full copies. A plain list of changes needs even less, and the page says so." |
+| 0:00 | On the start page, drag the timeline of the editor slowly to the left. | "This is a code editor, and this is its timeline. The whole project goes back in time, all files together. Red is what was deleted." |
+| 0:20 | Click **Launch editor**, then **New project**. Type `const ship = 'left'` and wait two seconds. Then type ` // everyone waved`. | "I just write. There is no commit. Each word and each pause becomes a step by itself." |
+| 0:35 | Press **Ctrl+Z** until the comment is gone. Type ` // nobody came`. | "In a normal editor, the first comment would now be lost." |
+| 0:45 | On the right, choose **Branches**, then **main**. | "Here it still is. Going back and writing makes a branch, like in Git, but without any commands." |
+| 0:55 | Go back to the projects and open **job-queue**. Press **Ctrl+Shift+F**, type `get size()` and choose **All of time**. Click **Went**. | "This method is not in the code any more. I can still find it, see when it came and when it went, and jump there." |
+| 1:15 | Press **Escape**. Click **Merge a branch** on the left, **Keep both**, then **Merge**. | "Two branches changed the same place, so it asks me. Everything else it joins by itself." |
+| 1:30 | Open `/under-the-hood` and choose `src/queue.js`. Point at the sentence under the picture. | "A file is a tree of small pieces. A new version makes a few new ones and shares the rest. This file is short, so it is shown in extra small pieces." |
+| 1:45 | Open `/docs/benchmarks#comparison`. | "I measured it against three simpler methods. It needs far less memory than full copies. A plain list of changes needs even less, and the page says so." |
 | 1:55 | Stop. | "The engine is written from scratch in TypeScript. What would you like to look at?" |
 
 ## Thirty seconds
 
-1. Move along the headline: "Every draft is still here."
-2. Open **Harbour, late** and drag along the map: "Every version of this text, with its branches."
-3. **Search time**, `slowly`: "I can even find words I deleted."
+1. On the start page, drag the timeline to the left: "The whole project goes back in time."
+2. Click **Branch from here** and type: "I can try something else, and what came after stays."
+3. **All of time**, `get size()`: "I can even find code I deleted."
 
 ## If something goes wrong
 

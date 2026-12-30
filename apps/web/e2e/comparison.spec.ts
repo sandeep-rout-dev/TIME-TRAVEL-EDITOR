@@ -10,7 +10,7 @@ const PAGES = ['/docs/benchmarks', '/under-the-hood']
 
 for (const path of PAGES) for (const colorScheme of ['light', 'dark'] as const) for (const width of [1280, 360]) {
   test(`${path}, ${colorScheme}, ${width} px wide: accessible, and nothing sticks out`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme })
+    await page.addInitScript((t) => localStorage.setItem('tte:theme', t), colorScheme)
     await page.setViewportSize({ width, height: 800 })
     await page.goto(path)
     await expect(page.getByRole('heading', { name: 'Beside simpler methods' })).toBeVisible()
@@ -44,7 +44,7 @@ test('without JavaScript the benchmarks page still shows the charts and their nu
   const memory = page.locator('figure:has(figcaption:text-is("Memory for all versions"))')
   await expect(memory.getByRole('img')).toBeVisible()
   await memory.getByText('The numbers as a table').click()
-  await expect(memory.getByRole('table')).toContainText('Rootline')
+  await expect(memory.getByRole('table')).toContainText('TTE')
 })
 
 for (const width of [375, 700, 1280]) test(`the names in the first chart never cover each other or a mark, ${width} px wide`, async ({ page }) => {
@@ -56,7 +56,7 @@ for (const width of [375, 700, 1280]) test(`the names in the first chart never c
     await page.getByRole('button', { name: kind }).click()
     await page.getByRole('group', { name: 'Length of the text' }).getByRole('button', { name: size, exact: true }).click()
     await expect(chart.locator('figcaption')).toContainText(`versions of ${size}`)
-    expect(await chart.getByText('Rootline', { exact: true }).count()).toBe(1)
+    expect(await chart.getByText('TTE', { exact: true }).count()).toBe(1)
     covered.push(...await chart.evaluate((figure, where) => {
       const marks = [...figure.querySelectorAll('svg[role=img] > g')].filter((g) => g.querySelector('circle[fill=transparent]'))
       const names = marks.flatMap((g, i) => [...g.querySelectorAll('text')].map((t) => ({ i, name: t.textContent, box: t.getBoundingClientRect() })))

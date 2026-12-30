@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { appFile, isApp } from '../src/offline/pages.ts'
+import { isApp } from '../src/offline/pages.ts'
 import { asFile, FILE, headersFor, HOST } from './host.ts'
 import { serveSite } from './serve.ts'
 
@@ -19,7 +19,7 @@ test.skipIf(process.env.VERCEL && !JSON.parse(readFileSync(FILE, 'utf8')).header
 })
 
 test('the policy lets the start-up scripts of the pages run, and no others', () => {
-  const hashes = ['index.html', 'app.html', 'tte.html'].map((page) => {
+  const hashes = ['index.html', 'app.html'].map((page) => {
     const scripts = [...read(`../${page}`).matchAll(/<script>([\s\S]*?)<\/script>/g)]
     expect(scripts, page).toHaveLength(1)
     return `'sha256-${createHash('sha256').update(scripts[0]![1]!).digest('base64')}'`
@@ -34,7 +34,7 @@ test('pages may connect only to their own address, and may not be framed', () =>
 
 test('every address of the app gives the app, and no other does', () => {
   const rewritten = (path: string) => HOST.rewrites.find(({ source }) => new RegExp(`^${source.replace('/:path*', '(/.*)?')}$`).test(path))?.destination
-  for (const p of ['/app', '/app/some-id', '/app/a/b', '/under-the-hood', '/under-the-hood/x', '/', '/docs', '/apple', '/docs/app', '/nowhere', '/next', '/next/some-id', '/nextdoor']) expect(rewritten(p), p).toBe(isApp(p) ? appFile(p).replace('.html', '') : undefined)
+  for (const p of ['/app', '/app/some-id', '/app/a/b', '/under-the-hood', '/under-the-hood/x', '/', '/docs', '/apple', '/docs/app', '/nowhere']) expect(rewritten(p), p).toBe(isApp(p) ? '/app' : undefined)
   expect(HOST).toMatchObject({ cleanUrls: true, trailingSlash: false, outputDirectory: 'apps/web/dist' })
 })
 

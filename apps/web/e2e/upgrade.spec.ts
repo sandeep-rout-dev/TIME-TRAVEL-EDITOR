@@ -35,6 +35,8 @@ test('old documents are still there after the database is upgraded', async ({ pa
   await writeOld(page)
   await page.goto(`/app/${old.expected.id}`)
   await expect(page.locator('.cm-content')).toContainText(old.expected.texts[old.expected.head]!.split('\n')[0]!)
+  await expect(page.getByRole('tab', { name: 'Letter- draft-2.txt' })).toBeVisible()
+  await expect(page.locator('footer')).toContainText(`${old.expected.texts.length - 1} steps`)
   await page.locator('.cm-content').click()
   await page.keyboard.press('Control+End')
   await page.keyboard.type(' More.')
