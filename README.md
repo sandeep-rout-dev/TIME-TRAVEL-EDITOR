@@ -1,30 +1,32 @@
-# Rootline
+# TTE, the Time-Travel Editor
 
-**A text editor that remembers every draft.** Go back to any moment of your writing, start again from there without losing anything, and search through text you deleted long ago.
+**Your code. Every moment. Reversible.** A code editor where a whole project can go back to any moment. Try another idea from there without losing the first, and find code you deleted long ago.
 
 **[Try it: time-travel-editor.vercel.app](https://time-travel-editor.vercel.app)** No account needed.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dark.png">
-  <img src="docs/images/editor-light.png" alt="The Rootline editor: a short text above a map of its versions, which split into three lines and join again.">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/editor-light.png">
+  <img src="docs/images/editor-dark.png" alt="The editor looking at an earlier moment: removed lines in red, the list of changes on the right, and the timeline with a branch below.">
 </picture>
 
 ## What it does
 
-- **Travel through time.** Drag along the map, and the text follows.
-- **Branch.** Write at an old version and it becomes a new line. The old text stays.
-- **Compare and merge** any two versions, word by word.
-- **Search every version,** and see when a phrase appeared and when it went.
-- **See the age of every word,** and which version wrote it.
-- **Private and offline.** Your writing stays in your browser. There is no account and no server, and it works without a connection.
+- **Travel through time.** Drag the timeline, and every file goes back together. Or play it like a film.
+- **Branch.** Go on from an earlier moment. What came after stays.
+- **Compare and merge.** Any two moments, file by file and line by line. If both sides changed the same lines, you decide.
+- **Search all of time,** and see when a piece of code came and when it went.
+- **Edit in comfort.** Tabs, split view, find and replace, several cursors, and colours for ten languages.
+- **Private and offline.** Your code stays in your browser. There is no account and no server, and it works without a connection.
+
+It does not run code yet, and it is made for one person on one device.
 
 ## How it works
 
-1. The text is kept in a balanced tree of small pieces, a *persistent rope*. A node never changes once it is made.
+1. Each file is kept in a balanced tree of small pieces, a *persistent rope*. A node never changes once it is made.
 2. An edit makes only the few nodes on the way to the change. Everything else is shared with the version before.
-3. Versions form a graph, like commits in Git, but they are made while you write.
+3. The project's history sits above the files. Each step knows the path and the version of every file, in a tree that neighbouring steps share as well.
 4. Every node knows which version made it, so comparing and searching can skip whatever two versions share.
-5. Saving writes only new nodes. Each has a checksum, so damage is noticed when a document is opened.
+5. Saving writes only what is new, in one transaction. Each piece has a checksum, so damage is noticed when a project is opened.
 
 The rope, the history, the comparison, the merge, the search and the storage are written from scratch in TypeScript, without libraries: [packages/core](packages/core). The website uses React, and CodeMirror for typing.
 
@@ -32,14 +34,14 @@ The rope, the history, the comparison, the merge, the search and the storage are
 
 Sometimes. Measured on a 1 MB text with 10,000 versions, on one laptop:
 
-| | Rootline | List of changes | Changes + copy every 100 |
+| | TTE | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|
 | Memory | 27.5 MB | **3.3 MB** | 106 MB |
 | Open a random version | 0.39 ms | 1.2 ms | **0.33 ms** |
 | Compare two random versions | **12.1 ms** | 17.4 ms | 14.9 ms |
 | Search every version | 42.5 ms | **13.1 ms** | 13.4 ms |
 
-Full copies would take 10 GB (calculated). Rootline opens old versions about as fast as a list with regular copies, in a quarter of the memory. A plain list of changes is far smaller still, and for many editors it is the better choice: [all results, and when](docs/BENCHMARKS.md#phase-6-beside-simpler-methods).
+Full copies would take 10 GB (calculated). TTE opens old versions about as fast as a list with regular copies, in a quarter of the memory. A plain list of changes is far smaller still, and for many editors it is the better choice: [all results, and when](docs/BENCHMARKS.md#phase-6-beside-simpler-methods).
 
 ## Run it
 
@@ -53,7 +55,7 @@ npm run typecheck
 npm run e2e          # browser tests, in Google Chrome
 ```
 
-The main steps are also tested in Firefox and in WebKit, the engine of Safari: `npm run e2e:browsers -w @rootline/web`. The benchmarks: `npm run compare -w @rootline/core`.
+The browser tests also run in Firefox and in WebKit, the engine of Safari: `npm run e2e:browsers -w @rootline/web`. The benchmarks: `npm run compare -w @rootline/core`.
 
 ## Read more
 
@@ -61,7 +63,8 @@ The main steps are also tested in Firefox and in WebKit, the engine of Safari: `
 - [Every decision, and what was rejected](docs/DECISIONS.md)
 - [All measurements](docs/BENCHMARKS.md)
 - [What exists already, and what is new here](docs/RESEARCH.md)
+- [Demo script, two minutes](docs/DEMO.md)
 
-**Status:** complete, all 7 phases. How to show it in two minutes: [demo script](docs/DEMO.md).
+It began as **Rootline**, an editor for prose. That version is kept under the tag `rootline-1.0`, and its documents open in TTE with their whole history. Some names in the code still come from it.
 
 [MIT licence](LICENSE)

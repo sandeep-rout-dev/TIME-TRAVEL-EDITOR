@@ -338,7 +338,7 @@ The ranges are the medians of the 4 runs. The slowest save of each run took 4, 3
 
 #### Memory for all versions
 
-| Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
+| Writing | Text | Versions | TTE | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
 | Someone writing | 10 KB | 100 | 241 KB (241 KB to 244 KB) | 1.1 MB | 71.5 KB | 71.5 KB |
 | Someone writing | 10 KB | 1,000 | 2.2 MB | 12 MB | 170 KB | 278 KB |
@@ -361,7 +361,7 @@ The ranges are the medians of the 4 runs. The slowest save of each run took 4, 3
 
 #### Time to open a random version
 
-| Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
+| Writing | Text | Versions | TTE | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
 | Someone writing | 10 KB | 100 | 3 µs (2.4 µs to 3.7 µs) | 0.2 µs (0.2 µs to 0.3 µs) | 0.023 ms (0.016 ms to 0.026 ms) | 0.018 ms (0.016 ms to 0.027 ms) |
 | Someone writing | 10 KB | 1,000 | 5.8 µs (4.5 µs to 0.011 ms) | 0.2 µs (0.2 µs to 0.3 µs) | 0.074 ms (0.073 ms to 0.078 ms) | 0.051 ms (0.046 ms to 0.054 ms) |
@@ -384,7 +384,7 @@ The ranges are the medians of the 4 runs. The slowest save of each run took 4, 3
 
 #### Time to open the newest version
 
-| Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
+| Writing | Text | Versions | TTE | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
 | Someone writing | 10 KB | 100 | 3.1 µs (2.6 µs to 4.1 µs) | 0.1 µs (0.1 µs to 0.3 µs) | 1.7 µs (1.5 µs to 3 µs) | 2 µs (1.5 µs to 3.1 µs) |
 | Someone writing | 10 KB | 1,000 | 0.011 ms (4.9 µs to 0.015 ms) | 0.1 µs (0.1 µs to 0.3 µs) | 1.6 µs (1.6 µs to 1.8 µs) | 2.5 µs (2 µs to 7.9 µs) |
@@ -407,7 +407,7 @@ The ranges are the medians of the 4 runs. The slowest save of each run took 4, 3
 
 #### Time per edit
 
-| Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
+| Writing | Text | Versions | TTE | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
 | Someone writing | 10 KB | 100 | 0.011 ms (7.8 µs to 0.013 ms) | 1.6 µs (1.4 µs to 2.7 µs) | 2.2 µs (1.7 µs to 3 µs) | 1.6 µs (1.3 µs to 2 µs) |
 | Someone writing | 10 KB | 1,000 | 6 µs (5.4 µs to 7.2 µs) | 3.1 µs (3 µs to 3.9 µs) | 1.2 µs (0.8 µs to 1.6 µs) | 0.87 µs (0.79 µs to 2.1 µs) |
@@ -430,7 +430,7 @@ The ranges are the medians of the 4 runs. The slowest save of each run took 4, 3
 
 #### Time to compare two random versions
 
-| Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
+| Writing | Text | Versions | TTE | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
 | Someone writing | 10 KB | 100 | 0.17 ms (0.15 ms to 0.19 ms) | 0.12 ms (0.11 ms to 0.18 ms) | 0.17 ms (0.15 ms to 0.19 ms) | 0.17 ms (0.14 ms to 0.19 ms) |
 | Someone writing | 10 KB | 1,000 | 2.8 ms (2.7 ms to 2.9 ms) | 1.5 ms (1.4 ms to 1.8 ms) | 1.5 ms (1.5 ms to 1.8 ms) | 1.5 ms (1.3 ms to 1.6 ms) |
@@ -453,7 +453,7 @@ The ranges are the medians of the 4 runs. The slowest save of each run took 4, 3
 
 #### Time to search every version
 
-| Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
+| Writing | Text | Versions | TTE | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
 | Someone writing | 10 KB | 100 | 0.64 ms (0.51 ms to 0.96 ms) | 0.87 ms (0.6 ms to 1 ms) | 0.24 ms (0.2 ms to 0.41 ms) | 0.27 ms (0.24 ms to 0.41 ms) |
 | Someone writing | 10 KB | 1,000 | 3.5 ms (3.3 ms to 4.9 ms) | 6.8 ms (6.6 ms to 8 ms) | 1.3 ms (1.2 ms to 1.8 ms) | 1.4 ms (1.3 ms to 1.5 ms) |
@@ -476,7 +476,7 @@ The ranges are the medians of the 4 runs. The slowest save of each run took 4, 3
 
 #### The history as a file
 
-| Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
+| Writing | Text | Versions | TTE | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
 | Someone writing | 10 KB | 100 | 99.3 KB | 1 MB | 12.7 KB | 12.7 KB |
 | Someone writing | 10 KB | 1,000 | 970 KB | 12.1 MB | 38.4 KB | 148 KB |
@@ -499,7 +499,7 @@ The ranges are the medians of the 4 runs. The slowest save of each run took 4, 3
 
 #### Letters a comparison marks as changed
 
-| Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
+| Writing | Text | Versions | TTE | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
 | Someone writing | 10 KB | 100 | 278 | 278 | 278 | 278 |
 | Someone writing | 10 KB | 1,000 | 3,728 | 5,150 | 5,150 | 5,150 |
@@ -522,7 +522,7 @@ The ranges are the medians of the 4 runs. The slowest save of each run took 4, 3
 
 #### The history compressed with gzip, which remembers 32 KB
 
-| Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
+| Writing | Text | Versions | TTE | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
 | Someone writing | 10 KB | 100 | 22.9 KB | 12.6 KB | 5.5 KB | 5.5 KB |
 | Someone writing | 10 KB | 1,000 | 192 KB | 93.9 KB | 14.7 KB | 21.3 KB |
@@ -545,7 +545,7 @@ The ranges are the medians of the 4 runs. The slowest save of each run took 4, 3
 
 #### The history compressed with brotli, which remembers 16 MB here
 
-| Writing | Text | Versions | Rootline | Full copies | List of changes | Changes + copy every 100 |
+| Writing | Text | Versions | TTE | Full copies | List of changes | Changes + copy every 100 |
 |---|---:|---:|---:|---:|---:|---:|
 | Someone writing | 10 KB | 100 | 19.9 KB | 5.1 KB | 5.2 KB | 5.2 KB |
 | Someone writing | 10 KB | 1,000 | 168 KB | 12.4 KB | 13.7 KB | 14.6 KB |
