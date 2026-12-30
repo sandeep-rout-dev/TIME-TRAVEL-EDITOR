@@ -10,7 +10,7 @@
  */
 import { type History } from '../history.ts'
 import { Project, type ProjectOptions } from '../project.ts'
-import { CorruptDocumentError, importHistory } from './codec.ts'
+import { CorruptDocumentError, importHistory, type NodeRecord } from './codec.ts'
 import { done, finished, openDatabase, range } from './db.ts'
 import { exportProject, importProject, isProjectFile, loadProject, type LoadedProject, type ProjectBatch, type ProjectReport, type ProjectSnapshot, ProjectWriter, type StoredFile } from './project-codec.ts'
 import { type DocMeta, DocumentStore, MissingDocumentError } from './store.ts'
@@ -46,7 +46,19 @@ interface FileRow extends Omit<StoredFile, 'nodes' | 'versions'> {
 export type ProjectInfo = Pick<ProjectMeta, 'entries' | 'files' | 'paths'>
 
 const PATHS_SHOWN = 5
-const ALL = ['projects', 'files', 'entries', 'nodes', 'versions', 'quarantine', 'docs']
+const ALL = ['projects', 'files', 'entries', 'nodes', 'packs', 'versions', 'quarantine', 'docs']
+/** So that one damaged record cannot cost much. */
+const MOST_IN_PACK = 500
+/** Packs of one file after which cleaning up joins them. */
+const MANY = 20
+interface Pack { doc: string; first: number; nodes: NodeRecord[] }
+const inPacks = (doc: string, nodes: readonly NodeRecord[]) =>
+  Array.from({ length: Math.ceil(nodes.length / MOST_IN_PACK) }, (_, i): Pack => {
+    const some = nodes.slice(i * MOST_IN_PACK, (i + 1) * MOST_IN_PACK)
+    return { doc, first: some[0]!.id, nodes: some }
+  })
+const unpacked = (packs: readonly unknown[]) => packs.flatMap((p): unknown[] => { const { nodes } = Object(p) as { nodes?: unknown }; return Array.isArray(nodes) ? nodes : [] })
+
 const docOf = (project: string, file: number) => `${project}/${file}`
 /** "/" is followed by "0", so this covers every file of a project. */
 const filesOf = (project: string) => IDBKeyRange.bound([`${project}/`], [`${project}0`])
@@ -104,24 +116,26 @@ export class ProjectStore {
   }
 
   async load(id: string, options: ProjectOptions = {}): Promise<{ project: Project; report: ProjectReport; meta: ProjectMeta }> {
-    const tx = this.db.transaction(['projects', 'files', 'entries', 'nodes', 'versions'])
+    const tx = this.db.transaction(['projects', 'files', 'entries', 'nodes', 'packs', 'versions'])
     const ok = finished(tx)
     const get = tx.objectStore('projects').get(id) as IDBRequest<ProjectMeta | undefined>
     const entries = tx.objectStore('entries').getAll(range(id))
     const rows = tx.objectStore('files').getAll(range(id)) as IDBRequest<FileRow[]>
-    const parts: [FileRow, IDBRequest<unknown[]>, IDBRequest<unknown[]>][] = []
+    const parts: { row: FileRow; nodes: IDBRequest<unknown[]>; packs: IDBRequest<unknown[]>; versions: IDBRequest<unknown[]> }[] = []
     rows.onsuccess = () => {
       for (const row of rows.result) {
-        if (typeof row.doc === 'string') parts.push([row, tx.objectStore('nodes').getAll(range(row.doc)), tx.objectStore('versions').getAll(range(row.doc))])
+        if (typeof row.doc !== 'string') continue
+        const [nodes, packs, versions] = ['nodes', 'packs', 'versions'].map((s) => tx.objectStore(s).getAll(range(row.doc))) as [IDBRequest<unknown[]>, IDBRequest<unknown[]>, IDBRequest<unknown[]>]
+        parts.push({ row, nodes, packs, versions })
       }
     }
     await ok
     const meta = get.result
     if (!meta) return this.loadOld(id, options)
-    const files = parts.map(([row, nodes, versions]): StoredFile => ({ ...row, nodes: nodes.result, versions: versions.result }))
+    const files = parts.map(({ row, nodes, packs, versions }): StoredFile => ({ ...row, nodes: [...nodes.result, ...unpacked(packs.result)], versions: versions.result }))
     const loaded = loadProject({ files, entries: entries.result, head: meta.head, lineNames: meta.lineNames }, options)
     const { project, writer, report } = loaded
-    const docs = new Map(parts.map(([row]) => [row.id, row.doc]))
+    const docs = new Map(parts.map(({ row }) => [row.id, row.doc]))
     if (report.dropped > 0 || report.files.length > 0) await this.setAside(meta, loaded, files, entries.result, docs)
     this.known.set(project, writer)
     return { project, report, meta }
@@ -158,7 +172,7 @@ export class ProjectStore {
       const doc = docs.get(file) ?? docOf(id, file)
       tx.objectStore('versions').delete(IDBKeyRange.bound([doc, kept], [doc, Infinity]))
       if (kept > 0) continue // its row still holds: node numbers only go up
-      tx.objectStore('nodes').delete(range(doc))
+      for (const s of ['nodes', 'packs']) tx.objectStore(s).delete(range(doc))
       tx.objectStore('files').put({ project: id, id: file, doc, maxLeaf: project.history(file).maxLeaf, nextNodeId: 0, lost: true } satisfies FileRow)
     }
     const projects = tx.objectStore('projects')
@@ -189,7 +203,7 @@ export class ProjectStore {
 
   /** Writes a batch collected elsewhere, by a writer that started from `snapshot`. Confirm it there once this resolves. */
   async writeBatch(id: string, batch: ProjectBatch, info: ProjectInfo, created?: { title: string; createdAt: number }): Promise<void> {
-    const tx = this.db.transaction(['projects', 'files', 'entries', 'nodes', 'versions', 'docs'], 'readwrite')
+    const tx = this.db.transaction(['projects', 'files', 'entries', 'packs', 'versions', 'docs'], 'readwrite')
     const ok = finished(tx)
     let failure: unknown
     const attempt = (step: () => void) => {
@@ -229,7 +243,7 @@ export class ProjectStore {
   }
 
   private putFile(tx: IDBTransaction, id: string, doc: string, { file, maxLeaf, batch }: ProjectBatch['files'][number]): void {
-    for (const n of batch.nodes) tx.objectStore('nodes').put({ doc, ...n })
+    for (const p of inPacks(doc, batch.nodes)) tx.objectStore('packs').put(p)
     for (const v of batch.versions) tx.objectStore('versions').put({ doc, ...v })
     tx.objectStore('files').put({ project: id, id: file, doc, maxLeaf, nextNodeId: batch.nextNodeId } satisfies FileRow)
   }
@@ -263,7 +277,7 @@ export class ProjectStore {
     const ok = finished(tx)
     for (const name of ['projects', 'docs']) tx.objectStore(name).delete(id)
     for (const name of ['files', 'entries']) tx.objectStore(name).delete(range(id))
-    for (const name of ['nodes', 'versions']) {
+    for (const name of ['nodes', 'packs', 'versions']) {
       tx.objectStore(name).delete(range(id)) // a converted document keeps its text here
       tx.objectStore(name).delete(filesOf(id))
     }
@@ -275,14 +289,15 @@ export class ProjectStore {
 
   /**
    * Deletes stored nodes that no version uses any more; saving while someone types leaves
-   * some. Nodes written since are left alone: their numbers are above the ones known here.
+   * some. Joins the small packs of many saves. Nodes written since the project was loaded
+   * here are left alone: their numbers are above the ones known. Returns how many nodes went.
    */
   async prune(id: string, project: Project): Promise<number> {
     const known = this.known.get(project)
     if (!known) throw new RangeError('this project was not loaded from this store')
-    const tx = this.db.transaction(['nodes', 'files'], 'readwrite')
+    const tx = this.db.transaction(['nodes', 'packs', 'files'], 'readwrite')
     const ok = finished(tx)
-    const store = tx.objectStore('nodes')
+    const [single, packs] = [tx.objectStore('nodes'), tx.objectStore('packs')]
     let removed = 0
     const rows = tx.objectStore('files').getAll(range(id)) as IDBRequest<FileRow[]>
     rows.onsuccess = () => {
@@ -290,13 +305,18 @@ export class ProjectStore {
         const writer = known.stored().get(file)
         if (!writer) continue
         const live = writer.liveNodeIds()
-        const keys = store.getAllKeys(IDBKeyRange.bound([doc, -Infinity], [doc, writer.nextNodeId], false, true))
-        keys.onsuccess = () => {
-          for (const key of keys.result) {
-            if (live.has((key as [string, number])[1])) continue
-            store.delete(key)
-            removed++
-          }
+        const seen = IDBKeyRange.bound([doc, -Infinity], [doc, writer.nextNodeId], false, true)
+        const alone = single.getAll(seen) as IDBRequest<(NodeRecord & { doc: string })[]>
+        const packed = packs.getAll(seen) as IDBRequest<Pack[]>
+        packed.onsuccess = () => {
+          const all = [...alone.result.map(({ doc: _, ...n }) => n), ...unpacked(packed.result) as NodeRecord[]]
+          const kept = all.filter((n) => live.has(n.id)).sort((a, b) => a.id - b.id)
+          // Only a file of which every needed node is in hand is written anew.
+          if (kept.length !== live.size || (kept.length === all.length && alone.result.length === 0 && packed.result.length <= Math.max(MANY, kept.length / MOST_IN_PACK * 2))) return
+          removed += all.length - kept.length
+          single.delete(seen)
+          packs.delete(seen)
+          for (const p of inPacks(doc, kept)) packs.put(p)
         }
       }
     }
@@ -313,11 +333,12 @@ export class ProjectStore {
   async rescued(id: string): Promise<string> {
     const aside = await this.old.quarantined(id)
     if (aside.length > 0) return JSON.stringify(aside)
-    const tx = this.db.transaction(['files', 'entries', 'nodes', 'versions'])
+    const tx = this.db.transaction(['files', 'entries', 'nodes', 'packs', 'versions'])
     const all = (s: string) => done(tx.objectStore(s).getAll(range(id)))
     const inside = (s: string) => done(tx.objectStore(s).getAll(filesOf(id)))
-    const [files, entries, oldNodes, oldVersions, nodes, versions] = await Promise.all([all('files'), all('entries'), all('nodes'), all('versions'), inside('nodes'), inside('versions')])
-    return JSON.stringify({ files, entries, nodes: [...oldNodes, ...nodes], versions: [...oldVersions, ...versions] })
+    const [files, entries, ...rest] = await Promise.all([all('files'), all('entries'), all('nodes'), inside('nodes'), all('packs'), inside('packs'), all('versions'), inside('versions')])
+    const [nodesA, nodesB, packsA, packsB, versionsA, versionsB] = rest as [unknown[], unknown[], unknown[], unknown[], unknown[], unknown[]]
+    return JSON.stringify({ files, entries, nodes: [...nodesA, ...nodesB], packs: [...packsA, ...packsB], versions: [...versionsA, ...versionsB] })
   }
 
   async exportJson(id: string): Promise<string> {

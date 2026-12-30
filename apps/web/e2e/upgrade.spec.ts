@@ -42,7 +42,7 @@ test('old documents are still there after the database is upgraded', async ({ pa
   await page.reload()
   await expect(page.locator('.cm-content')).toContainText('More.')
   const db = await page.evaluate(async () => (await indexedDB.databases()).find((d) => d.name === 'rootline')?.version)
-  expect(db).toBe(2)
+  expect(db).toBe(3)
 })
 
 test('an old tab that is still open is named as the reason, and its documents are safe', async ({ page, context }) => {

@@ -9,10 +9,13 @@
  *   projects    { id, … }        – one per project
  *   files       key [project, id] – which `doc` holds a file's nodes and versions
  *   entries     key [project, id] – the project's history
+ * Since version 3:
+ *   packs       key [doc, first] – the nodes that one save added to a file, together. Thousands
+ *                 of small records are slow to read. Nodes written singly before are still read.
  *
  * An upgrade only ever adds stores, so what older versions wrote stays as it is.
  */
-const DB_VERSION = 2
+const DB_VERSION = 3
 
 export class StorageBlockedError extends Error {
   override name = 'StorageBlockedError'
@@ -60,6 +63,7 @@ export function openDatabase(factory: IDBFactory, name: string, patience = 15_00
         db.createObjectStore('files', { keyPath: ['project', 'id'] })
         db.createObjectStore('entries', { keyPath: ['project', 'id'] })
       }
+      if (oldVersion < 3) db.createObjectStore('packs', { keyPath: ['doc', 'first'] })
     }
     req.onblocked = () => giveUp('an older version of this site is open in another tab. Close that tab, then reload this page')
     req.onerror = () => {

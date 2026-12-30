@@ -20,7 +20,7 @@ const now = () => time
 async function raw(factory: IDBFactory) {
   return got(factory.open('rootline'))
 }
-async function dump(factory: IDBFactory, stores = ['docs', 'nodes', 'versions', 'projects', 'files', 'entries', 'quarantine']) {
+async function dump(factory: IDBFactory, stores = ['docs', 'nodes', 'packs', 'versions', 'projects', 'files', 'entries', 'quarantine']) {
   const db = await raw(factory)
   const out: Record<string, unknown[]> = {}
   for (const s of stores) out[s] = await got(db.transaction(s).objectStore(s).getAll())
@@ -125,7 +125,7 @@ describe('saving and opening', () => {
     p.create('e.js')
     await store.remove(id)
     await expect(store.save(id, p)).rejects.toThrow(MissingDocumentError)
-    expect((await dump(factory)).nodes).toEqual([])
+    expect((await dump(factory)).packs).toEqual([])
   })
 
   test('cleaning up removes pieces no version uses, and nothing else', async () => {
@@ -281,6 +281,22 @@ describe('documents written by Rootline 1.0', () => {
     expect((await dump(factory)).nodes).toEqual([])
   })
 
+  test('one that was converted survives cleaning up, and one that was only opened is not touched by it', async () => {
+    const { factory, db } = await oldDatabase()
+    db.close()
+    const s = await reopen(factory)
+    const before = await dump(factory)
+    const { project: p } = await s.load(expected.id)
+    await s.prune(expected.id, p)
+    expect(await dump(factory)).toEqual(before)
+    p.edit(0, [{ from: 0, to: 0, text: 'New: ' }])
+    await s.save(expected.id, p)
+    await s.prune(expected.id, p)
+    const { project: q } = await (await reopen(factory)).load(expected.id)
+    expect(everything(q)).toEqual(everything(p))
+    expect(expected.texts.map((_, id) => q.text(0, id))).toEqual(expected.texts)
+  })
+
   test('can be renamed and removed without being opened', async () => {
     const { factory, db } = await oldDatabase()
     db.close()
@@ -309,8 +325,75 @@ describe('documents written by Rootline 1.0', () => {
     expect(await s.list()).toHaveLength(2)
     s.close()
     // The two opens that were given up must not hold the database when their turn came.
-    const next = factory.open('rootline', 3)
+    const next = factory.open('rootline', 4)
     await expect(new Promise((ok, fail) => { next.onsuccess = () => ok('open'); next.onblocked = () => fail(new Error('blocked')) })).resolves.toBe('open')
+  })
+})
+
+describe('packs', () => {
+  type Pack = { doc: string; first: number; nodes: { id: number }[] }
+  const packs = async (factory: IDBFactory) => (await dump(factory)).packs as Pack[]
+
+  test('one save adds one record for each file, and large ones are divided', async () => {
+    const { factory, store, id, p } = await sample()
+    expect((await dump(factory)).nodes).toEqual([])
+    const before = (await packs(factory)).length
+    p.edit(0, [{ from: 0, to: 0, text: 'x'.repeat(5000) }])
+    await store.save(id, p)
+    expect((await packs(factory)).length).toBe(before + 1)
+    const big = await store.create('Big', [['big.txt', 'word '.repeat(60_000)]])
+    const own = (await packs(factory)).filter((k) => k.doc === `${big.id}/0`)
+    expect(own.length).toBeGreaterThan(1)
+    for (const k of own) expect(k.nodes.length).toBeLessThanOrEqual(500)
+    expect((await (await reopen(factory)).load(big.id)).project.text(0)).toBe('word '.repeat(60_000))
+  })
+
+  test('cleaning up joins the small packs of many saves', async () => {
+    const { factory, store, id, p } = await sample()
+    for (let i = 0; i < 60; i++) {
+      p.edit(0, [{ from: 0, to: 0, text: `${i} pasted;` }])
+      await store.save(id, p)
+    }
+    const count = async () => (await packs(factory)).filter((k) => k.doc === `${id}/0`).length
+    expect(await count()).toBeGreaterThan(60)
+    const { project: q } = await store.load(id)
+    // A save from the page while the worker still remembers the older state.
+    p.edit(0, [{ from: 0, to: 0, text: 'late' }])
+    await store.save(id, p)
+    await store.prune(id, q)
+    expect(await count()).toBeLessThan(4)
+    expect(everything((await (await reopen(factory)).load(id)).project)).toEqual(everything(p))
+  })
+
+  test('a damaged pack costs only the versions that need it', async () => {
+    const { factory, store, id, p } = await sample()
+    p.checkout(5)
+    p.edit(0, [{ from: 0, to: 0, text: 'pasted ' }])
+    await store.save(id, p)
+    const last = (await packs(factory)).filter((k) => k.doc === `${id}/0`).at(-1)!
+    await change(factory, 'packs', (s) => { s.put({ ...last, nodes: 'junk' }) })
+    const { project: q, report } = await (await reopen(factory)).load(id)
+    expect(report.files).toMatchObject([{ file: 0, kept: 3, dropped: 1 }])
+    expect(state(q, 5)).toEqual(state(p, 5))
+  })
+
+  test('a project written before there were packs opens, and goes on in packs', async () => {
+    const { factory, id, p } = await sample()
+    // As version 2 had it: every piece on its own.
+    const all = await packs(factory)
+    await change(factory, 'nodes', (s) => { for (const k of all) for (const n of k.nodes) s.put({ doc: k.doc, ...n }) })
+    await change(factory, 'packs', (s) => { s.clear() })
+    const s = await reopen(factory)
+    const { project: q, report } = await s.load(id)
+    expect([report.files, everything(q)]).toEqual([[], everything(p)])
+    q.edit(0, [{ from: 0, to: 0, text: '/' }])
+    await s.save(id, q)
+    await s.prune(id, q)
+    expect([(await packs(factory)).length, (await dump(factory)).nodes]).toEqual([3, []]) // one for each file
+    expect(everything((await (await reopen(factory)).load(id)).project)).toEqual(everything(q))
+    await s.remove(id)
+    const left = await dump(factory)
+    expect([left.nodes, left.packs, left.versions]).toEqual([[], [], []])
   })
 })
 
