@@ -59,7 +59,7 @@ export function planProjectMerge(p: Project, ours: number, theirs: number): Proj
       const version = side('version')
       if (path === undefined) f.name = { ours: mine.path, theirs: other.path }
       else f.path = path
-      if (version === undefined) f.text = planMerge(p.history(file), mine.version, other.version, was?.version)
+      if (version === undefined) f.text = planMerge(p.history(file), mine.version, other.version, was?.version, { lines: true })
       else f.version = version
       if (path === mine.path && version === mine.version) continue
     }

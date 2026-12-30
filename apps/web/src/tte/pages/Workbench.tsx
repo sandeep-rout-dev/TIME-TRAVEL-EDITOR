@@ -11,7 +11,7 @@ import { type Command, type Keys, keysFor, matches } from '../../features/comman
 import { useWide } from '../../ui/basic.tsx'
 import { Menu, MenuItem, Notice, Tip } from '../../ui/index.tsx'
 import { Compare, type Ends } from '../compare/Compare.tsx'
-import { type Choices, Merge } from '../compare/Merge.tsx'
+import { type Choices, finished, Merge } from '../compare/Merge.tsx'
 import { projects } from '../engine/client.ts'
 import { ProjectSession } from '../engine/session.ts'
 import { languageOf } from '../editor/languages.ts'
@@ -198,10 +198,10 @@ function Workbench({ workspace }: { workspace: Workspace }) {
   const saveAside = async () => download(`${title} set aside.json`, await projects().rescued(session.id), 'application/json')
 
   // ------------------------------------------------------------ time
-  const goLive = () => {
+  const goLive = (focus = true) => {
     stopPlaying()
     workspace.live()
-    workspace.focus()
+    if (focus) workspace.focus()
   }
   const branch = (entry: number) => {
     stopPlaying()
@@ -241,7 +241,7 @@ function Workbench({ workspace }: { workspace: Workspace }) {
     setPhoneView('code')
   }
   const carryOut = () => {
-    workspace.act((p) => p.merge(plan!, made))
+    workspace.act((p) => p.merge(plan!, finished(plan!, made)))
     setMode('write')
     setToast({ text: `Merged ${project.lineName(project.lineOf(plan!.theirs))}.`, undo: true })
     workspace.focus()
@@ -277,7 +277,7 @@ function Workbench({ workspace }: { workspace: Workspace }) {
     { id: 'back', title: 'Look one change back', keys: KEYS.back, enabled: () => open && mode !== 'merge', run: () => { const to = steps.go(at, -1); if (to !== null) move(to) } },
     { id: 'forward', title: 'Look one change forward', keys: KEYS.forward, enabled: () => open && mode !== 'merge', run: () => { const to = steps.go(at, 1); if (to !== null) move(to) } },
     { id: 'play', title: player.playing ? 'Stop playing' : 'Play the history', enabled: () => open && project.size > 1, run: () => player.play(player.playing ? 0 : 1) },
-    { id: 'live', title: 'Back to live', enabled: () => viewing !== null, run: goLive },
+    { id: 'live', title: 'Back to live', enabled: () => viewing !== null, run: () => goLive() },
     { id: 'newest', title: 'Work on the newest step', enabled: () => writable && head !== project.size - 1, run: () => branch(project.size - 1) },
     { id: 'restore', title: 'Restore the moment shown', enabled: () => writable && viewing !== null, run: () => restore(shown) },
     { id: 'branch', title: 'Branch from the moment shown', enabled: () => writable && viewing !== null, run: () => branch(shown) },
@@ -338,6 +338,7 @@ function Workbench({ workspace }: { workspace: Workspace }) {
   const renameNow = useStable(rename)
   const removeNow = useStable(remove)
   const addNow = useStable(run('add'))
+  const lookNow = useStable((entry: number) => { stopPlaying(); setMode('write'); look(entry); setPhoneView('code') })
 
   if (phase === 'missing') return <Stuck title="This project isn’t on this device">It may have been deleted, or made in another browser. TTE keeps projects only where they were made.</Stuck>
   if (phase === 'unreadable' || phase === 'blocked') {
@@ -427,7 +428,7 @@ function Workbench({ workspace }: { workspace: Workspace }) {
               <button type="button" className="b small main" disabled={!writable} onClick={() => restore(viewing.entry)}>Restore</button>
               <button type="button" className="b small" onClick={() => compare()}>Compare</button>
               <button type="button" className="b small" disabled={!writable} onClick={() => branch(viewing.entry)}>Branch from here</button>
-              <button type="button" className="b small" onClick={goLive}>Back to live</button>
+              <button type="button" className="b small" onClick={() => goLive()}>Back to live</button>
             </div>
           )}
         workspace={workspace} project={project} share={settings.share}
@@ -446,7 +447,7 @@ function Workbench({ workspace }: { workspace: Workspace }) {
           <Grip left label="Width of the history panel" value={settings.info} limits={LIMITS.info} step={-16} onChange={(v) => changeSettings({ info: v })} read={(x) => innerWidth - x} />
           <HistoryPanel
             project={project} steps={steps} shown={shown} head={head} writable={writable} tab={tab} onTab={setTab}
-            onLook={(entry) => { stopPlaying(); setMode('write'); look(entry); setPhoneView('code') }}
+            onLook={lookNow}
             onSnapshot={(entry) => ask({ what: 'snapshot', entry })} onUnname={(entry) => { project.unbookmark(entry); session.changed() }}
             onRenameLine={(line) => ask({ what: 'line', line })} onWork={branch} onMerge={merge} onCompare={compare}
           />
@@ -454,7 +455,7 @@ function Workbench({ workspace }: { workspace: Workspace }) {
       )}
       {open && (settings.timeOpen || !wide) && (
         <Timeline
-          project={project} steps={steps} shown={at} head={head} onLook={move} onLive={() => (mode === 'compare' ? move(head) : goLive())}
+          project={project} steps={steps} shown={at} head={head} onLook={move} onLive={() => (mode === 'compare' ? move(head) : goLive(false))}
           file={active === null ? null : { file: active, name: pathOf(project, active, shown).split('/').at(-1)! }} only={only} onOnly={setOnly}
           playing={player.playing} onPlay={player.play} speed={player.speed} onSpeed={player.faster}
           tags={mode === 'compare' ? [{ entry: ends.a, text: 'A' }, { entry: ends.b, text: 'B' }] : undefined}

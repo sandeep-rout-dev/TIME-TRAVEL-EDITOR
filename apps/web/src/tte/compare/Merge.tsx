@@ -5,6 +5,16 @@ import { plural } from '../../engine/app.ts'
 
 export type Choices = ReadonlyMap<number, FileChoice>
 
+/** The choices as the merge needs them: whole lines, so a text of one's own ends like the lines it replaces. */
+export const finished = (plan: ProjectMergePlan, choices: Choices): Choices => new Map([...choices].map(([file, c]) => {
+  const conflicts = plan.files.find((f) => f.file === file)?.text?.conflicts
+  const text = c.text?.map((r, i) => {
+    const k = conflicts?.[i]
+    return r && typeof r === 'object' && r.text && !r.text.endsWith('\n') && k && (k.ours || k.theirs).endsWith('\n') ? { text: `${r.text}\n` } : r
+  })
+  return [file, text ? { ...c, text } : c]
+}))
+
 /** What a merge brings, file by file, and the questions it leaves. */
 export function Merge({ project, plan, branches, onBranch, choices, onChoices, onMerge, onClose }: {
   project: Project; plan: ProjectMergePlan | null
@@ -59,11 +69,11 @@ function FileCard({ f, ours, theirs, choice, onChoice }: { f: FileMerge; ours: s
         return (
           <div key={i} className="conflict">
             <div className="two">
-              <figure className={now === 'ours' || now === 'both' ? 'on' : ''}><figcaption>{ours}, yours</figcaption><pre tabIndex={0}>{c.ours || <i>nothing here</i>}</pre></figure>
-              <figure className={now === 'theirs' || now === 'both' ? 'on' : ''}><figcaption>{theirs}</figcaption><pre tabIndex={0}>{c.theirs || <i>nothing here</i>}</pre></figure>
+              <figure className={now === 'ours' || now === 'both' ? 'on' : ''}><figcaption>{ours}, yours</figcaption><pre tabIndex={0}>{c.ours.replace(/\n$/, '') || <i>nothing here</i>}</pre></figure>
+              <figure className={now === 'theirs' || now === 'both' ? 'on' : ''}><figcaption>{theirs}</figcaption><pre tabIndex={0}>{c.theirs.replace(/\n$/, '') || <i>nothing here</i>}</pre></figure>
             </div>
             <Pick legend={`Place ${i + 1} of ${f.text!.conflicts.length}`} value={typeof now === 'object' && now ? 'own' : now ?? undefined}
-              onPick={(v) => pick(v === 'own' ? { text: c.ours } : v)} options={[['ours', 'Keep yours'], ['theirs', 'Take theirs'], ['both', 'Keep both'], ['own', 'Write it yourself']]} />
+              onPick={(v) => pick(v === 'own' ? { text: c.ours || c.theirs } : v)} options={[['ours', 'Keep yours'], ['theirs', 'Take theirs'], ['both', 'Keep both'], ['own', 'Write it yourself']]} />
             {typeof now === 'object' && now && <textarea className="field" aria-label="Your own text for this place" rows={Math.min(12, now.text.split('\n').length + 1)} value={now.text} spellCheck={false} onChange={(e) => pick({ text: e.target.value })} />}
           </div>
         )

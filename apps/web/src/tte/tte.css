@@ -211,7 +211,7 @@ kbd { font: 400 11px var(--font-mono); color: var(--mute); }
 .ctl { display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 8px 0 12px; }
 .ctl .right { display: flex; align-items: center; margin-left: auto; }
 .ctl .speed { grid-auto-flow: column; width: auto; padding: 0 8px; gap: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
-.ctl .now { overflow: hidden; margin-left: 12px; color: var(--soft); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.ctl .now { position: relative; overflow: hidden; margin-left: 12px; color: var(--soft); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .ctl .now b { margin-right: 6px; color: var(--violet); font-weight: 500; }
 .time.past .now b { color: var(--time); }
 .line { overflow: auto hidden; cursor: ew-resize; outline-offset: -2px; scrollbar-width: none; touch-action: none; user-select: none; }

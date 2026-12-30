@@ -10,7 +10,8 @@ const saved = async (page: Page) => {
   await expect(save(page)).toHaveText('Saved on this device')
 }
 const row = (page: Page, name: string) => page.getByRole('treeitem', { name, exact: true })
-const tabs = (page: Page) => page.getByRole('tab').allTextContents()
+const open = (page: Page) => page.getByRole('tablist', { name: 'Open files' }).getByRole('tab')
+const tabs = (page: Page) => open(page).allTextContents()
 const editor = (page: Page, i = 0) => page.locator('.cm-content').nth(i)
 const code = (page: Page, i = 0) => editor(page, i).evaluate((el) => [...el.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\n'))
 
@@ -230,8 +231,8 @@ test('a document from Rootline opens here with its history', async ({ page }) =>
   await page.goto('/next')
   await page.getByRole('link', { name: 'Harbour, late' }).click()
   await expect(editor(page)).toContainText('The tide came in')
-  await expect(page.getByRole('tab')).toHaveText('Harbour, late.txt')
-  await expect(page.locator('footer')).toContainText('12 changes')
+  await expect(open(page)).toHaveText('Harbour, late.txt')
+  await expect(page.locator('footer')).toContainText('12 steps')
   await editor(page).click()
   await page.keyboard.press('Control+z')
   expect(await code(page)).not.toContain('So I looked.')
@@ -271,7 +272,7 @@ test('a tab is closed with its button, the Delete key or a shortcut', async ({ p
   await page.getByTitle('Close src/index.js').click()
   await page.getByRole('tab', { name: 'README.md' }).focus()
   await page.keyboard.press('Delete')
-  await expect(page.getByRole('tab')).toHaveText(['queue.js'])
+  await expect(open(page)).toHaveText(['queue.js'])
   await editor(page).click()
   await page.keyboard.press('Alt+w')
   await expect(page.getByText('No file is open.')).toBeVisible()
@@ -291,7 +292,7 @@ test('renaming from the menu selects the name without its ending', async ({ page
 
 test('the panel is resized and hidden, and stays so', async ({ page }) => {
   await openSample(page)
-  const side = page.getByRole('complementary')
+  const side = page.getByRole('complementary', { name: 'Files' })
   const width = async () => (await side.boundingBox())!.width
   const before = await width()
   await page.getByRole('separator', { name: 'Width of the side panel' }).press('ArrowRight')

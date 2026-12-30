@@ -95,12 +95,13 @@ export const Explorer = memo(function Explorer({ files, absent, badges, active, 
               key={row.path} role="treeitem" className="row" data-path={row.path} tabIndex={row === current ? 0 : -1}
               aria-level={row.depth + 1} aria-posinset={row.place} aria-setsize={row.of} aria-selected={row.kind === 'file' && row.file === active}
               {...(row.kind === 'folder' && { 'aria-expanded': row.open })}
-              aria-label={row.name} onKeyDown={(e) => onKey(e, row)} onClick={() => press(row)}
+              aria-label={row.kind === 'file' && badges?.has(row.file) ? `${row.name}, ${badges.get(row.file)}` : row.name} onKeyDown={(e) => onKey(e, row)} onClick={() => press(row)}
             >
               <span className="name" style={{ paddingLeft: 8 + row.depth * 14 }}>
                 {row.kind === 'folder' ? (row.open ? <ChevronDown size={14} /> : <ChevronRight size={14} />) : <FileCode size={14} className="flex-none" />}
                 <span>{row.name}</span>
               </span>
+              {' '}
               {row.kind === 'file' && badges?.has(row.file) && <em>{badges.get(row.file)}</em>}
               {writable && (
                 <span onClick={(e) => e.stopPropagation()}>

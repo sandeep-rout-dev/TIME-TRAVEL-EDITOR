@@ -38,6 +38,8 @@ test('the pointer finds the nearest step on the row it is over, and the main lin
   expect(nearest(l, l.points[1]!.x, 1)).toBe(l.points[1]!.group.last)
   expect(nearest(l, heap.x + 1, 1)).toBe(heap.group.last)
   expect([nearest(l, -50, 0), nearest(l, 5000, 0)]).toEqual([0, 11])
+  // Far right of the end of heap, its row is empty: the main line goes on there.
+  expect(nearest(l, l.points.at(-1)!.x, 1)).toBe(11)
 })
 
 test('single steps lie between the points', () => {

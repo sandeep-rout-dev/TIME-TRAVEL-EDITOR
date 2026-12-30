@@ -178,9 +178,9 @@ export interface Region {
  * do not apply between them, so that side goes through the general `diff` instead. Changes that overlap or touch form one
  * region; between regions the three texts are identical.
  */
-export function regions(h: History, base: number, a: number, b: number, opts: DiffOptions = {}): Region[] {
+export function regions(h: History, base: number, a: number, b: number, opts: DiffOptions = {}, compare?: (from: number, to: number) => Change[]): Region[] {
   const changesTo = (v: number) =>
-    base === v ? [] : h.isAncestor(base, v) ? ancestorChanges(h, base, v, opts) : diff(h, base, v, opts)
+    compare ? compare(base, v) : base === v ? [] : h.isAncestor(base, v) ? ancestorChanges(h, base, v, opts) : diff(h, base, v, opts)
   const ca = changesTo(a)
   const cb = changesTo(b)
   const all = [...ca.map((c) => ({ c, side: 0 })), ...cb.map((c) => ({ c, side: 1 }))]

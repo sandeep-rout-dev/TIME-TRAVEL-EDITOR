@@ -47,7 +47,8 @@ function Tabs({ workspace, project, pane, index, children }: { workspace: Worksp
   const files = visible !== null && !pane.tabs.includes(visible) ? [...pane.tabs, visible] : pane.tabs
   const paths = files.map((f) => pathOf(project, f, shown))
   const list = useRef<HTMLDivElement>(null)
-  useEffect(() => { list.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [visible])
+  // Asking where things are is slow while the timeline is dragged, and few tabs always fit.
+  useEffect(() => { if (files.length > 3) list.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [visible])
   const onKey = (e: KeyboardEvent, i: number) => {
     const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: files.length - 1 }[e.key]
     if (to !== undefined) {

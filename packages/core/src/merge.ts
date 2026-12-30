@@ -9,6 +9,7 @@
  */
 import { regions } from './diff.ts'
 import type { History } from './history.ts'
+import { lineChanges } from './lines.ts'
 
 /** Ranges in ours (a…) and theirs (b…), with the three texts. */
 export interface Conflict {
@@ -33,13 +34,14 @@ export interface MergePlan {
 /** How to settle one conflict: keep ours, take theirs, keep both (ours first), or new text. */
 export type Resolution = 'ours' | 'theirs' | 'both' | { text: string }
 
-/** `base` is given when a project knows better: a file may have been taken back to an older version on purpose. */
-export function planMerge(h: History, ours: number, theirs: number, base = h.mergeBase(ours, theirs)): MergePlan {
+/** `base` is given when a project knows better: a file may have been taken back to an older version on purpose.
+ * `lines`: judge whole lines, as code needs, instead of words. */
+export function planMerge(h: History, ours: number, theirs: number, base = h.mergeBase(ours, theirs), { lines = false } = {}): MergePlan {
   const a = h.version(ours).rope
   const b = h.version(theirs).rope
   const l = h.version(base).rope
   const plan: MergePlan = { base, ours, theirs, conflicts: [], takeTheirs: [] }
-  for (const r of regions(h, base, ours, theirs)) {
+  for (const r of regions(h, base, ours, theirs, {}, lines ? (from, to) => lineChanges(h, from, to) : undefined)) {
     const range = { aFrom: r.aFrom, aTo: r.aTo, bFrom: r.bFrom, bTo: r.bTo }
     if (!r.inA) plan.takeTheirs.push(range)
     else if (r.inB) {

@@ -47,6 +47,8 @@ interface Editor {
   version: number
   kept: Map<number, Kept>
   marked: boolean
+  /** Which settings the state on screen has, so that they are only sent when they differ. */
+  set: string
 }
 
 const access = new Compartment()
@@ -120,12 +122,14 @@ export class Workspace {
 
   /** Puts an editor into a pane of the page. Returns how to take it out again. */
   mount(pane: number, parent: HTMLElement): () => void {
-    const editor: Editor = { view: undefined as unknown as EditorView, file: null, version: 0, kept: new Map(), marked: false }
+    const editor: Editor = { view: undefined as unknown as EditorView, file: null, version: 0, kept: new Map(), marked: false, set: '' }
     editor.view = new EditorView({
       parent,
       state: EditorState.create(),
       dispatchTransactions: (trs, view) => {
         const edits = trs.filter((tr) => tr.docChanged && !tr.annotation(ours))
+        // The editors are read-only then; this is the second lock on the same door.
+        if (edits.length > 0 && !this.writable) return
         const { file } = editor
         for (const tr of file === null ? [] : edits) {
           this.project.edit(file!, changesOf(tr), tr.isUserEvent('input.type.compose') ? { composition: this.composition } : {})
@@ -157,7 +161,7 @@ export class Workspace {
 
   /** After the session became writable or stopped being so. */
   reconfigure(): void {
-    for (const e of this.editors) if (e?.file != null) e.view.dispatch({ effects: this.config(e.file) })
+    for (const e of this.editors) if (e?.file != null) this.configure(e, e.file)
   }
 
   // ------------------------------------------------------------ tabs and panes
@@ -260,8 +264,10 @@ export class Workspace {
   }
 
   focus(): void {
-    // A second pane is drawn after the layout changes.
-    setTimeout(() => this.editors[this.view.layout.focused]?.view.focus(), 0)
+    // At once, so that no key is lost. And again after drawing: the pane may be new or hidden still.
+    const take = () => { this.editors[this.view.layout.focused]?.view.focus() }
+    take()
+    setTimeout(take, 0)
   }
 
   /** Runs one of the editor's own commands, such as opening its find panel. */
@@ -343,8 +349,9 @@ export class Workspace {
 
   // ------------------------------------------------------------ keeping editors up to date
 
+  /** Whether edits are taken: this window holds the project, and the present is on screen. */
   get writable(): boolean {
-    return this.session.getView().phase === 'ready'
+    return this.session.getView().phase === 'ready' && this.view.viewing === null
   }
 
   private versionOf(file: number): number | undefined {
@@ -403,14 +410,16 @@ export class Workspace {
         editor.file = file
         editor.version = kept?.version ?? version
         editor.view.setState(kept?.state ?? this.state(file, version, i))
-        editor.view.dispatch({ effects: [...this.config(file), ...(kept?.scroll ? [kept.scroll] : [])] })
-        this.loadLanguage(file)
+        editor.set = kept ? '' : this.setting(file)
+        if (kept?.scroll) editor.view.dispatch({ effects: kept.scroll })
       }
       if (editor.version !== version) {
-        editor.view.dispatch(jump(this.project.history(file), editor.version, version))
+        // The marks belong to the old text, so they go together with it.
+        editor.view.dispatch({ ...jump(this.project.history(file), editor.version, version), effects: marking.reconfigure([]) })
+        editor.marked = false
         editor.version = version
       }
-      editor.view.dispatch({ effects: this.config(file) }) // it may have been renamed
+      this.configure(editor, file) // it may have been renamed
       this.mark(editor, file)
       this.loadLanguage(file)
     })
@@ -439,7 +448,8 @@ export class Workspace {
     if (editor.file === null) return
     if (editor.marked) editor.view.dispatch({ effects: marking.reconfigure([]) })
     editor.marked = false
-    editor.kept.set(editor.file, { state: editor.view.state, version: editor.version, scroll: editor.view.scrollSnapshot() })
+    // Files that are only passing by, while the past is on screen, leave nothing behind.
+    if (!this.view.viewing || this.view.layout.panes.some((p) => p.tabs.includes(editor.file!))) editor.kept.set(editor.file, { state: editor.view.state, version: editor.version, scroll: editor.view.scrollSnapshot() })
     editor.file = null
     editor.view.setState(EditorState.create({ extensions: EditorState.readOnly.of(true) }))
   }
@@ -462,14 +472,27 @@ export class Workspace {
     return this.project.version(this.shown).tree.get(file)?.path ?? ''
   }
 
-  private config(file: number): StateEffect<unknown>[] {
+  /** Everything that `config` depends on. */
+  private setting(file: number): string {
+    const path = this.pathOf(file)
+    return `${this.writable} ${this.wrap} ${loaded.has(languageOf(path).name)} ${path}`
+  }
+
+  private config(file: number): [Compartment, Extension][] {
     const path = this.pathOf(file)
     return [
-      access.reconfigure(EditorState.readOnly.of(!this.writable)),
-      wrapping.reconfigure(this.wrap ? EditorView.lineWrapping : []),
-      language.reconfigure(loaded.get(languageOf(path).name) ?? []),
-      name.reconfigure(EditorView.contentAttributes.of({ 'aria-label': `Code of ${path}` })),
+      [access, [EditorState.readOnly.of(!this.writable), EditorView.editable.of(this.writable)]],
+      [wrapping, this.wrap ? EditorView.lineWrapping : []],
+      [language, loaded.get(languageOf(path).name) ?? []],
+      [name, EditorView.contentAttributes.of({ 'aria-label': `Code of ${path}` })],
     ]
+  }
+
+  private configure(editor: Editor, file: number): void {
+    const next = this.setting(file)
+    if (editor.set === next) return
+    editor.set = next
+    editor.view.dispatch({ effects: this.config(file).map(([part, value]) => part.reconfigure(value)) })
   }
 
   private loadLanguage(file: number): void {
@@ -477,7 +500,7 @@ export class Workspace {
     if (!load || loaded.has(which)) return
     load().then((extension) => {
       loaded.set(which, extension)
-      for (const e of this.editors) if (e?.file != null) e.view.dispatch({ effects: this.config(e.file) })
+      for (const e of this.editors) if (e?.file != null) this.configure(e, e.file)
     }).catch(() => { /* without colours until the next file of this kind is opened */ })
   }
 
@@ -486,8 +509,8 @@ export class Workspace {
       doc: this.project.history(file).text(version),
       extensions: [
         setup,
-        access.of([]), wrapping.of([]), language.of([]), name.of([]), marking.of([]),
-        EditorView.contentAttributes.of({ spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
+        ...this.config(file).map(([part, value]) => part.of(value)), marking.of([]),
+        EditorView.contentAttributes.of({ tabindex: '0', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
         EditorView.domEventHandlers({
           compositionstart: () => { this.composition++ },
           keydown: (e) => {

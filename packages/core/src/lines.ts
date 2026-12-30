@@ -41,4 +41,40 @@ export function lineDiff(h: History, a: number, b: number, options?: DiffOptions
     Array.from({ length: to - from }, (_, i) => text.slice(starts[from + i], from + i + 1 < starts.length ? starts[from + i + 1]! - 1 : text.length))
   return near.flatMap((n) => (myers(linesOf(ta, sa, n.aFrom, n.aTo), linesOf(tb, sb, n.bFrom, n.bTo), 2000) ?? [{ aFrom: 0, aTo: n.aTo - n.aFrom, bFrom: 0, bTo: n.bTo - n.bFrom }])
     .map((k) => ({ aFrom: k.aFrom + n.aFrom, aTo: k.aTo + n.aFrom, bFrom: k.bFrom + n.bFrom, bTo: k.bTo + n.bFrom })))
+    .flatMap((k, i, all) => split(k, all[i + 1], (line) => linesOf(ta, sa, line, line + 1)[0], (line) => linesOf(tb, sb, line, line + 1)[0], sa.length))
+}
+
+/**
+ * A changed line followed by a new block often ends like the text after it: a bracket and an
+ * empty line. Then "this line changed, and a block was added further down" is as true as "this
+ * line became all of that", and much closer to what was done.
+ */
+function split(k: Hunk, next: Hunk | undefined, a: (line: number) => string | undefined, b: (line: number) => string | undefined, end: number): Hunk[] {
+  const [gone, come] = [k.aTo - k.aFrom, k.bTo - k.bFrom]
+  const paired = Math.min(gone, come)
+  if (paired === 0 || gone === come) return [k]
+  const longer = come > gone ? (i: number) => b(k.bFrom + i) : (i: number) => a(k.aFrom + i)
+  const most = Math.min(Math.abs(come - gone), (next?.aFrom ?? end) - k.aTo)
+  let same = 0
+  while (same < most && longer(paired + same) === a(k.aTo + same)) same++
+  if (same === 0) return [k]
+  return [
+    { aFrom: k.aFrom, aTo: k.aFrom + paired, bFrom: k.bFrom, bTo: k.bFrom + paired },
+    { aFrom: k.aFrom + paired + same, aTo: k.aTo + same, bFrom: k.bFrom + paired + same, bTo: k.bTo + same },
+  ]
+}
+
+/**
+ * `lineDiff` as places in the two texts, for merging code. Every line counts with the line
+ * break after it; at the end of a text without one, the break before it is taken instead.
+ */
+export function lineChanges(h: History, a: number, b: number): Hunk[] {
+  const [ta, tb] = [h.text(a), h.text(b)]
+  const [sa, sb] = [lineStarts(ta), lineStarts(tb)]
+  const at = (starts: readonly number[], text: string, line: number) => starts[line] ?? text.length + 1
+  return lineDiff(h, a, b).map((n) => {
+    const [aFrom, bFrom] = [at(sa, ta, n.aFrom), at(sb, tb, n.bFrom)]
+    const past = aFrom > ta.length || bFrom > tb.length ? 1 : 0
+    return { aFrom: aFrom - past, aTo: Math.min(ta.length, at(sa, ta, n.aTo) - past), bFrom: bFrom - past, bTo: Math.min(tb.length, at(sb, tb, n.bTo) - past) }
+  })
 }

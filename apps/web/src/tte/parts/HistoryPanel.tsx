@@ -1,6 +1,7 @@
 import type { Project } from '@rootline/core'
 import { Diamond, Ellipsis, GitBranch } from 'lucide-react'
-import { type KeyboardEvent, useMemo, useState } from 'react'
+import type { StepGroup } from '@rootline/core'
+import { type KeyboardEvent, memo, useMemo, useState } from 'react'
 import { plural } from '../../engine/app.ts'
 import { Menu, MenuItem } from '../../ui/index.tsx'
 import { moment } from '../format.ts'
@@ -52,19 +53,7 @@ export function HistoryPanel({ project, steps, shown, head, writable, tab, onTab
       <div className="scroll" role="tabpanel" id="history" aria-label={TABS.find(([k]) => k === tab)![1]} tabIndex={0}>
         {tab === 'changes' && <>
           <ol>
-            {chain.slice(0, most).map((g) => {
-              const name = project.version(g.last).label
-              const on = g === at
-              return (
-                <li key={g.first}>
-                  <button type="button" className={`ev ${on ? 'on' : ''}`} {...(on && { 'aria-current': 'true' })} onClick={() => onLook(g.last)}>
-                    <b>{describe(project, g)}</b><Lines steps={steps} group={g} />
-                    <small>{moment(g.to)}{g.file !== null && g.kind === 'edit' && <span className="path"> {pathOf(project, g.file)}</span>}</small>
-                    {name && <small className="snap"><Diamond size={10} fill="currentColor" />{name}</small>}
-                  </button>
-                </li>
-              )
-            })}
+            {chain.slice(0, most).map((g) => <Change key={g.first} project={project} steps={steps} g={g} on={g === at} onLook={onLook} />)}
           </ol>
           {chain.length > most && <button type="button" className="b small m-2" onClick={() => setMost(most + 200)}>Show earlier changes</button>}
         </>}
@@ -113,6 +102,16 @@ export function HistoryPanel({ project, steps, shown, head, writable, tab, onTab
   )
 }
 
-function Lines({ steps, group }: { steps: Steps; group: Parameters<Steps['lines']>[0] }) {
-  return <Count {...steps.lines(group)} />
-}
+/** Drawn once for each state of the history, so that a drag redraws two rows and not all of them. */
+const Change = memo(function Change({ project, steps, g, on, onLook }: { project: Project; steps: Steps; g: StepGroup; on: boolean; onLook(entry: number): void }) {
+  const name = project.version(g.last).label
+  return (
+    <li>
+      <button type="button" className={`ev ${on ? 'on' : ''}`} {...(on && { 'aria-current': 'true' })} onClick={() => onLook(g.last)}>
+        <b>{describe(project, g)}</b><Count {...steps.lines(g)} />
+        <small>{moment(g.to)}{g.file !== null && g.kind === 'edit' && <span className="path"> {pathOf(project, g.file)}</span>}</small>
+        {name && <small className="snap"><Diamond size={10} fill="currentColor" />{name}</small>}
+      </button>
+    </li>
+  )
+})

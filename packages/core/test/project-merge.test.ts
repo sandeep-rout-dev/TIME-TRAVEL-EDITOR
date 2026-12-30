@@ -43,10 +43,17 @@ describe('merging branches of a project', () => {
     const theirs = apart(p, () => { put(p, 0, 'two', 'mine') }, () => { put(p, 0, 'two', 'theirs') })
     const plan = p.planMerge(theirs)
     expect(plan.open).toBe(1)
-    expect(plan.files).toMatchObject([{ file: 0, text: { conflicts: [{ base: 'two', ours: 'mine', theirs: 'theirs' }] } }])
+    expect(plan.files).toMatchObject([{ file: 0, text: { conflicts: [{ base: 'two\n', ours: 'mine\n', theirs: 'theirs\n' }] } }])
     expect(() => p.merge(plan)).toThrow('1 choice')
-    p.merge(plan, new Map([[0, { text: [{ text: 'both of us' }] }]]))
+    p.merge(plan, new Map([[0, { text: [{ text: 'both of us\n' }] }]]))
     expect(p.text(0)).toBe('one\nboth of us\nthree\nfour\nfive\n')
+  })
+
+  test('a line changed in two ways is one question about the whole line', () => {
+    const p = make([['a.js', 'x\n  items.sort((a, b) => b.n - a.n)\ny\n']])
+    const theirs = apart(p, () => { put(p, 0, 'b.n - a.n', 'a.n - b.n') }, () => { put(p, 0, 'items.sort((a, b) => b.n - a.n)', 'heap.up(b.n)') })
+    const plan = p.planMerge(theirs)
+    expect(plan.files[0]!.text!.conflicts).toMatchObject([{ ours: '  items.sort((a, b) => a.n - b.n)\n', theirs: '  heap.up(b.n)\n' }])
   })
 
   test.each([['ours', undefined], ['theirs', 'one\nTWO\nthree\nfour\nfive\n']] as const)('deleted here, changed there: %s', (keep, text) => {

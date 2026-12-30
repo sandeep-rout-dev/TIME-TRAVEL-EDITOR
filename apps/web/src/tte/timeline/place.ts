@@ -3,6 +3,7 @@
  * between them, but slowly, so that a night does not push the work out of sight.
  */
 import type { Project, StepGroup } from '@rootline/core'
+import { clock, dayOf } from '../format.ts'
 
 export interface Point { group: StepGroup; x: number; row: number }
 export interface Line { id: number; name: string; row: number; /** The entry it left another line at. */ fork: number | null; from: number; to: number }
@@ -88,10 +89,13 @@ export function place(p: Project, groups: readonly StepGroup[], width: number, z
   }
 }
 
-/** The step nearest to a place. Left of where a branch begins, the line it came from counts. */
+/**
+ * The step nearest to a place. A line on another row is better than one on the pointer's row
+ * that ended far away. Left of where a branch begins, the line it came from counts.
+ */
 export function nearest(l: Placed, x: number, row: number): number {
-  const here = l.lines.filter((line) => line.row === row)
-  let line = (here.length > 0 ? here : l.lines).reduce((best, k) => (distance(k, x) < distance(best, x) ? k : best))
+  const off = (k: Line) => distance(k, x) + Math.abs(k.row - row) * ROW_COSTS
+  let line = l.lines.reduce((best, k) => (off(k) < off(best) ? k : best))
   while (line.fork !== null) {
     const first = l.steps.get(line.id)!.xs[0]!
     if (x >= (l.xOf(line.fork) + first) / 2) break
@@ -107,6 +111,8 @@ export function nearest(l: Placed, x: number, row: number): number {
   if (lo > 0 && x - xs[lo - 1]! < xs[lo]! - x) lo--
   return ids[lo]!
 }
+/** Being one row off counts as much as this many pixels. */
+const ROW_COSTS = 60
 const distance = (l: Line, x: number) => (x < l.from ? l.from - x : x > l.to ? x - l.to : 0)
 
 const ROOM = 84
@@ -120,8 +126,7 @@ export function ticks(l: Placed, now = Date.now()): { x: number; text: string }[
     const d = new Date(group.to)
     const other = d.toDateString() !== day
     if (last && x - last.x < (other ? ROOM * 1.3 : ROOM)) continue
-    const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    out.push({ x, text: other ? `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${time}` : time })
+    out.push({ x, text: other ? `${dayOf(d, new Date(now))}, ${clock(group.to)}` : clock(group.to) })
     day = d.toDateString()
   }
   return out
