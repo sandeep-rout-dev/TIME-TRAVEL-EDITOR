@@ -269,6 +269,11 @@ export class Workspace {
     this.emit()
   }
 
+  /** Makes a pane the one in use, also when it has nothing to type into. */
+  use(pane: number): void {
+    if (this.view.layout.focused !== pane) this.set(focus(this.view.layout, pane))
+  }
+
   close(file = this.active(), pane = this.view.layout.focused): void {
     if (file !== null) this.set(close(this.view.layout, pane, file))
   }
@@ -560,7 +565,7 @@ export class Workspace {
             // Writing into the past must be a choice, so it is refused with a word about how.
             if (this.view.viewing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Backspace')) this.onRefused?.()
           },
-          focus: () => { if (this.view.layout.focused !== pane) this.set(focus(this.view.layout, pane)) },
+          focus: () => this.use(pane),
           // The browser's own undo (its menu, or shaking a phone) must go through our history.
           beforeinput: (e) => {
             if (e.inputType !== 'historyUndo' && e.inputType !== 'historyRedo') return false

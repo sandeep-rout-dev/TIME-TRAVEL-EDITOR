@@ -12,7 +12,7 @@ export function Panes({ workspace, project, share, empty, actions, banner }: { w
   return (
     <div className="panes" ref={box}>
       {panes.map((pane, i) => (
-        <section key={i} aria-label={panes.length > 1 ? (i === 0 ? 'Left editor' : 'Right editor') : 'Editor'} className={`pane ${i === focused ? 'focused' : ''}`} style={{ width: panes.length === 1 ? '100%' : `${i === 0 ? share : 100 - share}%` }}>
+        <section key={i} onPointerDown={(e) => { if ((e.target as Element).closest('.blank')) workspace.use(i) }} aria-label={panes.length > 1 ? (i === 0 ? 'Left editor' : 'Right editor') : 'Editor'} className={`pane ${i === focused ? 'focused' : ''}`} style={{ width: panes.length === 1 ? '100%' : `${i === 0 ? share : 100 - share}%` }}>
           <Tabs workspace={workspace} project={project} pane={pane} index={i}>{i === panes.length - 1 && actions}</Tabs>
           {i === focused && banner}
           <Code workspace={workspace} project={project} index={i} empty={empty} />
