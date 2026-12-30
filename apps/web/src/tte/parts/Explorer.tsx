@@ -1,14 +1,14 @@
-import type { Project } from '@rootline/core'
 import { ChevronDown, ChevronRight, Ellipsis, FileCode, FilePlus, FileUp } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { type KeyboardEvent, memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Menu, MenuItem } from '../../ui/index.tsx'
 import { type Row, rows } from '../files/tree.ts'
 
 /** A name being typed: for a new file, or for one that exists. */
 export type Naming = { what: 'new'; value: string } | { what: 'rename'; row: Row }
 
-export function Explorer({ project, revision, active, writable, naming, onNaming, onOpen, onCreate, onRename, onRemove, onAdd }: {
-  project: Project; revision: number; active: number | null; writable: boolean
+/** Drawn again only when names, the open file or a name being typed change. Its callbacks must be stable. */
+export const Explorer = memo(function Explorer({ files, active, writable, naming, onNaming, onOpen, onCreate, onRename, onRemove, onAdd }: {
+  files: readonly { file: number; path: string }[]; active: number | null; writable: boolean
   naming: Naming | null; onNaming(n: Naming | null): void
   onOpen(file: number): void
   /** These throw when a path cannot be used. */
@@ -20,7 +20,6 @@ export function Explorer({ project, revision, active, writable, naming, onNaming
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
   const [at, setAt] = useState<string | null>(null)
   const tree = useRef<HTMLDivElement>(null)
-  const files = useMemo(() => project.files(), [project, revision])
   const list = useMemo(() => rows(files, closed), [files, closed])
   const activePath = files.find((f) => f.file === active)?.path
   // One row at a time can be reached with Tab: the one last used, or the open file.
@@ -112,7 +111,7 @@ export function Explorer({ project, revision, active, writable, naming, onNaming
       </div>
     </>
   )
-}
+})
 
 /** A path typed in place. Problems are said below it, and nothing is lost. */
 function NameField({ label, value, select, onSave, onDone }: { label: string; value: string; select?: string; onSave(path: string): void; onDone(): void }) {

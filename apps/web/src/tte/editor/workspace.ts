@@ -15,6 +15,8 @@ import { setup } from './setup.ts'
 
 export interface WorkspaceView {
   layout: Layout
+  /** The files now, sorted by path. The same array until a name changes, so typing redraws no lists. */
+  files: readonly { file: number; path: string }[]
   /** Goes up whenever files, names or the current entry may have changed. */
   revision: number
 }
@@ -50,7 +52,9 @@ export class Workspace {
   private readonly editors: (Editor | undefined)[] = []
   private readonly listeners = new Set<() => void>()
   private readonly caretListeners = new Set<() => void>()
-  private view: WorkspaceView = { layout: start, revision: 0 }
+  private view: WorkspaceView = { layout: start, files: [], revision: 0 }
+  /** The entry that `view.files` was read from. */
+  private listed = -1
   private caret: Caret = { line: 1, column: 1, selected: 0, carets: 1 }
   private readonly settling = new Settled(() => this.editors[this.view.layout.focused]!.view)
   private composition = 0
@@ -90,6 +94,7 @@ export class Workspace {
     const first = firstFile(this.project)
     const layout = parse(raw, new Set(this.project.files().map((f) => f.file))) ?? (first === null ? start : open(start, first))
     for (const e of this.editors) if (e) Object.assign(e, { file: null, kept: new Map() })
+    this.listed = -1
     this.set(layout)
   }
 
@@ -272,7 +277,11 @@ export class Workspace {
   }
 
   private emit(): void {
-    this.view = { ...this.view, revision: this.view.revision + 1 }
+    const p = this.project
+    const { id } = p.head
+    const same = this.listed !== -1 && (this.listed === id || p.compare(this.listed, id).every((c) => c.before?.path === c.after?.path))
+    this.listed = id
+    this.view = { ...this.view, files: same ? this.view.files : p.files().map(({ file, path }) => ({ file, path })), revision: this.view.revision + 1 }
     for (const fn of this.listeners) fn()
   }
 

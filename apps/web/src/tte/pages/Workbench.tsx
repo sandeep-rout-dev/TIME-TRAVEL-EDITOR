@@ -1,7 +1,7 @@
 import { openSearchPanel } from '@codemirror/search'
 import { exportProject, gzip } from '@rootline/core'
 import { Code2, Columns2, Ellipsis, Files, PanelLeft, Search, Settings as Gear, Square } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'wouter'
 import { download, plural } from '../../engine/app.ts'
 import { decode, normalizeLines } from '../../engine/host.ts'
@@ -63,7 +63,7 @@ interface Toast { text: string; undo?: boolean }
 function Workbench({ workspace }: { workspace: Workspace }) {
   const { session } = workspace
   const view = useSyncExternalStore(session.subscribe, session.getView)
-  const { layout, revision } = useSyncExternalStore(workspace.subscribe, workspace.getView)
+  const { layout, files, revision } = useSyncExternalStore(workspace.subscribe, workspace.getView)
   const settings = useSettings()
   const wide = useWide(768)
   const [, go] = useLocation()
@@ -159,7 +159,7 @@ function Workbench({ workspace }: { workspace: Workspace }) {
     { id: 'side', title: sideOpen ? 'Hide the side panel' : 'Show the side panel', keys: KEYS.side, enabled: () => true, run: () => showSide(!sideOpen) },
     { id: 'wrap', title: settings.wrap ? 'Stop wrapping long lines' : 'Wrap long lines', enabled: () => true, run: () => changeSettings({ wrap: !settings.wrap }) },
     { id: 'one', title: 'Download this file', enabled: () => open && active !== null, run: saveOne },
-    { id: 'zip', title: 'Download the files as a zip', enabled: () => open && project.files().length > 0, run: saveZip },
+    { id: 'zip', title: 'Download the files as a zip', enabled: () => open && files.length > 0, run: saveZip },
     { id: 'file', title: 'Download the project with its history', enabled: () => open, run: () => void saveFile() },
     { id: 'save', title: 'Save now', keys: KEYS.save, enabled: () => writable, run: () => void session.flush() },
     { id: 'settings', title: 'Settings', enabled: () => true, run: () => setSettingsOpen(true) },
@@ -186,7 +186,12 @@ function Workbench({ workspace }: { workspace: Workspace }) {
   }, [])
   const run = (id: string) => () => { const c = commands.find((x) => x.id === id)!; if (c.enabled()) c.run() }
   const item = (id: string) => { const c = commands.find((x) => x.id === id)!; return <MenuItem key={id} disabled={!c.enabled()} onSelect={() => setTimeout(c.run, 0)}><span className="mr-auto">{c.title}</span>{c.keys && <kbd className="pl-6 max-sm:hidden">{keysFor(c.keys)}</kbd>}</MenuItem> }
-  const files = useMemo(() => project.files(), [project, revision])
+
+  const openedNow = useStable(opened)
+  const createNow = useStable((path: string) => { workspace.create(path); setPhoneSide(false) })
+  const renameNow = useStable(rename)
+  const removeNow = useStable(remove)
+  const addNow = useStable(run('add'))
 
   if (phase === 'missing') return <Stuck title="This project isn’t on this device">It may have been deleted, or made in another browser. TTE keeps projects only where they were made.</Stuck>
   if (phase === 'unreadable' || phase === 'blocked') {
@@ -254,8 +259,8 @@ function Workbench({ workspace }: { workspace: Workspace }) {
         <aside className="side" aria-label={side === 'files' ? 'Files' : 'Search'} style={{ width: settings.side }}>
           {!open ? <p role="status" className="p-4 text-soft">Opening</p> : side === 'files' ? (
             <Explorer
-              project={project} revision={revision} active={active} writable={writable} naming={naming} onNaming={setNaming} onOpen={opened}
-              onCreate={(path) => { workspace.create(path); setPhoneSide(false) }} onRename={rename} onRemove={remove} onAdd={run('add')}
+              files={files} active={active} writable={writable} naming={naming} onNaming={setNaming} onOpen={openedNow}
+              onCreate={createNow} onRename={renameNow} onRemove={removeNow} onAdd={addNow}
             />
           ) : <FileSearch project={project} revision={revision} initial={asked} onGo={(file, from, to) => { workspace.goTo(file, from, to); setPhoneSide(false) }} />}
           <Grip label="Width of the side panel" value={settings.side} limits={LIMITS.side} step={16} onChange={(v) => changeSettings({ side: v })} read={(x) => x - 48} />
@@ -296,6 +301,13 @@ function Workbench({ workspace }: { workspace: Workspace }) {
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   )
+}
+
+/** The same function for ever, doing what the newest one would. */
+function useStable<A extends unknown[]>(fn: (...args: A) => void): (...args: A) => void {
+  const newest = useRef(fn)
+  newest.current = fn
+  return useCallback((...args: A) => newest.current(...args), [])
 }
 
 /** On its own, so that moving the caret draws nothing else. */

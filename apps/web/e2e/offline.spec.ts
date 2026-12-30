@@ -118,6 +118,25 @@ test('after one visit to the start page, everything opens without a connection',
   await expect(body(page)).toContainText('So I looked. Offline.')
 })
 
+test('TTE works without a connection, with the colours of a language it has not used before', async ({ page, site }) => {
+  await page.goto(`${site.url}/next`)
+  await installed(page)
+  await site.down()
+  await page.reload()
+  await page.getByRole('link', { name: 'job-queue' }).click()
+  await expect(page.locator('.hl-key').first()).toBeVisible()
+  await page.keyboard.press('Alt+n')
+  await page.keyboard.type('tool.py')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('tab', { name: 'tool.py' })).toBeVisible()
+  await page.keyboard.type('def offline')
+  await expect(page.locator('.hl-key', { hasText: 'def' })).toBeVisible()
+  await page.waitForTimeout(50)
+  await expect(page.getByTestId('save')).toHaveText('Saved on this device')
+  await page.reload()
+  await expect(page.locator('.cm-content')).toContainText('def offline')
+})
+
 test('pages come fresh from the network, and from the store if it is slow', async ({ page, site }) => {
   await page.goto(`${site.url}/app`)
   await installed(page)
