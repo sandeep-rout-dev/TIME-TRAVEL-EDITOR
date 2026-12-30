@@ -10,6 +10,8 @@
  */
 import { type GraphVersion, VersionGraph } from './graph.ts'
 import { type ApplyOptions, type CoalesceOptions, History, type HistoryOptions, type TextChange } from './history.ts'
+import { freePath, type FileMerge, planProjectMerge, type ProjectMergePlan, type FileChoice } from './project-merge.ts'
+import type { Resolution } from './merge.ts'
 import type { Rope } from './rope.ts'
 import { type FileState, FileTree } from './tree.ts'
 
@@ -140,6 +142,14 @@ export class Project extends VersionGraph<Entry> {
     return a.changed(b).map((file) => ({ file, before: a.get(file) ?? null, after: b.get(file) ?? null }))
   }
 
+  /** The first entry that has each version of a file. */
+  entriesByVersion(file: number): Map<number, number> {
+    this.history(file)
+    const out = new Map<number, number>()
+    for (const e of this.versions) for (const c of e.changes) if (c.file === file && c.to && !out.has(c.to.version)) out.set(c.to.version, e.id)
+    return out
+  }
+
   private stateOf(file: number, id: number): FileState {
     this.history(file)
     const s = this.version(id).tree.get(file)
@@ -212,6 +222,48 @@ export class Project extends VersionGraph<Entry> {
     return this.commit('restore', wanted.map((file) => ({ file, to: then.get(file) ?? null })))
   }
 
+  /** What merging `theirs` into the current state would do, and what it needs to be told. */
+  planMerge(theirs: number): ProjectMergePlan {
+    if (this.contains(this.headId, theirs)) throw new RangeError('this branch is already part of the current one')
+    this.seal()
+    return planProjectMerge(this, this.headId, theirs)
+  }
+
+  /** Carries out a plan. Every open question in it needs a choice. */
+  merge(plan: ProjectMergePlan, choices: ReadonlyMap<number, FileChoice> = new Map()): Entry {
+    if (plan.ours !== this.headId) throw new RangeError('the project has changed since this merge was planned')
+    this.seal()
+    const missing = plan.files.reduce((n, f) => n + openQuestions(f, choices.get(f.file)), 0)
+    if (missing > 0) throw new RangeError(`${missing} choice${missing === 1 ? ' is' : 's are'} still to be made`)
+    const ours = this.version(plan.ours).tree
+    const named = this.lineName(this.lineOf(plan.theirs))
+    const arriving: FileChange[] = []
+    let tree = ours
+    for (const f of plan.files) {
+      const to = this.settle(f, choices.get(f.file) ?? {})
+      // Files that come in under a path of their own wait until every other path is known.
+      if (to && to.path !== ours.get(f.file)?.path) arriving.push({ file: f.file, to })
+      tree = tree.set(f.file, to && to.path !== ours.get(f.file)?.path ? null : to)
+    }
+    for (const { file, to } of arriving) {
+      const twin = [...tree.entries()].find(([, s]) => s.path === to!.path)
+      if (twin && !ours.get(file) && this.text(twin[0], plan.ours) === this.history(file).text(to!.version)) continue // the same file, made twice
+      const path = freePath(to!.path, [...tree.entries()].map(([, s]) => s.path), named)
+      tree = tree.set(file, { path, version: to!.version })
+    }
+    const changes = ours.changed(tree).map((file) => ({ file, to: tree.get(file) ?? null }))
+    this.push('merge', changes, true, this.now(), [plan.ours, plan.theirs])
+    return this.head
+  }
+
+  private settle(f: FileMerge, choice: FileChoice): FileState | null {
+    if (f.presence) return choice.presence === 'theirs' ? f.theirs : f.ours
+    if (!f.theirs || !f.ours) return f.theirs
+    const path = f.name ? f.name[choice.name!] : f.path!
+    const version = f.text ? this.history(f.file).mergeAs(f.text, (choice.text ?? []) as Resolution[]).id : f.version!
+    return { path, version }
+  }
+
   seal(): void {
     if (this.openFile !== null) this.histories[this.openFile]!.seal()
     this.openFile = null
@@ -241,9 +293,8 @@ export class Project extends VersionGraph<Entry> {
     return this.head
   }
 
-  private push(kind: EntryKind, changes: readonly FileChange[], sealed: boolean, time: number): void {
+  private push(kind: EntryKind, changes: readonly FileChange[], sealed: boolean, time: number, parents: readonly number[] = this.size === 0 ? [] : [this.headId]): void {
     const id = this.size
-    const parents = id === 0 ? [] : [this.headId]
     this.add({ id, parents, createdAt: time, updatedAt: time, kind, changes, sealed, depth: this.depthAfter(parents), tree: this.treeAfter(parents, changes) })
     this.headId = id
   }
@@ -255,6 +306,12 @@ export class Project extends VersionGraph<Entry> {
   private treeAfter([parent]: readonly number[], changes: readonly FileChange[]): FileTree {
     return applied(parent === undefined ? FileTree.empty : this.version(parent).tree, changes)
   }
+}
+
+/** How many questions about a file have no answer yet. */
+export function openQuestions({ presence, name, text }: FileMerge, choice: FileChoice = {}): number {
+  return Number(presence !== undefined && !choice.presence) + Number(name !== undefined && !choice.name)
+    + (text?.conflicts.filter((_, i) => !choice.text?.[i]).length ?? 0)
 }
 
 const applied = (tree: FileTree, changes: readonly FileChange[]) => changes.reduce((t, c) => t.set(c.file, c.to), tree)

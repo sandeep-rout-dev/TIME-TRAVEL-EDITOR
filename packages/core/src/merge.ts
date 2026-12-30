@@ -33,8 +33,8 @@ export interface MergePlan {
 /** How to settle one conflict: keep ours, take theirs, keep both (ours first), or new text. */
 export type Resolution = 'ours' | 'theirs' | 'both' | { text: string }
 
-export function planMerge(h: History, ours: number, theirs: number): MergePlan {
-  const base = h.mergeBase(ours, theirs)
+/** `base` is given when a project knows better: a file may have been taken back to an older version on purpose. */
+export function planMerge(h: History, ours: number, theirs: number, base = h.mergeBase(ours, theirs)): MergePlan {
   const a = h.version(ours).rope
   const b = h.version(theirs).rope
   const l = h.version(base).rope

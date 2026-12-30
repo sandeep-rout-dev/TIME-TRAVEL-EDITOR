@@ -27,3 +27,8 @@ export { exportProject, importProject, loadProject, ProjectAssembler, ProjectWri
 export type { EntryRecord, FileReport, ProjectBatch, ProjectSnapshot, ProjectReport, StoredFile } from './persist/project-codec.ts'
 export { projectInfo, ProjectStore } from './persist/project-store.ts'
 export type { ProjectInfo, ProjectMeta, ProjectSaveStats } from './persist/project-store.ts'
+export { lineDiff, lineOfOffset, lineStarts } from './lines.ts'
+export { groupSteps } from './steps.ts'
+export type { StepGroup } from './steps.ts'
+export { openQuestions } from './project.ts'
+export type { FileChoice, FileMerge, ProjectMergePlan } from './project-merge.ts'

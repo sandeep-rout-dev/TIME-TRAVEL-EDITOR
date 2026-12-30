@@ -11,7 +11,7 @@
  */
 import { type GraphVersion, VersionGraph } from './graph.ts'
 import { DEFAULT_MAX_LEAF, Rope } from './rope.ts'
-import { mergeSteps, planMerge, type Resolution } from './merge.ts'
+import { type MergePlan, mergeSteps, planMerge, type Resolution } from './merge.ts'
 
 export interface BlameSpan {
   from: number
@@ -293,7 +293,12 @@ export class History extends VersionGraph<Version> {
    */
   merge(ours: number, theirs: number, resolutions: readonly Resolution[] = []): Version {
     if (this.contains(ours, theirs)) throw new RangeError(`version ${ours} already contains ${theirs}`)
-    const plan = planMerge(this, ours, theirs)
+    return this.mergeAs(planMerge(this, ours, theirs), resolutions)
+  }
+
+  /** `merge` with a plan made before. */
+  mergeAs(plan: MergePlan, resolutions: readonly Resolution[]): Version {
+    const { ours, theirs } = plan
     if (resolutions.length !== plan.conflicts.length) {
       throw new RangeError(`${plan.conflicts.length} conflict(s) need resolving, ${resolutions.length} resolution(s) given`)
     }
