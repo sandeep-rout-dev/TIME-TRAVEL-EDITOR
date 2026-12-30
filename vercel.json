@@ -13,6 +13,10 @@
     {
       "source": "/under-the-hood/:path*",
       "destination": "/app"
+    },
+    {
+      "source": "/next/:path*",
+      "destination": "/tte"
     }
   ],
   "headers": [
@@ -21,7 +25,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-XPzrZxb7HQT5JzQodE3T0I41zngANvaR1QmcOy4Lm6o='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; form-action 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-XPzrZxb7HQT5JzQodE3T0I41zngANvaR1QmcOy4Lm6o=' 'sha256-fDGwO2D1nEUJPtstjIqKgRW0g2goxpK3LHqKPLs33yw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; form-action 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
         },
         {
           "key": "X-Content-Type-Options",

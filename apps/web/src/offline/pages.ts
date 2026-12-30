@@ -1,7 +1,12 @@
 /** Addresses and the built files behind them. Shared by the site, the service worker and the servers in build/. */
 const APP = /^\/(app|under-the-hood)(\/|$)/
 
-export const isApp = (path: string) => APP.test(path)
+/** TTE is built beside the first app until it can replace it. */
+const NEXT = /^\/next(\/|$)/
+
+export const isApp = (path: string) => APP.test(path) || NEXT.test(path)
+/** The page file behind an address of an app. */
+export const appFile = (path: string) => (NEXT.test(path) ? '/tte.html' : '/app.html')
 
 /** One spelling for every way to write an address: "/docs//", "/docs/index.html" and "/%64ocs" are "/docs". */
 export function plain(path: string): string {
@@ -14,7 +19,7 @@ export function plain(path: string): string {
 
 export function fileOf(path: string, exists: (file: string) => boolean): string {
   const p = plain(path)
-  if (isApp(p)) return '/app.html'
+  if (isApp(p)) return appFile(p)
   const file = `${p === '/' ? '' : p}/index.html`
   return exists(file) ? file : '/404.html'
 }

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 /** What a page may load, and where it may connect: only to its own address. */
 const POLICY = [
   "default-src 'self'",
-  "script-src 'self' 'sha256-XPzrZxb7HQT5JzQodE3T0I41zngANvaR1QmcOy4Lm6o='",
+  "script-src 'self' 'sha256-XPzrZxb7HQT5JzQodE3T0I41zngANvaR1QmcOy4Lm6o=' 'sha256-fDGwO2D1nEUJPtstjIqKgRW0g2goxpK3LHqKPLs33yw='",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "connect-src 'self'",
@@ -36,6 +36,7 @@ export const HOST = {
   rewrites: [
     { source: '/app/:path*', destination: '/app' },
     { source: '/under-the-hood/:path*', destination: '/app' },
+    { source: '/next/:path*', destination: '/tte' },
   ],
   headers: [
     {

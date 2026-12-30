@@ -1,0 +1,160 @@
+import type { Project } from '@rootline/core'
+import { ChevronDown, ChevronRight, Ellipsis, FileCode, FilePlus, FileUp } from 'lucide-react'
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { Menu, MenuItem } from '../../ui/index.tsx'
+import { type Row, rows } from '../files/tree.ts'
+
+/** A name being typed: for a new file, or for one that exists. */
+export type Naming = { what: 'new'; value: string } | { what: 'rename'; row: Row }
+
+export function Explorer({ project, revision, active, writable, naming, onNaming, onOpen, onCreate, onRename, onRemove, onAdd }: {
+  project: Project; revision: number; active: number | null; writable: boolean
+  naming: Naming | null; onNaming(n: Naming | null): void
+  onOpen(file: number): void
+  /** These throw when a path cannot be used. */
+  onCreate(path: string): void
+  onRename(row: Row, path: string): void
+  onRemove(files: number[], name: string): void
+  onAdd(): void
+}) {
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
+  const [at, setAt] = useState<string | null>(null)
+  const tree = useRef<HTMLDivElement>(null)
+  const files = useMemo(() => project.files(), [project, revision])
+  const list = useMemo(() => rows(files, closed), [files, closed])
+  const activePath = files.find((f) => f.file === active)?.path
+  // One row at a time can be reached with Tab: the one last used, or the open file.
+  const current = list.find((r) => r.path === at) ?? list.find((r) => r.path === activePath) ?? list[0]
+
+  const toggle = (path: string, open: boolean) => setClosed((c) => {
+    const next = new Set(c)
+    if (open) next.delete(path)
+    else next.add(path)
+    return next
+  })
+  const go = (row: Row | undefined) => {
+    if (!row) return
+    setAt(row.path)
+    tree.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(row.path)}"]`)?.focus()
+  }
+  const remove = (row: Row) => onRemove(row.kind === 'file' ? [row.file] : files.filter((f) => f.path.startsWith(`${row.path}/`)).map((f) => f.file), row.path)
+
+  const onKey = (e: KeyboardEvent, row: Row) => {
+    if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return
+    const i = list.indexOf(row)
+    const act: Record<string, () => void> = {
+      ArrowDown: () => go(list[i + 1]),
+      ArrowUp: () => go(list[i - 1]),
+      Home: () => go(list[0]),
+      End: () => go(list.at(-1)),
+      ArrowRight: () => { if (row.kind === 'folder') { if (row.open) go(list[i + 1]); else toggle(row.path, true) } },
+      ArrowLeft: () => {
+        if (row.kind === 'folder' && row.open) toggle(row.path, false)
+        else go(list.slice(0, i).findLast((r) => r.depth < row.depth))
+      },
+      Enter: () => press(row),
+      ' ': () => press(row),
+      F2: () => { if (writable) onNaming({ what: 'rename', row }) },
+      Delete: () => { if (writable) remove(row) },
+    }
+    const run = act[e.key]
+    if (!run) return
+    e.preventDefault()
+    run()
+  }
+  const press = (row: Row) => {
+    setAt(row.path)
+    if (row.kind === 'folder') toggle(row.path, !row.open)
+    else onOpen(row.file)
+  }
+
+  return (
+    <>
+      <div className="cap">
+        <h2 className="mr-auto">Files</h2>
+        <button type="button" className="ic" aria-label="New file" title="New file" disabled={!writable} onClick={() => onNaming({ what: 'new', value: '' })}><FilePlus size={16} /></button>
+        <button type="button" className="ic" aria-label="Add files from this device" title="Add files from this device" disabled={!writable} onClick={onAdd}><FileUp size={16} /></button>
+      </div>
+      <div className="scroll">
+        {naming?.what === 'new' && <NameField label="Path of the new file" value={naming.value} onDone={() => onNaming(null)} onSave={onCreate} />}
+        {list.length === 0 && !naming && (
+          <div className="grid gap-3 px-2 py-3 text-soft">
+            <p>No files yet.</p>
+            <button type="button" className="b small" disabled={!writable} onClick={() => onNaming({ what: 'new', value: '' })}>Create a file</button>
+          </div>
+        )}
+        <div role="tree" aria-label="Files" ref={tree}>
+          {list.map((row) => (naming?.what === 'rename' && naming.row.path === row.path ? (
+            <NameField key={row.path} label={`New path of ${row.path}`} value={row.path} select={row.name} onDone={() => { onNaming(null); setTimeout(() => go(row), 0) }} onSave={(path) => onRename(row, path)} />
+          ) : (
+            <div
+              key={row.path} role="treeitem" className="row" data-path={row.path} tabIndex={row === current ? 0 : -1}
+              aria-level={row.depth + 1} aria-posinset={row.place} aria-setsize={row.of} aria-selected={row.kind === 'file' && row.file === active}
+              {...(row.kind === 'folder' && { 'aria-expanded': row.open })}
+              aria-label={row.name} onKeyDown={(e) => onKey(e, row)} onClick={() => press(row)}
+            >
+              <span className="name" style={{ paddingLeft: 8 + row.depth * 14 }}>
+                {row.kind === 'folder' ? (row.open ? <ChevronDown size={14} /> : <ChevronRight size={14} />) : <FileCode size={14} className="flex-none" />}
+                <span>{row.name}</span>
+              </span>
+              {writable && (
+                <span onClick={(e) => e.stopPropagation()}>
+                  <Menu trigger={<button type="button" className="ic" tabIndex={-1} aria-label={`Options for ${row.name}`}><Ellipsis size={15} /></button>}>
+                    {row.kind === 'folder' && <MenuItem onSelect={() => onNaming({ what: 'new', value: `${row.path}/` })}>New file here</MenuItem>}
+                    <MenuItem onSelect={() => onNaming({ what: 'rename', row })}>Rename or move</MenuItem>
+                    <MenuItem className="text-danger" onSelect={() => remove(row)}>Delete</MenuItem>
+                  </Menu>
+                </span>
+              )}
+            </div>
+          )))}
+        </div>
+      </div>
+    </>
+  )
+}
+
+/** A path typed in place. Problems are said below it, and nothing is lost. */
+function NameField({ label, value, select, onSave, onDone }: { label: string; value: string; select?: string; onSave(path: string): void; onDone(): void }) {
+  const [text, setText] = useState(value)
+  const [problem, setProblem] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    // After the menu that led here has closed and given its focus back.
+    const t = setTimeout(() => {
+      const el = input.current
+      if (!el) return
+      el.focus()
+      const from = select ? value.length - select.length : value.length
+      const dot = value.lastIndexOf('.')
+      el.setSelectionRange(from, select && dot > from ? dot : value.length)
+    }, 30)
+    return () => clearTimeout(t)
+  }, [])
+  const save = () => {
+    if (!text.trim()) return onDone()
+    try {
+      onSave(text)
+      onDone()
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e))
+      input.current?.focus()
+    }
+  }
+  return (
+    <div className="py-1">
+      <input
+        ref={input} className="field font-mono text-[12px]" aria-label={label} placeholder="src/name.js" value={text} spellCheck={false} autoCapitalize="off"
+        aria-invalid={problem !== ''} aria-describedby="name-problem"
+        onChange={(e) => { setText(e.target.value); setProblem('') }}
+        onKeyDown={(e) => {
+          e.stopPropagation()
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) save()
+          if (e.key === 'Escape') { e.preventDefault(); onDone() }
+        }}
+        onBlur={() => { if (!problem && (text.trim() === '' || text === value)) onDone() }}
+      />
+      <p id="name-problem" role="alert" className="px-1 pt-1 text-[12px] text-danger empty:hidden">{problem && `${problem[0]!.toUpperCase()}${problem.slice(1)}.`}</p>
+    </div>
+  )
+}

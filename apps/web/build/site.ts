@@ -6,7 +6,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { dirname, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { build, type Connect, createServer, type Plugin } from 'vite'
-import { isApp } from '../src/offline/pages.ts'
+import { appFile, isApp } from '../src/offline/pages.ts'
 import { headersFor } from './host.ts'
 import { listForOffline } from './offline.ts'
 import { isPage as isAddress, sendPage } from './serve.ts'
@@ -28,13 +28,13 @@ export function site(): Plugin {
     name: 'rootline-site',
     config: () => ({
       appType: 'mpa',
-      build: { rolldownOptions: { input: { index: resolve(root, 'index.html'), app: resolve(root, 'app.html') } } },
+      build: { rolldownOptions: { input: { index: resolve(root, 'index.html'), app: resolve(root, 'app.html'), tte: resolve(root, 'tte.html') } } },
     }),
     configResolved(c) { out = resolve(c.root, c.build.outDir) },
     configureServer(server) {
       server.middlewares.use((req, _res, next) => {
         const path = pathOf(req.url!)
-        if (isPage(req, path)) req.url = isApp(path) ? '/app.html' : '/index.html'
+        if (isPage(req, path)) req.url = isApp(path) ? appFile(path) : '/index.html'
         next()
       })
     },
