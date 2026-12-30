@@ -97,7 +97,7 @@ test('every spelling of an address shows the same page', async ({ page }) => {
     await page.waitForTimeout(200)
     await expect(page.getByText('There is no page here')).toHaveCount(0)
   }
-  expect(complaints.filter((c) => !c.includes('Service Worker'))).toEqual([])
+  expect(complaints.filter((c) => !c.includes('Service Worker') && !c.includes('status=2152398850')) /* Firefox: stopped, because the page was left */).toEqual([])
 })
 
 test('the numbers and the questions', async ({ page }) => {

@@ -197,7 +197,7 @@ test('files from this device become a project, and it can be downloaded', async 
     return { name: d.suggestedFilename(), data: readFileSync(await d.path()) }
   }
   const zip = await get('Download the files as a zip')
-  expect([zip.name, zip.data.includes('let a\n')]).toEqual(['Imported files.zip', true])
+  expect([zip.name, zip.data.includes('let a\r\n')]).toEqual(['Imported files.zip', true])
   const whole = await get('Download the project with its history')
   expect(JSON.parse(gunzipSync(whole.data).toString())).toMatchObject({ format: 'tte-project', title: 'Imported files' })
   await page.goto('/app')
