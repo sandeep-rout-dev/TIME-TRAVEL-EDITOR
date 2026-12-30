@@ -10,12 +10,16 @@ export interface Settings {
   side: number
   /** Null until the user chooses: narrow screens start with the panel closed. */
   sideOpen: boolean | null
+  /** The history panel on the right. Null until the user chooses: only wide screens start with it. */
+  infoOpen: boolean | null
+  info: number
+  timeOpen: boolean
   /** The left pane's share of the editor, in percent. */
   share: number
 }
 
-export const LIMITS = { codeSize: [12, 20], pause: [0.5, 5], side: [168, 420], share: [20, 80] } as const
-const DEFAULTS: Settings = { codeSize: 14, wrap: false, pause: 1, side: 216, sideOpen: null, share: 50 }
+export const LIMITS = { codeSize: [12, 20], pause: [0.5, 5], side: [168, 420], info: [220, 460], share: [20, 80] } as const
+const DEFAULTS: Settings = { codeSize: 14, wrap: false, pause: 1, side: 216, sideOpen: null, infoOpen: null, info: 272, timeOpen: true, share: 50 }
 const KEY = 'tte:settings'
 
 /** Stored settings may be old or edited by hand, so each value is checked. */
@@ -28,7 +32,7 @@ export function parseSettings(raw: string | null): Settings {
     const [lo, hi] = LIMITS[k]
     return typeof s[k] === 'number' && s[k] >= lo && s[k] <= hi ? s[k] : DEFAULTS[k]
   }
-  return { codeSize: number('codeSize'), wrap: s.wrap === true, pause: number('pause'), side: number('side'), sideOpen: typeof s.sideOpen === 'boolean' ? s.sideOpen : null, share: number('share') }
+  return { codeSize: number('codeSize'), wrap: s.wrap === true, pause: number('pause'), side: number('side'), sideOpen: typeof s.sideOpen === 'boolean' ? s.sideOpen : null, infoOpen: typeof s.infoOpen === 'boolean' ? s.infoOpen : null, info: number('info'), timeOpen: s.timeOpen !== false, share: number('share') }
 }
 
 let current: Settings | undefined

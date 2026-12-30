@@ -1,15 +1,17 @@
 import { openSearchPanel } from '@codemirror/search'
 import { exportProject, gzip } from '@rootline/core'
-import { Code2, Columns2, Ellipsis, Files, PanelLeft, Search, Settings as Gear, Square } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Code2, Columns2, Diamond, Diff, Ellipsis, Files, GitMerge, History as Past, PanelLeft, PanelRight, Search, Settings as Gear, Square } from 'lucide-react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'wouter'
 import { download, plural } from '../../engine/app.ts'
 import { decode, normalizeLines } from '../../engine/host.ts'
-import { enterAs, leave } from '../../engine/registry.ts'
+import { enterAs, leave, setUnfinished } from '../../engine/registry.ts'
 import type { SaveState } from '../../engine/session.ts'
 import { type Command, type Keys, keysFor, matches } from '../../features/commands.ts'
 import { useWide } from '../../ui/basic.tsx'
 import { Menu, MenuItem, Notice, Tip } from '../../ui/index.tsx'
+import { Compare, type Ends } from '../compare/Compare.tsx'
+import { type Choices, Merge } from '../compare/Merge.tsx'
 import { projects } from '../engine/client.ts'
 import { ProjectSession } from '../engine/session.ts'
 import { languageOf } from '../editor/languages.ts'
@@ -17,13 +19,21 @@ import { Workspace } from '../editor/workspace.ts'
 import { chosen } from '../files/intake.ts'
 import type { Row } from '../files/tree.ts'
 import { zip } from '../files/zip.ts'
+import type { TimeHit } from '../files/useTimeSearch.ts'
+import { moment } from '../format.ts'
 import { Explorer, type Naming } from '../parts/Explorer.tsx'
 import { FileSearch } from '../parts/FileSearch.tsx'
 import { Finder } from '../parts/Finder.tsx'
+import { HistoryPanel, type HistoryTab, tipOf } from '../parts/HistoryPanel.tsx'
 import { Mark } from '../parts/Logo.tsx'
+import { NameDialog } from '../parts/NameDialog.tsx'
 import { Grip, Panes, pathOf } from '../parts/Panes.tsx'
 import { SettingsDialog } from '../parts/SettingsDialog.tsx'
 import { changeSettings, getSettings, LIMITS, useSettings } from '../settings.ts'
+import { describe } from '../timeline/describe.ts'
+import { Steps } from '../timeline/steps.ts'
+import { Timeline } from '../timeline/Timeline.tsx'
+import { usePlayer } from '../timeline/usePlayer.ts'
 
 const KEYS = {
   finder: { pc: 'Ctrl K', mac: '⌘ K' },
@@ -39,6 +49,12 @@ const KEYS = {
   close: { pc: 'Alt W', mac: 'Ctrl W' },
   next: { pc: 'Alt ]', mac: 'Ctrl ]' },
   previous: { pc: 'Alt [', mac: 'Ctrl [' },
+  back: { pc: 'Alt ,', mac: 'Ctrl ,' },
+  forward: { pc: 'Alt .', mac: 'Ctrl .' },
+  snapshot: { pc: 'Alt K', mac: 'Ctrl Shift K' },
+  compare: { pc: 'Alt C', mac: 'Ctrl C' },
+  history: { pc: 'Alt H', mac: 'Ctrl H' },
+  timeline: { pc: 'Alt M', mac: 'Ctrl M' },
 } satisfies Record<string, Keys>
 
 const STATUS: Record<SaveState, string> = { saving: 'Saving', saved: 'Saved on this device', failed: 'Could not save', deleted: 'Deleted in another tab' }
@@ -58,17 +74,26 @@ export function WorkbenchPage({ id }: { id: string }) {
 }
 
 type Side = 'files' | 'search'
+type PhoneView = Side | 'code' | 'time'
+type Asking = { what: 'snapshot'; entry: number } | { what: 'line'; line: number } | null
 interface Toast { text: string; undo?: boolean }
 
 function Workbench({ workspace }: { workspace: Workspace }) {
   const { session } = workspace
   const view = useSyncExternalStore(session.subscribe, session.getView)
-  const { layout, files, revision } = useSyncExternalStore(workspace.subscribe, workspace.getView)
+  const { layout, files, absent, viewing, revision } = useSyncExternalStore(workspace.subscribe, workspace.getView)
   const settings = useSettings()
   const wide = useWide(768)
   const [, go] = useLocation()
   const [side, setSide] = useState<Side>('files')
-  const [phoneSide, setPhoneSide] = useState(false)
+  const [phoneView, setPhoneView] = useState<PhoneView>('code')
+  const [mode, setMode] = useState<'write' | 'compare' | 'merge'>('write')
+  const [ends, setEnds] = useState<Ends>({ a: 0, b: 0, active: 'a' })
+  const [theirs, setTheirs] = useState<number | null>(null)
+  const [choices, setChoices] = useState<{ at: string; made: Choices }>({ at: '', made: new Map() })
+  const [tab, setTab] = useState<HistoryTab>('changes')
+  const [asking, ask] = useState<Asking>(null)
+  const [only, setOnly] = useState<number | null>(null)
   const [naming, setNaming] = useState<Naming | null>(null)
   const [asked, askSearch] = useState({ text: '' })
   const [finder, setFinder] = useState(false)
@@ -79,11 +104,35 @@ function Workbench({ workspace }: { workspace: Workspace }) {
   const { phase, save } = view
   const open = phase === 'ready' || phase === 'locked'
   const writable = phase === 'ready'
+  /** Nothing in the past can be changed, only looked at. */
+  const editable = writable && !viewing
   const { project } = session
   const title = view.meta?.title ?? ''
-  const { active } = layout.panes[layout.focused]!
-  const sideOpen = wide ? settings.sideOpen ?? true : phoneSide
-  const showSide = (yes: boolean) => (wide ? changeSettings({ sideOpen: yes }) : setPhoneSide(yes))
+  const active = workspace.fileIn(layout.focused)
+  const sideOpen = wide ? settings.sideOpen ?? true : phoneView === 'files' || phoneView === 'search'
+  const shownSide: Side = wide ? side : phoneView === 'search' ? 'search' : 'files'
+  const showSide = (yes: boolean, which: Side = shownSide) => {
+    setSide(which)
+    if (wide) changeSettings({ sideOpen: yes })
+    else setPhoneView(yes ? which : 'code')
+  }
+  const infoOpen = wide ? settings.infoOpen ?? innerWidth >= 1200 : phoneView === 'time'
+
+  // Drawn again at most a few times a second while someone types.
+  const history = useThrottled(view.revision, 250)
+  const steps = useMemo(() => new Steps(project), [project, history])
+  const head = project.head.id
+  const { shown } = workspace
+  const look = useStable((entry: number) => { if (open) workspace.look(entry, steps.since(entry)) })
+  /** While comparing, the timeline moves one of the ends. */
+  const move = useStable((entry: number) => (mode === 'compare' ? setEnds((e) => ({ ...e, [e.active]: entry })) : look(entry)))
+  const at = mode === 'compare' ? ends[ends.active] : shown
+  const player = usePlayer(steps, at, move)
+  const stopPlaying = () => player.play(0)
+  const badges = useMemo(() => {
+    if (!viewing || viewing.since === null) return null
+    return new Map(project.compare(viewing.since, viewing.entry).map((c) => [c.file, !c.before ? 'new' : c.before.path !== c.after?.path ? 'renamed' : 'changed']))
+  }, [project, viewing?.entry, viewing?.since])
 
   useEffect(() => { document.title = title ? `${title} · TTE` : 'TTE' }, [title])
   useEffect(() => { if (open) workspace.attach() }, [workspace, phase === 'loading', project])
@@ -91,6 +140,10 @@ function Workbench({ workspace }: { workspace: Workspace }) {
   useEffect(() => { workspace.setWrap(settings.wrap) }, [workspace, settings.wrap])
   useEffect(() => { project.configure({ pauseMs: settings.pause * 1000 }) }, [project, settings.pause])
   useEffect(() => { if (open && wide) workspace.focus() }, [workspace, open])
+  useEffect(() => {
+    workspace.onRefused = () => setToast({ text: 'This moment is only being looked at. Choose “Branch from here” to go on from it, or go back to live.' })
+    return () => { workspace.onRefused = null }
+  }, [workspace])
   // Two editors do not fit on a phone. Every tab is kept.
   useEffect(() => { if (open && !wide) workspace.merge() }, [workspace, open, wide])
   useEffect(() => {
@@ -101,17 +154,16 @@ function Workbench({ workspace }: { workspace: Workspace }) {
 
   const opened = (file: number) => {
     workspace.open(file)
-    setPhoneSide(false)
+    setPhoneView('code')
+    if (mode !== 'write') setMode('write')
   }
   const name = (n: Naming) => {
-    setSide('files')
-    showSide(true)
+    showSide(true, 'files')
     setNaming(n)
   }
   const search = () => {
     const text = workspace.selected()
-    setSide('search')
-    showSide(true)
+    showSide(true, 'search')
     askSearch({ text })
   }
   const remove = (files: number[], what: string) => {
@@ -138,20 +190,103 @@ function Workbench({ workspace }: { workspace: Workspace }) {
       setToast({ text: `Could not add the files: ${e instanceof Error ? e.message : e}.` })
     }
   }
-  const saveZip = () => download(`${title}.zip`, zip(project.files().map((f) => [f.path, project.text(f.file)] as const)), 'application/zip')
+  /** The files as they are at the moment shown. */
+  const saveZip = () => download(`${title}.zip`, zip(project.files(shown).map((f) => [f.path, project.text(f.file, shown)] as const)), 'application/zip')
   /** From the page's own copy, so it is complete even when saving is the problem. */
   const saveFile = async () => download(`${title}.tte`, await gzip(exportProject(project, title)))
-  const saveOne = () => { if (active !== null && project.head.tree.get(active)) download(pathOf(project, active).split('/').at(-1)!, project.text(active), 'text/plain;charset=utf-8') }
+  const saveOne = () => { if (active !== null && project.version(shown).tree.get(active)) download(pathOf(project, active, shown).split('/').at(-1)!, project.text(active, shown), 'text/plain;charset=utf-8') }
   const saveAside = async () => download(`${title} set aside.json`, await projects().rescued(session.id), 'application/json')
+
+  // ------------------------------------------------------------ time
+  const goLive = () => {
+    stopPlaying()
+    workspace.live()
+    workspace.focus()
+  }
+  const branch = (entry: number) => {
+    stopPlaying()
+    const forks = project.children(entry).length > 0
+    workspace.goLive(entry)
+    workspace.focus()
+    setToast({ text: forks ? `You work from ${moment(project.version(entry).updatedAt)} now. Your next change starts a branch.` : `You work on ${project.lineName(project.lineOf(entry))} now.` })
+  }
+  const restore = (entry: number, only?: number[]) => {
+    stopPlaying()
+    const before = project.head.id
+    try {
+      workspace.restore(entry, only)
+      setToast(project.head.id === before ? { text: 'It is like that already.' } : { text: 'Restored as a new step. What came after is still in the history.', undo: true })
+    } catch (e) {
+      setToast({ text: `Could not restore: ${e instanceof Error ? e.message : e}.` })
+    }
+  }
+  const compare = (a?: number) => {
+    stopPlaying()
+    const from = a ?? viewing?.entry ?? project.bookmarks().findLast((b) => b.id !== head && project.isAncestor(b.id, head))?.id ?? steps.since(head) ?? 0
+    workspace.live()
+    setEnds({ a: from, b: head, active: 'a' })
+    setMode('compare')
+    setPhoneView('code')
+  }
+  const branches = mode === 'merge' ? project.lines().map((l) => tipOf(project, l)).filter((t) => !project.contains(head, t)).map((tip) => ({ tip, name: project.lineName(project.lineOf(tip)) })).toReversed() : []
+  const source = branches.some((b) => b.tip === theirs) ? theirs : branches[0]?.tip ?? null
+  const plan = useMemo(() => (mode === 'merge' && writable && source !== null ? project.planMerge(source) : null), [mode, writable, project, head, source])
+  const made = choices.at === `${head} ${source}` ? choices.made : NO_CHOICES
+  const merge = (tip?: number) => {
+    stopPlaying()
+    workspace.live()
+    project.seal()
+    if (tip !== undefined) setTheirs(tip)
+    setMode('merge')
+    setPhoneView('code')
+  }
+  const carryOut = () => {
+    workspace.act((p) => p.merge(plan!, made))
+    setMode('write')
+    setToast({ text: `Merged ${project.lineName(project.lineOf(plan!.theirs))}.`, undo: true })
+    workspace.focus()
+  }
+  const halfMerged = mode === 'merge' && made.size > 0
+  useEffect(() => {
+    setUnfinished(halfMerged)
+    return () => setUnfinished(false)
+  }, [halfMerged])
+  const showHit = (h: TimeHit) => {
+    workspace.look(h.entry, steps.since(h.entry))
+    if (h.place && project.version(h.entry).tree.get(h.file)) {
+      workspace.open(h.file)
+      workspace.goTo(h.file, h.place.from, h.place.to)
+    }
+    setMode('write')
+    setPhoneView('code')
+  }
+  const showInfo = (yes: boolean) => (wide ? changeSettings({ infoOpen: yes }) : setPhoneView(yes ? 'time' : 'code'))
+  const openInfo = (t: HistoryTab) => {
+    setTab(t)
+    showInfo(true)
+  }
 
   const split = layout.panes.length > 1
   const commands: Command[] = [
-    { id: 'undo', title: 'Undo', keys: KEYS.undo, enabled: () => writable && project.head.id !== 0, run: () => workspace.undo() },
-    { id: 'redo', title: 'Redo', keys: KEYS.redo, enabled: () => writable && project.children(project.head.id).length > 0, run: () => workspace.redo() },
-    { id: 'create', title: 'New file', keys: KEYS.create, enabled: () => writable, run: () => name({ what: 'new', value: '' }) },
-    { id: 'add', title: 'Add files from this device', enabled: () => writable, run: () => adding.current!.click() },
+    { id: 'undo', title: 'Undo', keys: KEYS.undo, enabled: () => editable && head !== 0, run: () => workspace.undo() },
+    { id: 'redo', title: 'Redo', keys: KEYS.redo, enabled: () => editable && project.children(head).length > 0, run: () => workspace.redo() },
+    { id: 'create', title: 'New file', keys: KEYS.create, enabled: () => editable, run: () => name({ what: 'new', value: '' }) },
+    { id: 'add', title: 'Add files from this device', enabled: () => editable, run: () => adding.current!.click() },
     { id: 'find', title: 'Find and replace in this file', keys: KEYS.find, enabled: () => active !== null, run: () => workspace.run(openSearchPanel) },
     { id: 'search', title: 'Search in all files', keys: KEYS.search, enabled: () => open, run: search },
+    { id: 'back', title: 'Look one change back', keys: KEYS.back, enabled: () => open && mode !== 'merge', run: () => { const to = steps.go(at, -1); if (to !== null) move(to) } },
+    { id: 'forward', title: 'Look one change forward', keys: KEYS.forward, enabled: () => open && mode !== 'merge', run: () => { const to = steps.go(at, 1); if (to !== null) move(to) } },
+    { id: 'play', title: player.playing ? 'Stop playing' : 'Play the history', enabled: () => open && project.size > 1, run: () => player.play(player.playing ? 0 : 1) },
+    { id: 'live', title: 'Back to live', enabled: () => viewing !== null, run: goLive },
+    { id: 'newest', title: 'Work on the newest step', enabled: () => writable && head !== project.size - 1, run: () => branch(project.size - 1) },
+    { id: 'restore', title: 'Restore the moment shown', enabled: () => writable && viewing !== null, run: () => restore(shown) },
+    { id: 'branch', title: 'Branch from the moment shown', enabled: () => writable && viewing !== null, run: () => branch(shown) },
+    { id: 'snapshot', title: viewing ? 'Name the moment shown' : 'Take a snapshot', keys: KEYS.snapshot, enabled: () => writable, run: () => ask({ what: 'snapshot', entry: at }) },
+    { id: 'compare', title: mode === 'compare' ? 'Stop comparing' : 'Compare moments', keys: KEYS.compare, enabled: () => open, run: () => (mode === 'compare' ? setMode('write') : compare()) },
+    { id: 'merge', title: 'Merge a branch', enabled: () => writable, run: () => merge() },
+    { id: 'line', title: 'Rename this branch', enabled: () => writable, run: () => ask({ what: 'line', line: project.lineOf(at) }) },
+    { id: 'history', title: infoOpen ? 'Hide the history panel' : 'Show the history panel', keys: KEYS.history, enabled: () => true, run: () => showInfo(!infoOpen) },
+    { id: 'timeline', title: settings.timeOpen ? 'Hide the timeline' : 'Show the timeline', keys: KEYS.timeline, enabled: () => true, run: () => changeSettings({ timeOpen: !settings.timeOpen }) },
     { id: 'split', title: split ? 'Close the second editor' : 'Split the editor', keys: KEYS.split, enabled: () => wide && active !== null, run: () => (split ? workspace.merge() : (workspace.split(), workspace.focus())) },
     { id: 'next', title: 'Next tab', keys: KEYS.next, enabled: () => active !== null, run: () => workspace.step(1) },
     { id: 'previous', title: 'Previous tab', keys: KEYS.previous, enabled: () => active !== null, run: () => workspace.step(-1) },
@@ -167,6 +302,8 @@ function Workbench({ workspace }: { workspace: Workspace }) {
   ]
   const latest = useRef(commands)
   latest.current = commands
+  const escape = useRef(() => {})
+  escape.current = () => { if (mode !== 'write') setMode('write'); else if (viewing) goLive() }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (matches(e, KEYS.finder)) {
@@ -180,15 +317,24 @@ function Workbench({ workspace }: { workspace: Workspace }) {
       e.preventDefault()
       e.stopPropagation()
       if (c.enabled()) c.run()
+      else if (c.id === 'undo' || c.id === 'redo') workspace.refuse()
+    }
+    // Last in line: the editor, a menu or a dialog uses Escape first.
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && !document.querySelector('[role=dialog]')) escape.current()
     }
     addEventListener('keydown', onKey, true)
-    return () => removeEventListener('keydown', onKey, true)
+    addEventListener('keydown', onEscape)
+    return () => {
+      removeEventListener('keydown', onKey, true)
+      removeEventListener('keydown', onEscape)
+    }
   }, [])
   const run = (id: string) => () => { const c = commands.find((x) => x.id === id)!; if (c.enabled()) c.run() }
   const item = (id: string) => { const c = commands.find((x) => x.id === id)!; return <MenuItem key={id} disabled={!c.enabled()} onSelect={() => setTimeout(c.run, 0)}><span className="mr-auto">{c.title}</span>{c.keys && <kbd className="pl-6 max-sm:hidden">{keysFor(c.keys)}</kbd>}</MenuItem> }
 
   const openedNow = useStable(opened)
-  const createNow = useStable((path: string) => { workspace.create(path); setPhoneSide(false) })
+  const createNow = useStable((path: string) => { workspace.create(path); setPhoneView('code') })
   const renameNow = useStable(rename)
   const removeNow = useStable(remove)
   const addNow = useStable(run('add'))
@@ -204,8 +350,7 @@ function Workbench({ workspace }: { workspace: Workspace }) {
   const choose = (s: Side) => {
     const same = sideOpen && side === s
     if (s === 'search' && !same) return search()
-    setSide(s)
-    showSide(!same)
+    showSide(!same, s)
   }
   const report = view.report
   const damaged = (report?.dropped ?? 0) + (report?.files.length ?? 0) > 0
@@ -216,11 +361,12 @@ function Workbench({ workspace }: { workspace: Workspace }) {
         <Link href="/next" aria-label="All projects" title="All projects"><Mark /></Link>
         <h1 className="sr-only">{title || 'Opening a project'}</h1>
         <Title key={title} title={title} disabled={!writable} onRename={(t) => session.rename(t)} />
-        {active !== null && <span className="crumb" aria-hidden="true">/ {pathOf(project, active)}</span>}
+        {active !== null && <span className="crumb" aria-hidden="true">/ {pathOf(project, active, shown)}</span>}
         <button type="button" className="finder" onClick={() => setFinder(true)}><Search size={14} /><span>Files and commands</span><kbd aria-hidden="true">{keysFor(KEYS.finder)}</kbd></button>
         <Tip text={`${sideOpen ? 'Hide' : 'Show'} the side panel (${keysFor(KEYS.side)})`}><button type="button" className="ic wide" aria-label="Side panel" aria-pressed={sideOpen} onClick={run('side')}><PanelLeft size={17} /></button></Tip>
+        <Tip text={`${infoOpen ? 'Hide' : 'Show'} the history panel (${keysFor(KEYS.history)})`}><button type="button" className="ic wide" aria-label="History panel" aria-pressed={infoOpen} onClick={run('history')}><PanelRight size={17} /></button></Tip>
         <Menu trigger={<button type="button" className="ic" aria-label="More" title="More" disabled={!open}><Ellipsis size={18} /></button>}>
-          {['undo', 'redo', 'create', 'add', 'find', 'close', 'one', 'zip', 'file', 'settings', 'projects'].map(item)}
+          {['undo', 'redo', 'create', 'add', 'find', 'close', 'compare', 'merge', 'snapshot', 'one', 'zip', 'file', 'settings', 'projects'].map(item)}
           {view.aside > 0 && <MenuItem onSelect={() => void saveAside()}>Download what was set aside as damaged</MenuItem>}
         </Menu>
       </header>
@@ -253,20 +399,37 @@ function Workbench({ workspace }: { workspace: Workspace }) {
       <nav className="acts" aria-label="Tools">
         <Tip text="Files"><button type="button" className="ic" aria-label="Files" aria-pressed={sideOpen && side === 'files'} onClick={() => choose('files')}><Files size={19} /></button></Tip>
         <Tip text={`Search in all files (${keysFor(KEYS.search)})`}><button type="button" className="ic" aria-label="Search" aria-pressed={sideOpen && side === 'search'} onClick={() => choose('search')}><Search size={19} /></button></Tip>
+        <Tip text={`History (${keysFor(KEYS.history)})`}><button type="button" className="ic" aria-label="History" aria-pressed={infoOpen && tab === 'changes'} onClick={() => (infoOpen && tab === 'changes' ? showInfo(false) : openInfo('changes'))}><Past size={19} /></button></Tip>
+        <Tip text="Snapshots"><button type="button" className="ic" aria-label="Snapshots" aria-pressed={infoOpen && tab === 'snapshots'} onClick={() => (infoOpen && tab === 'snapshots' ? showInfo(false) : openInfo('snapshots'))}><Diamond size={19} /></button></Tip>
+        <Tip text={`Compare moments (${keysFor(KEYS.compare)})`}><button type="button" className="ic" aria-label="Compare" aria-pressed={mode === 'compare'} disabled={!open} onClick={run('compare')}><Diff size={19} /></button></Tip>
+        <Tip text="Merge a branch"><button type="button" className="ic" aria-label="Merge a branch" aria-pressed={mode === 'merge'} disabled={!writable} onClick={() => (mode === 'merge' ? setMode('write') : merge())}><GitMerge size={19} /></button></Tip>
         <Tip text="Settings"><button type="button" className="ic mt-auto" aria-label="Settings" onClick={() => setSettingsOpen(true)}><Gear size={19} /></button></Tip>
       </nav>
       {sideOpen && (
-        <aside className="side" aria-label={side === 'files' ? 'Files' : 'Search'} style={{ width: settings.side }}>
-          {!open ? <p role="status" className="p-4 text-soft">Opening</p> : side === 'files' ? (
+        <aside className="side" aria-label={shownSide === 'files' ? 'Files' : 'Search'} style={{ width: settings.side }}>
+          {!open ? <p role="status" className="p-4 text-soft">Opening</p> : shownSide === 'files' ? (
             <Explorer
-              files={files} active={active} writable={writable} naming={naming} onNaming={setNaming} onOpen={openedNow}
+              files={files} absent={absent} badges={badges} active={active} writable={editable} naming={naming} onNaming={setNaming} onOpen={openedNow}
               onCreate={createNow} onRename={renameNow} onRemove={removeNow} onAdd={addNow}
             />
-          ) : <FileSearch project={project} revision={revision} initial={asked} onGo={(file, from, to) => { workspace.goTo(file, from, to); setPhoneSide(false) }} />}
+          ) : <FileSearch project={project} revision={revision} initial={asked} onHit={showHit} onGo={(file, from, to) => { workspace.live(); workspace.goTo(file, from, to); setMode('write'); setPhoneView('code') }} />}
           <Grip label="Width of the side panel" value={settings.side} limits={LIMITS.side} step={16} onChange={(v) => changeSettings({ side: v })} read={(x) => x - 48} />
         </aside>
       )}
+      <div className={`mid ${viewing ? 'past' : ''}`}>
+      {mode === 'compare' && open && <Compare project={project} revision={history} head={head} ends={ends} onEnds={setEnds} writable={writable} onClose={() => setMode('write')} onRestore={(entry, file) => { restore(entry, [file]); setEnds((e) => ({ ...e, b: project.head.id })) }} />}
+      {mode === 'merge' && open && <Merge project={project} plan={plan} branches={branches} onBranch={setTheirs} choices={made} onChoices={(c) => setChoices({ at: `${head} ${source}`, made: c })} onMerge={carryOut} onClose={() => setMode('write')} />}
+      <div className={mode === 'write' ? 'contents' : 'hidden'}>
       <Panes
+        banner={viewing && mode === 'write' && (
+            <div className="when" role="group" aria-label="The past">
+              <strong>Viewing {moment(project.version(viewing.entry).updatedAt)}</strong><i>{project.version(viewing.entry).label ?? describe(project, steps.of(viewing.entry))}</i>
+              <button type="button" className="b small main" disabled={!writable} onClick={() => restore(viewing.entry)}>Restore</button>
+              <button type="button" className="b small" onClick={() => compare()}>Compare</button>
+              <button type="button" className="b small" disabled={!writable} onClick={() => branch(viewing.entry)}>Branch from here</button>
+              <button type="button" className="b small" onClick={goLive}>Back to live</button>
+            </div>
+          )}
         workspace={workspace} project={project} share={settings.share}
         empty={open && <>
           <p>{files.length === 0 ? 'This project has no files.' : 'No file is open.'}</p>
@@ -276,16 +439,38 @@ function Workbench({ workspace }: { workspace: Workspace }) {
         </>}
         actions={<Tip text={`${split ? 'Close the second editor' : 'Split the editor'} (${keysFor(KEYS.split)})`}><button type="button" className="ic wide m-0.5" aria-label={split ? 'Close the second editor' : 'Split the editor'} disabled={active === null} onClick={run('split')}>{split ? <Square size={15} /> : <Columns2 size={16} />}</button></Tip>}
       />
+      </div>
+      </div>
+      {infoOpen && open && (
+        <aside className="info" aria-label="History" style={{ width: settings.info }}>
+          <Grip left label="Width of the history panel" value={settings.info} limits={LIMITS.info} step={-16} onChange={(v) => changeSettings({ info: v })} read={(x) => innerWidth - x} />
+          <HistoryPanel
+            project={project} steps={steps} shown={shown} head={head} writable={writable} tab={tab} onTab={setTab}
+            onLook={(entry) => { stopPlaying(); setMode('write'); look(entry); setPhoneView('code') }}
+            onSnapshot={(entry) => ask({ what: 'snapshot', entry })} onUnname={(entry) => { project.unbookmark(entry); session.changed() }}
+            onRenameLine={(line) => ask({ what: 'line', line })} onWork={branch} onMerge={merge} onCompare={compare}
+          />
+        </aside>
+      )}
+      {open && (settings.timeOpen || !wide) && (
+        <Timeline
+          project={project} steps={steps} shown={at} head={head} onLook={move} onLive={() => (mode === 'compare' ? move(head) : goLive())}
+          file={active === null ? null : { file: active, name: pathOf(project, active, shown).split('/').at(-1)! }} only={only} onOnly={setOnly}
+          playing={player.playing} onPlay={player.play} speed={player.speed} onSpeed={player.faster}
+          tags={mode === 'compare' ? [{ entry: ends.a, text: 'A' }, { entry: ends.b, text: 'B' }] : undefined}
+          actions={<Tip text={`${viewing ? 'Name this moment' : 'Take a snapshot'} (${keysFor(KEYS.snapshot)})`}><button type="button" className="ic" aria-label="Take a snapshot" disabled={!writable} onClick={run('snapshot')}><Diamond size={15} /></button></Tip>}
+        />
+      )}
 
       <footer className="stat">
-        <b>{open && project.lineName(project.lineOf(project.head.id))}</b>
+        <b className={viewing ? 'then' : ''}>{open && project.lineName(project.lineOf(shown))}</b>
         <span role="status" data-testid="save">{open ? STATUS[save] : 'Opening'}</span>
-        {open && <span>{plural(project.size - 1, 'change')}</span>}
-        {active !== null && open && <><CaretPlace workspace={workspace} /><span>{languageOf(pathOf(project, active)).name}</span></>}
+        {open && <span>{plural(project.size - 1, 'step')}</span>}
+        {active !== null && open && <><CaretPlace workspace={workspace} /><span>{languageOf(pathOf(project, active, shown)).name}</span></>}
       </footer>
       <nav className="dock" aria-label="Views">
-        {([['files', 'Files', Files], ['code', 'Code', Code2], ['search', 'Search', Search]] as const).map(([k, text, Icon]) => (
-          <button key={k} type="button" aria-pressed={phoneSide ? side === k : k === 'code'} onClick={() => { if (k === 'code') setPhoneSide(false); else { setSide(k); setPhoneSide(true); if (k === 'search') askSearch({ text: '' }) } }}><Icon size={20} />{text}</button>
+        {([['files', 'Files', Files], ['code', 'Code', Code2], ['time', 'History', Past], ['search', 'Search', Search]] as const).map(([k, text, Icon]) => (
+          <button key={k} type="button" aria-pressed={phoneView === k} onClick={() => { setPhoneView(k); if (k === 'search') askSearch({ text: '' }) }}><Icon size={20} />{text}</button>
         ))}
       </nav>
 
@@ -298,9 +483,40 @@ function Workbench({ workspace }: { workspace: Workspace }) {
       )}
       <input ref={adding} type="file" multiple hidden aria-label="Add files" onChange={(e) => { const picked = [...e.target.files ?? []]; e.target.value = ''; void add(picked) }} />
       <Finder open={finder} files={files} commands={commands} onFile={opened} onClose={() => setFinder(false)} onCloseAutoFocus={(e) => { e.preventDefault(); workspace.focus() }} />
+      {asking?.what === 'snapshot' && (
+        <NameDialog
+          title={asking.entry === head ? 'Take a snapshot' : `Name the moment of ${moment(project.version(asking.entry).updatedAt)}`} label="Name of the snapshot" value={project.version(asking.entry).label ?? ''}
+          note={project.version(asking.entry).label ? 'Leave it empty to remove the name.' : 'So that you find this moment again. Everything else is kept too.'} onClose={() => ask(null)}
+          onSave={(text) => {
+            if (text) project.bookmark(asking.entry, text)
+            else if (project.version(asking.entry).label) project.unbookmark(asking.entry)
+            session.changed()
+          }}
+        />
+      )}
+      {asking?.what === 'line' && <NameDialog title="Rename this branch" label="Name of the branch" value={project.lineName(asking.line)} note="Leave it empty to go back to the standard name." onClose={() => ask(null)} onSave={(text) => { project.nameLine(asking.line, text); session.changed() }} />}
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   )
+}
+
+const NO_CHOICES: Choices = new Map()
+
+/** The newest value, but changing no more often than this. */
+function useThrottled<T>(value: T, ms: number): T {
+  const [kept, keep] = useState(value)
+  const last = useRef(0)
+  const newest = useRef(value)
+  newest.current = value
+  useEffect(() => {
+    if (Object.is(kept, value)) return
+    const t = setTimeout(() => {
+      last.current = performance.now()
+      keep(() => newest.current)
+    }, Math.max(0, last.current + ms - performance.now()))
+    return () => clearTimeout(t)
+  }, [value, kept, ms])
+  return kept
 }
 
 /** The same function for ever, doing what the newest one would. */

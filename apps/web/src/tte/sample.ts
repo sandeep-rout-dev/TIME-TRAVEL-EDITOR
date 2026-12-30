@@ -66,6 +66,7 @@ export function buildSample(now = Date.now()): Project {
   p.checkout(main)
   play(AFTER)
   p.nameLine(0, 'main')
+  p.bookmark(2, 'In order')
   p.bookmark(8, 'Before clean-up')
   return p
 }

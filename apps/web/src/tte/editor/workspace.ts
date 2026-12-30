@@ -288,6 +288,11 @@ export class Workspace {
     view.dispatch({ selection, effects: EditorView.scrollIntoView(selection.anchor, { y: 'center' }) })
   }
 
+  /** Says that a key had no effect, because the past is on screen. */
+  refuse(): void {
+    if (this.view.viewing) this.onRefused?.()
+  }
+
   // ------------------------------------------------------------ the project
 
   undo(): void {

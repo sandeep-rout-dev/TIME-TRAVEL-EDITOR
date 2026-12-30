@@ -7,8 +7,13 @@ import { type Row, rows } from '../files/tree.ts'
 export type Naming = { what: 'new'; value: string } | { what: 'rename'; row: Row }
 
 /** Drawn again only when names, the open file or a name being typed change. Its callbacks must be stable. */
-export const Explorer = memo(function Explorer({ files, active, writable, naming, onNaming, onOpen, onCreate, onRename, onRemove, onAdd }: {
-  files: readonly { file: number; path: string }[]; active: number | null; writable: boolean
+export const Explorer = memo(function Explorer({ files, absent, badges, active, writable, naming, onNaming, onOpen, onCreate, onRename, onRemove, onAdd }: {
+  files: readonly { file: number; path: string }[]
+  /** Files that do not exist at the moment shown, but do now. */
+  absent: readonly { file: number; path: string }[]
+  /** What the moment shown did to a file. */
+  badges: ReadonlyMap<number, string> | null
+  active: number | null; writable: boolean
   naming: Naming | null; onNaming(n: Naming | null): void
   onOpen(file: number): void
   /** These throw when a path cannot be used. */
@@ -96,6 +101,7 @@ export const Explorer = memo(function Explorer({ files, active, writable, naming
                 {row.kind === 'folder' ? (row.open ? <ChevronDown size={14} /> : <ChevronRight size={14} />) : <FileCode size={14} className="flex-none" />}
                 <span>{row.name}</span>
               </span>
+              {row.kind === 'file' && badges?.has(row.file) && <em>{badges.get(row.file)}</em>}
               {writable && (
                 <span onClick={(e) => e.stopPropagation()}>
                   <Menu trigger={<button type="button" className="ic" tabIndex={-1} aria-label={`Options for ${row.name}`}><Ellipsis size={15} /></button>}>
@@ -108,6 +114,12 @@ export const Explorer = memo(function Explorer({ files, active, writable, naming
             </div>
           )))}
         </div>
+        {absent.length > 0 && (
+          <div className="mt-3">
+            <p className="px-2 pb-1 text-[12px] text-soft">Not there at this moment</p>
+            {absent.map((f) => <p key={f.file} className="row gone" title={f.path}><span className="name pl-2"><FileCode size={14} className="flex-none" /><span>{f.path}</span></span></p>)}
+          </div>
+        )}
       </div>
     </>
   )

@@ -6,15 +6,16 @@ import { changeSettings, LIMITS } from '../settings.ts'
 import type { Pane } from '../editor/layout.ts'
 
 /** The editors side by side, each with its tabs. */
-export function Panes({ workspace, project, share, empty, actions }: { workspace: Workspace; project: Project; share: number; empty: ReactNode; actions: ReactNode }) {
+export function Panes({ workspace, project, share, empty, actions, banner }: { workspace: Workspace; project: Project; share: number; empty: ReactNode; /** Above the code of the pane in use. */ banner: ReactNode; actions: ReactNode }) {
   const { panes, focused } = workspace.getView().layout
   const box = useRef<HTMLDivElement>(null)
   return (
-    <main className="mid" ref={box}>
+    <main className="panes" ref={box}>
       {panes.map((pane, i) => (
         <section key={i} aria-label={panes.length > 1 ? (i === 0 ? 'Left editor' : 'Right editor') : 'Editor'} className={`pane ${i === focused ? 'focused' : ''}`} style={{ width: panes.length === 1 ? '100%' : `${i === 0 ? share : 100 - share}%` }}>
           <Tabs workspace={workspace} project={project} pane={pane} index={i}>{i === panes.length - 1 && actions}</Tabs>
-          <Code workspace={workspace} project={project} pane={pane} index={i} empty={empty} />
+          {i === focused && banner}
+          <Code workspace={workspace} project={project} index={i} empty={empty} />
           {i === 0 && panes.length > 1 && <Grip label="Width of the left editor" value={share} limits={LIMITS.share} step={5} onChange={(v) => changeSettings({ share: v })} read={(x) => { const b = box.current!.getBoundingClientRect(); return ((x - b.left) / b.width) * 100 }} />}
         </section>
       ))}
@@ -29,8 +30,8 @@ function tabName(path: string, others: readonly string[]): string {
 }
 
 /** The last path a file had, also when it isn't in the project at this moment. */
-export function pathOf(project: Project, file: number): string {
-  const now = project.head.tree.get(file)
+export function pathOf(project: Project, file: number, at = project.head.id): string {
+  const now = project.version(at).tree.get(file)
   if (now) return now.path
   for (let id = project.size - 1; id >= 0; id--) {
     const then = project.version(id).tree.get(file)
@@ -40,27 +41,32 @@ export function pathOf(project: Project, file: number): string {
 }
 
 function Tabs({ workspace, project, pane, index, children }: { workspace: Workspace; project: Project; pane: Pane; index: number; children: ReactNode }) {
-  const paths = pane.tabs.map((f) => pathOf(project, f))
+  const { shown } = workspace
+  const visible = workspace.fileIn(index)
+  // A file that is only being looked at gets a tab for as long as it is shown.
+  const files = visible !== null && !pane.tabs.includes(visible) ? [...pane.tabs, visible] : pane.tabs
+  const paths = files.map((f) => pathOf(project, f, shown))
   const list = useRef<HTMLDivElement>(null)
-  useEffect(() => { list.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [pane.active])
+  useEffect(() => { list.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [visible])
   const onKey = (e: KeyboardEvent, i: number) => {
-    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: pane.tabs.length - 1 }[e.key]
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: files.length - 1 }[e.key]
     if (to !== undefined) {
       e.preventDefault()
-      list.current!.querySelectorAll<HTMLElement>('[role=tab]')[(to + pane.tabs.length) % pane.tabs.length]!.focus()
+      list.current!.querySelectorAll<HTMLElement>('[role=tab]')[(to + files.length) % files.length]!.focus()
     }
-    if (e.key === 'Delete') workspace.close(pane.tabs[i]!, index)
+    if (e.key === 'Delete') workspace.close(files[i]!, index)
   }
   return (
     <div className="tabs">
       <div className="tablist" role="tablist" aria-label="Open files" ref={list}>
-        {pane.tabs.map((file, i) => {
-          const on = file === pane.active
+        {files.map((file, i) => {
+          const on = file === visible
+          const passing = i >= pane.tabs.length
           return (
-            <div key={file} className={`tab ${on ? 'on' : ''}`} role="presentation" onAuxClick={(e) => { if (e.button === 1) workspace.close(file, index) }}>
+            <div key={file} className={`tab ${on ? 'on' : ''} ${passing ? 'passing' : ''}`} role="presentation" onAuxClick={(e) => { if (e.button === 1) workspace.close(file, index) }}>
               <button type="button" role="tab" aria-keyshortcuts="Delete" aria-selected={on} aria-controls={`code-${index}`} tabIndex={on ? 0 : -1} title={paths[i]} onClick={() => workspace.open(file, index)} onKeyDown={(e) => onKey(e, i)}>{tabName(paths[i]!, paths)}</button>
               {/* For the mouse. A list of tabs may hold only tabs; the Delete key and the "More" menu close one too. */}
-              <button type="button" className="ic" tabIndex={-1} aria-hidden="true" title={`Close ${paths[i]}`} onClick={() => workspace.close(file, index)}><X size={13} /></button>
+              {!passing && <button type="button" className="ic" tabIndex={-1} aria-hidden="true" title={`Close ${paths[i]}`} onClick={() => workspace.close(file, index)}><X size={13} /></button>}
             </div>
           )
         })}
@@ -70,29 +76,30 @@ function Tabs({ workspace, project, pane, index, children }: { workspace: Worksp
   )
 }
 
-function Code({ workspace, project, pane, index, empty }: { workspace: Workspace; project: Project; pane: Pane; index: number; empty: ReactNode }) {
+function Code({ workspace, project, index, empty }: { workspace: Workspace; project: Project; index: number; empty: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => workspace.mount(index, box.current!), [workspace, index])
-  const here = pane.active !== null && project.head.tree.get(pane.active) !== undefined
+  const file = workspace.fileIn(index)
+  const here = file !== null && project.version(workspace.shown).tree.get(file) !== undefined
   return (
-    <div className="code" id={`code-${index}`} {...(pane.active !== null && { role: 'tabpanel', 'aria-label': pathOf(project, pane.active) })}>
+    <div className="code" id={`code-${index}`} {...(file !== null && { role: 'tabpanel', 'aria-label': pathOf(project, file) })}>
       <div className="cm" ref={box} hidden={!here} />
-      {pane.active === null ? <div className="blank">{empty}</div> : !here && (
-        <div className="blank"><p><strong className="font-medium text-ink">{pathOf(project, pane.active)}</strong> isn’t in the project at this point of its history.</p></div>
+      {file === null ? <div className="blank">{empty}</div> : !here && (
+        <div className="blank"><p><strong className="font-medium text-ink">{pathOf(project, file)}</strong> isn’t in the project at this moment.</p></div>
       )}
     </div>
   )
 }
 
 /** An edge that can be dragged, or moved with the arrow keys. */
-export function Grip({ label, value, limits: [least, most], step, onChange, read }: {
-  label: string; value: number; limits: readonly [number, number]; step: number; onChange(v: number): void; /** The value for a place on the screen. */ read(x: number): number
+export function Grip({ label, value, limits: [least, most], step, onChange, read, left }: {
+  /** The edge is on the left of what it resizes. */ left?: boolean; label: string; value: number; limits: readonly [number, number]; step: number; onChange(v: number): void; /** The value for a place on the screen. */ read(x: number): number
 }) {
   const dragging = useRef(false)
   const set = (v: number) => onChange(Math.round(Math.min(most, Math.max(least, v))))
   return (
     <div
-      role="separator" aria-label={label} aria-orientation="vertical" aria-valuenow={value} aria-valuemin={least} aria-valuemax={most} tabIndex={0} className="grip col"
+      role="separator" aria-label={label} aria-orientation="vertical" aria-valuenow={value} aria-valuemin={least} aria-valuemax={most} tabIndex={0} className={`grip col ${left ? 'left' : ''}`}
       onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); dragging.current = true }}
       onPointerMove={(e) => { if (dragging.current) set(read(e.clientX)) }}
       onPointerUp={() => { dragging.current = false }}

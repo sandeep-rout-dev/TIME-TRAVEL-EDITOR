@@ -21,10 +21,3 @@ export function describe(p: Project, g: StepGroup): string {
     case 'merge': return `Merged ${p.lineName(p.lineOf(e.parents[1] ?? g.last))}`
   }
 }
-
-/** The group an entry is in, and the entry before the group: what its changes are measured against. */
-export function stepWithin(p: Project, groups: readonly StepGroup[], id: number): { group: StepGroup; since: number | null } {
-  const line = p.lineOf(id)
-  const group = groups.findLast((g) => g.line === line && g.first <= id)!
-  return { group, since: p.parent(group.first) }
-}

@@ -1,7 +1,8 @@
 import { groupSteps, Project } from '@rootline/core'
 import { expect, test } from 'vitest'
 import { buildSample } from '../sample.ts'
-import { describe as say, stepWithin } from './describe.ts'
+import { describe as say } from './describe.ts'
+import { Steps } from './steps.ts'
 import { nearest, place, ticks, zoomLimits } from './place.ts'
 
 const sample = buildSample(new Date(2026, 0, 1, 12).getTime())
@@ -67,7 +68,35 @@ test('every kind of step is said in words', () => {
 })
 
 test('the state before a group is what its changes are measured against', () => {
-  const groups = groupSteps(sample)
-  expect(stepWithin(sample, groups, 0)).toMatchObject({ since: null })
-  expect(stepWithin(sample, groups, 5)).toMatchObject({ since: 4, group: { last: 5 } })
+  const s = new Steps(sample)
+  expect(s.since(0)).toBe(null)
+  expect([s.since(5), s.of(5).last]).toEqual([4, 5])
+  expect(s.chain(7).map((g) => g.last)).toEqual([7, 6, 4, 3, 2, 1, 0])
+})
+
+test('moving by points and by single steps, along the way to where work goes on', () => {
+  const s = new Steps(sample) // the main line is 0-5 and 8-11, heap is 6-7, live is 11
+  expect([s.go(11, -1), s.go(8, -1), s.go(0, -1)]).toEqual([10, 5, null])
+  expect([s.go(4, 1), s.go(5, 1), s.go(11, 1)]).toEqual([5, 8, null]) // from the fork towards live, not into heap
+  expect([s.go(6, 1), s.go(7, 1), s.go(6, -1)]).toEqual([7, null, 4])
+  time = 0
+  const p = new Project([['a.js', ''], ['b.js', '']], { now: () => (time += 100) })
+  for (const f of [0, 1, 0]) for (const ch of 'a b c') p.edit(f, [{ from: 0, to: 0, text: ch }])
+  const t = new Steps(p)
+  expect(t.groups).toHaveLength(4)
+  expect([t.go(p.head.id, -1, { single: true }), t.go(p.head.id, -1)]).toEqual([p.head.id - 1, 10])
+  expect([t.go(12, -1), t.go(12, 1)]).toEqual([10, 15]) // from the middle of a point to its ends
+  expect(t.go(p.head.id, -1, { file: 0 })).toBe(5) // skips what happened to the other file
+})
+
+test('playing goes through every step, and a long history in about a minute', () => {
+  const s = new Steps(sample)
+  expect(s.route(0, 1).map((r) => r.id)).toEqual([1, 2, 3, 4, 5, 8, 9, 10, 11])
+  expect(s.route(6, -1).map((r) => r.id)).toEqual([4, 3, 2, 1, 0])
+  time = 0
+  const p = new Project([['a.js', '']], { now: () => (time += 2000) })
+  for (let i = 0; i < 8000; i++) p.edit(0, [{ from: 0, to: 0, text: 'word' }])
+  const long = new Steps(p).route(0, 1)
+  expect(long.reduce((ms, r) => ms + r.wait, 0)).toBeLessThan(70_000)
+  expect(long.at(-1)!.id).toBe(p.head.id)
 })

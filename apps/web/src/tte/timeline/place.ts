@@ -84,7 +84,7 @@ export function place(p: Project, groups: readonly StepGroup[], width: number, z
   }
   return {
     points: groups.map((group, i) => ({ group, x: xs[i]!, row: rowOf.get(group.line)! })),
-    lines, rows: Math.max(1, rowEnds.length), width: Math.max(width, x + RIGHT), xOf: (id) => at[id] ?? LEFT, steps, parentLine,
+    lines, rows: Math.max(1, rowEnds.length), width: Math.max(width, x + RIGHT), xOf: (id) => at[id] || x, steps, parentLine,
   }
 }
 

@@ -16,8 +16,10 @@ export function marksOf(p: Project, file: number, since: number, id: number): Ma
   const [a, b] = [p.version(since).tree.get(file), p.version(id).tree.get(file)]
   const lines = (version: number) => p.history(file).text(version).split('\n')
   if (!a || !b) {
-    const plus = b ? lines(b.version).length : 0
-    return { added: b ? [[0, plus]] : [], removed: [], plus, minus: a ? lines(a.version).length : 0 }
+    // The empty line after a final line break is not one that somebody wrote.
+    const count = (version: number) => ((l) => l.length - (l.length > 1 && l.at(-1) === '' ? 1 : 0))(lines(version))
+    const plus = b ? count(b.version) : 0
+    return { added: b ? [[0, plus]] : [], removed: [], plus, minus: a ? count(a.version) : 0 }
   }
   const hunks = lineDiff(p.history(file), a.version, b.version)
   const old = hunks.some((h) => h.aTo > h.aFrom) ? lines(a.version) : []
