@@ -583,3 +583,22 @@ The ranges are the medians of the 4 runs. The slowest save of each run took 4, 3
 | Layout shift | 0 | 0 |
 
 An earlier set of 5 runs on the same day gave 1.05 s for the phone's first text. In that set, two of the phone's SEO scores were 92, because the site had no `robots.txt`.
+
+## TTE stage 2: a project of many files
+
+**Setup:** same machine, Node 26. `node --expose-gc packages/core/bench/project.ts 100 60000`: 100 files of about 9 KB each, 60,000 simulated keystrokes across them, with pauses, renames and jumps back that start branches. That gives 19,766 entries. Engine and codec only: **no screen and no IndexedDB**, so these are not browser numbers. Ranges are from 3 runs; the last column is one run.
+
+| | 100 files | 1,000 files |
+|---|---:|---:|
+| One key, median | 0.002 to 0.006 ms | 0.003 ms |
+| One step of a drag: file list, what differs from now, text of the open file. Median | 0.03 to 0.07 ms | 0.5 ms |
+| The same, slowest of 4,000 steps | 2.1 to 7.8 ms | 11.8 ms |
+| Jump to a random entry, median | 0.04 to 0.07 ms | 0.6 ms |
+| Text of every file at an entry, median | 0.7 to 1.1 ms | 10 ms |
+| Autosave after 5 keys, median (slowest) | 0.2 to 0.3 ms (1.5 to 51.5 ms) | 0.3 ms (4.2 ms) |
+| Collecting everything for a first save | 148 to 240 ms | 230 ms |
+| Loading with every check | 362 to 623 ms | 433 ms |
+| Memory per entry, text and state of all files | 2.9 KB | 3.0 KB |
+| Stored, as JSON | 21.7 MB | 32.6 MB |
+
+The limit is 16 ms for a step of a drag with 100 files. The engine leaves at least half of it for the screen, which is measured in stage 4. The slowest steps are single ones, probably pauses for garbage collection; that was not checked.

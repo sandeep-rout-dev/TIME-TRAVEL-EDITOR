@@ -305,6 +305,11 @@ describe('documents written by Rootline 1.0', () => {
     await expect(openDatabase(factory, 'rootline', 50)).rejects.toMatchObject({ name: 'StorageBlockedError', message: expect.stringContaining('did not answer') })
     expect(await got(db.transaction('nodes').objectStore('nodes').count())).toBe(old.nodes.length)
     db.close()
-    expect(await (await reopen(factory)).list()).toHaveLength(2)
+    const s = await reopen(factory)
+    expect(await s.list()).toHaveLength(2)
+    s.close()
+    // The two opens that were given up must not hold the database when their turn came.
+    const next = factory.open('rootline', 3)
+    await expect(new Promise((ok, fail) => { next.onsuccess = () => ok('open'); next.onblocked = () => fail(new Error('blocked')) })).resolves.toBe('open')
   })
 })

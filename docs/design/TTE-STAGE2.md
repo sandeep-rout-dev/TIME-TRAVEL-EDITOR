@@ -27,9 +27,9 @@ Engine and storage only. No screen changes. Tests are written before the code.
 
 ## Tasks
 
-- [ ] 1. Shared version graph, with today's tests unchanged
-- [ ] 2. File tree and `Project`, checked against a simple model with random actions
-- [ ] 3. Saved format: round trip, small saves, damage
-- [ ] 4. Store: transactions, old documents, blocked upgrade, export and import
-- [ ] 5. Measurements with 100 files
+- [x] 1. Shared version graph, with today's tests unchanged
+- [x] 2. File tree and `Project`, checked against a simple model with random actions
+- [x] 3. Saved format: round trip, small saves, damage
+- [x] 4. Store: transactions, old documents, blocked upgrade, export and import
+- [x] 5. Measurements with 100 files
 - [ ] 6. All tests
