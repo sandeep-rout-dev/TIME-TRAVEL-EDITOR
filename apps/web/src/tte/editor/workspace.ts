@@ -11,11 +11,26 @@ import { Settled } from '../../editor/settled.ts'
 import type { ProjectSession } from '../engine/session.ts'
 import { close, focus, type Layout, merge, open, parse, split, start, step } from './layout.ts'
 import { languageOf } from './languages.ts'
+import { drawn, marksOf } from './marks.ts'
 import { setup } from './setup.ts'
+
+/** An earlier (or later) moment on screen, while the project stays where it is. */
+export interface Viewing {
+  entry: number
+  /** What the marks compare it with; null when there is nothing before it. */
+  since: number | null
+  /** The file shown in the focused pane instead of its active tab. */
+  file: number | null
+  /** The user chose the file, so it stays; otherwise the view follows what changes. */
+  pinned: boolean
+}
 
 export interface WorkspaceView {
   layout: Layout
-  /** The files now, sorted by path. The same array until a name changes, so typing redraws no lists. */
+  viewing: Viewing | null
+  /** Files of the project as it is now that do not exist at the moment shown. */
+  absent: readonly { file: number; path: string }[]
+  /** The files at the moment shown, sorted by path. The same array until a name changes, so typing redraws no lists. */
   files: readonly { file: number; path: string }[]
   /** Goes up whenever files, names or the current entry may have changed. */
   revision: number
@@ -31,12 +46,14 @@ interface Editor {
   file: number | null
   version: number
   kept: Map<number, Kept>
+  marked: boolean
 }
 
 const access = new Compartment()
 const wrapping = new Compartment()
 const language = new Compartment()
 const name = new Compartment()
+const marking = new Compartment()
 
 /** Languages that have been loaded, by name. */
 const loaded = new Map<string, Extension>()
@@ -52,11 +69,13 @@ export class Workspace {
   private readonly editors: (Editor | undefined)[] = []
   private readonly listeners = new Set<() => void>()
   private readonly caretListeners = new Set<() => void>()
-  private view: WorkspaceView = { layout: start, files: [], revision: 0 }
+  private view: WorkspaceView = { layout: start, viewing: null, absent: [], files: [], revision: 0 }
   /** The entry that `view.files` was read from. */
   private listed = -1
   private caret: Caret = { line: 1, column: 1, selected: 0, carets: 1 }
   private readonly settling = new Settled(() => this.editors[this.view.layout.focused]!.view)
+  /** Called when someone types into a moment that is only being looked at. */
+  onRefused: (() => void) | null = null
   private composition = 0
   private wrap = false
   private ready = false
@@ -95,12 +114,13 @@ export class Workspace {
     const layout = parse(raw, new Set(this.project.files().map((f) => f.file))) ?? (first === null ? start : open(start, first))
     for (const e of this.editors) if (e) Object.assign(e, { file: null, kept: new Map() })
     this.listed = -1
+    this.view = { ...this.view, viewing: null }
     this.set(layout)
   }
 
   /** Puts an editor into a pane of the page. Returns how to take it out again. */
   mount(pane: number, parent: HTMLElement): () => void {
-    const editor: Editor = { view: undefined as unknown as EditorView, file: null, version: 0, kept: new Map() }
+    const editor: Editor = { view: undefined as unknown as EditorView, file: null, version: 0, kept: new Map(), marked: false }
     editor.view = new EditorView({
       parent,
       state: EditorState.create(),
@@ -143,8 +163,78 @@ export class Workspace {
   // ------------------------------------------------------------ tabs and panes
 
   open(file: number, pane?: number): void {
-    this.set(open(this.view.layout, file, pane))
+    const { viewing, layout } = this.view
+    if (viewing) {
+      // Looking around in the past opens no new tabs, except by choosing one that is there.
+      const tab = layout.panes[pane ?? layout.focused]!.tabs.includes(file)
+      this.view = { ...this.view, viewing: { ...viewing, pinned: true, file: tab ? null : file } }
+      if (!tab) return this.refresh()
+    }
+    this.set(open(layout, file, pane))
     this.focus()
+  }
+
+  // ------------------------------------------------------------ the past
+
+  /** The entry on screen. */
+  get shown(): number {
+    return this.view.viewing?.entry ?? this.project.head.id
+  }
+
+  /** Shows a moment without going there. `since`: what its changes are measured against. */
+  look(entry: number, since: number | null): void {
+    if (entry === this.project.head.id) return this.live()
+    this.settling.run(() => {
+      const old = this.view.viewing
+      const e = this.project.version(entry)
+      const pinned = old?.pinned ?? false
+      let file = old?.file ?? null
+      if (!pinned) {
+        const changed = (since === null ? e.changes : this.project.compare(since, entry).map((c) => ({ file: c.file, to: c.after }))).filter((c) => c.to)
+        const now = file ?? this.active()
+        if (changed.length > 0 && !changed.some((c) => c.file === now)) file = changed[0]!.file
+        if (file === this.active()) file = null
+      }
+      this.view = { ...this.view, viewing: { entry, since, file, pinned } }
+      this.refresh()
+    })
+  }
+
+  /** Back to where work goes on. The tabs are as they were. */
+  live(): void {
+    if (!this.view.viewing) return
+    this.view = { ...this.view, viewing: null }
+    this.refresh()
+  }
+
+  /** Makes another moment the one where work goes on. Editing there starts a branch. */
+  goLive(entry: number): void {
+    this.settling.run(() => {
+      this.view = { ...this.view, viewing: null }
+      if (entry !== this.project.head.id) {
+        this.project.checkout(entry)
+        this.session.changed()
+      }
+      this.refresh()
+    })
+  }
+
+  /** Brings the project, or some of its files, back to how it was, as a new step. */
+  restore(entry: number, files?: readonly number[]): void {
+    this.view = { ...this.view, viewing: null }
+    this.act((p) => p.restore(entry, files))
+    this.refresh()
+  }
+
+  /** The file a pane shows. */
+  fileIn(pane: number): number | null {
+    const { layout, viewing } = this.view
+    return (pane === layout.focused ? viewing?.file : null) ?? layout.panes[pane]?.active ?? null
+  }
+
+  private refresh(): void {
+    this.sync()
+    this.emit()
   }
 
   close(file = this.active(), pane = this.view.layout.focused): void {
@@ -191,7 +281,7 @@ export class Workspace {
 
   /** Opens a file with part of it selected and in view. */
   goTo(file: number, from: number, to: number): void {
-    this.open(file)
+    if (this.fileIn(this.view.layout.focused) !== file) this.open(file)
     const { view } = this.editors[this.view.layout.focused]!
     const { length } = view.state.doc
     const selection = { anchor: Math.min(from, length), head: Math.min(to, length) }
@@ -248,12 +338,12 @@ export class Workspace {
 
   // ------------------------------------------------------------ keeping editors up to date
 
-  private get writable(): boolean {
+  get writable(): boolean {
     return this.session.getView().phase === 'ready'
   }
 
   private versionOf(file: number): number | undefined {
-    return this.project.head.tree.get(file)?.version
+    return this.project.version(this.shown).tree.get(file)?.version
   }
 
   private set(layout: Layout): void {
@@ -278,19 +368,26 @@ export class Workspace {
 
   private emit(): void {
     const p = this.project
-    const { id } = p.head
+    const id = this.shown
     const same = this.listed !== -1 && (this.listed === id || p.compare(this.listed, id).every((c) => c.before?.path === c.after?.path))
     this.listed = id
-    this.view = { ...this.view, files: same ? this.view.files : p.files().map(({ file, path }) => ({ file, path })), revision: this.view.revision + 1 }
+    this.view = { ...this.view, files: same ? this.view.files : p.files(id).map(({ file, path }) => ({ file, path })), absent: this.absentAt(id, same), revision: this.view.revision + 1 }
     for (const fn of this.listeners) fn()
   }
 
-  /** Shows in every pane the file it should show, as the project has it now. */
+  private absentAt(id: number, same: boolean): WorkspaceView['absent'] {
+    if (id === this.project.head.id) return this.view.absent.length === 0 ? this.view.absent : []
+    if (same && this.view.viewing && this.view.absent.length > 0) return this.view.absent
+    return this.project.compare(id, this.project.head.id).filter((c) => !c.before && c.after).map((c) => ({ file: c.file, path: c.after!.path }))
+  }
+
+  /** Shows in every pane the file it should show, as it is at the moment shown. */
   private sync(): void {
     if (!this.ready) return
-    this.view.layout.panes.forEach(({ active }, i) => {
+    this.view.layout.panes.forEach((_, i) => {
       const editor = this.editors[i]
       if (!editor) return
+      const active = this.fileIn(i)
       const version = active === null ? undefined : this.versionOf(active)
       if (version === undefined) return this.leave(editor)
       const file = active!
@@ -309,13 +406,34 @@ export class Workspace {
         editor.version = version
       }
       editor.view.dispatch({ effects: this.config(file) }) // it may have been renamed
+      this.mark(editor, file)
       this.loadLanguage(file)
     })
     this.readCaret(this.view.layout.focused)
   }
 
+  /** Draws what the shown moment changed, and brings the first change into view. */
+  private mark(editor: Editor, file: number): void {
+    const { viewing } = this.view
+    if (!viewing || viewing.since === null) {
+      if (editor.marked) editor.view.dispatch({ effects: marking.reconfigure([]) })
+      editor.marked = false
+      return
+    }
+    const marks = marksOf(this.project, file, viewing.since, viewing.entry)
+    const { doc } = editor.view.state
+    const first = Math.min(marks.added[0]?.[0] ?? Infinity, marks.removed[0]?.before ?? Infinity)
+    editor.view.dispatch({ effects: [
+      marking.reconfigure(drawn(doc, marks)),
+      ...(first === Infinity ? [] : [EditorView.scrollIntoView(doc.line(Math.min(doc.lines, first + 1)).from, { y: 'nearest', yMargin: 80 })]),
+    ] })
+    editor.marked = true
+  }
+
   private leave(editor: Editor): void {
     if (editor.file === null) return
+    if (editor.marked) editor.view.dispatch({ effects: marking.reconfigure([]) })
+    editor.marked = false
     editor.kept.set(editor.file, { state: editor.view.state, version: editor.version, scroll: editor.view.scrollSnapshot() })
     editor.file = null
     editor.view.setState(EditorState.create({ extensions: EditorState.readOnly.of(true) }))
@@ -336,7 +454,7 @@ export class Workspace {
   }
 
   private pathOf(file: number): string {
-    return this.project.head.tree.get(file)?.path ?? ''
+    return this.project.version(this.shown).tree.get(file)?.path ?? ''
   }
 
   private config(file: number): StateEffect<unknown>[] {
@@ -363,10 +481,14 @@ export class Workspace {
       doc: this.project.history(file).text(version),
       extensions: [
         setup,
-        access.of([]), wrapping.of([]), language.of([]), name.of([]),
+        access.of([]), wrapping.of([]), language.of([]), name.of([]), marking.of([]),
         EditorView.contentAttributes.of({ spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
         EditorView.domEventHandlers({
           compositionstart: () => { this.composition++ },
+          keydown: (e) => {
+            // Writing into the past must be a choice, so it is refused with a word about how.
+            if (this.view.viewing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Backspace')) this.onRefused?.()
+          },
           focus: () => { if (this.view.layout.focused !== pane) this.set(focus(this.view.layout, pane)) },
           // The browser's own undo (its menu, or shaking a phone) must go through our history.
           beforeinput: (e) => {

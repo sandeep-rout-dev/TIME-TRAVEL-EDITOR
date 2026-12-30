@@ -58,3 +58,15 @@ test('a project opens with the file most likely to matter', () => {
   expect(pick('b.css', 'a.css')).toBe('a.css')
   expect(pick()).toBe(null)
 })
+
+test('marks: added lines, and removed lines before the place they were', async () => {
+  const { marksOf } = await import('./editor/marks.ts')
+  const p = new Project([['a.js', 'one\ntwo\nthree']], { now: () => 0 })
+  p.edit(0, [{ from: 4, to: 7, text: 'TWO\nand' }])
+  expect(marksOf(p, 0, 0, 1)).toEqual({ added: [[1, 3]], removed: [{ before: 1, text: ['two'] }], plus: 2, minus: 1 })
+  expect(marksOf(p, 0, 1, 0)).toMatchObject({ plus: 1, minus: 2 })
+  p.create('new.js', 'x\ny')
+  expect(marksOf(p, 1, 1, 2)).toEqual({ added: [[0, 2]], removed: [], plus: 2, minus: 0 })
+  p.remove([1])
+  expect(marksOf(p, 1, 2, 3)).toEqual({ added: [], removed: [], plus: 0, minus: 2 })
+})
