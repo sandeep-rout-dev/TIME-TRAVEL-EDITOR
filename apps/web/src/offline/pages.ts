@@ -25,5 +25,8 @@ export function fileOf(path: string, exists: (file: string) => boolean): string 
 }
 
 /** The address that gives a file. Hosts with clean addresses don't serve pages under their file names. */
-export const addressOf = (file: string) =>
-  (file === '/404.html' ? '/404' : file.replace(/\/index\.html$/, '').replace(/\.html$/, '') || '/')
+export const addressOf = (file: string) => {
+  if (file === '/404.html') return '/404'
+  if (file === '/tte.html') return '/next' // /tte is not an address of the site
+  return file.replace(/\/index\.html$/, '').replace(/\.html$/, '') || '/'
+}
