@@ -91,6 +91,8 @@ function Workbench({ workspace }: { workspace: Workspace }) {
   useEffect(() => { workspace.setWrap(settings.wrap) }, [workspace, settings.wrap])
   useEffect(() => { project.configure({ pauseMs: settings.pause * 1000 }) }, [project, settings.pause])
   useEffect(() => { if (open && wide) workspace.focus() }, [workspace, open])
+  // Two editors do not fit on a phone. Every tab is kept.
+  useEffect(() => { if (open && !wide) workspace.merge() }, [workspace, open, wide])
   useEffect(() => {
     if (!toast) return
     const t = setTimeout(() => setToast(null), 8000)
@@ -210,10 +212,10 @@ function Workbench({ workspace }: { workspace: Workspace }) {
         <h1 className="sr-only">{title || 'Opening a project'}</h1>
         <Title key={title} title={title} disabled={!writable} onRename={(t) => session.rename(t)} />
         {active !== null && <span className="crumb" aria-hidden="true">/ {pathOf(project, active)}</span>}
-        <button type="button" className="finder" onClick={() => setFinder(true)} aria-label="Files and commands"><Search size={14} /><span>Files and commands</span><kbd>{keysFor(KEYS.finder)}</kbd></button>
+        <button type="button" className="finder" onClick={() => setFinder(true)}><Search size={14} /><span>Files and commands</span><kbd aria-hidden="true">{keysFor(KEYS.finder)}</kbd></button>
         <Tip text={`${sideOpen ? 'Hide' : 'Show'} the side panel (${keysFor(KEYS.side)})`}><button type="button" className="ic wide" aria-label="Side panel" aria-pressed={sideOpen} onClick={run('side')}><PanelLeft size={17} /></button></Tip>
         <Menu trigger={<button type="button" className="ic" aria-label="More" title="More" disabled={!open}><Ellipsis size={18} /></button>}>
-          {['undo', 'redo', 'create', 'add', 'find', 'one', 'zip', 'file', 'settings', 'projects'].map(item)}
+          {['undo', 'redo', 'create', 'add', 'find', 'close', 'one', 'zip', 'file', 'settings', 'projects'].map(item)}
           {view.aside > 0 && <MenuItem onSelect={() => void saveAside()}>Download what was set aside as damaged</MenuItem>}
         </Menu>
       </header>

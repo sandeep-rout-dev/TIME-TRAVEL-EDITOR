@@ -119,16 +119,19 @@ function NameField({ label, value, select, onSave, onDone }: { label: string; va
   const [text, setText] = useState(value)
   const [problem, setProblem] = useState('')
   const input = useRef<HTMLInputElement>(null)
+  const settled = useRef(false)
   useEffect(() => {
-    // After the menu that led here has closed and given its focus back.
-    const t = setTimeout(() => {
+    const take = () => {
       const el = input.current
-      if (!el) return
+      if (!el || document.activeElement === el) return
       el.focus()
       const from = select ? value.length - select.length : value.length
       const dot = value.lastIndexOf('.')
       el.setSelectionRange(from, select && dot > from ? dot : value.length)
-    }, 30)
+    }
+    take() // at once, so that nothing typed after a shortcut ends up in the code
+    // A menu that led here gives the focus back to its button while it closes.
+    const t = setTimeout(() => { take(); settled.current = true }, 40)
     return () => clearTimeout(t)
   }, [])
   const save = () => {
@@ -152,7 +155,7 @@ function NameField({ label, value, select, onSave, onDone }: { label: string; va
           if (e.key === 'Enter' && !e.nativeEvent.isComposing) save()
           if (e.key === 'Escape') { e.preventDefault(); onDone() }
         }}
-        onBlur={() => { if (!problem && (text.trim() === '' || text === value)) onDone() }}
+        onBlur={() => { if (settled.current && !problem && (text.trim() === '' || text === value)) onDone() }}
       />
       <p id="name-problem" role="alert" className="px-1 pt-1 text-[12px] text-danger empty:hidden">{problem && `${problem[0]!.toUpperCase()}${problem.slice(1)}.`}</p>
     </div>

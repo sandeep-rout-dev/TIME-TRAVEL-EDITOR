@@ -58,8 +58,9 @@ function Tabs({ workspace, project, pane, index, children }: { workspace: Worksp
           const on = file === pane.active
           return (
             <div key={file} className={`tab ${on ? 'on' : ''}`} role="presentation" onAuxClick={(e) => { if (e.button === 1) workspace.close(file, index) }}>
-              <button type="button" role="tab" aria-selected={on} aria-controls={`code-${index}`} tabIndex={on ? 0 : -1} title={paths[i]} onClick={() => workspace.open(file, index)} onKeyDown={(e) => onKey(e, i)}>{tabName(paths[i]!, paths)}</button>
-              <button type="button" className="ic" tabIndex={-1} aria-label={`Close ${paths[i]}`} onClick={() => workspace.close(file, index)}><X size={13} /></button>
+              <button type="button" role="tab" aria-keyshortcuts="Delete" aria-selected={on} aria-controls={`code-${index}`} tabIndex={on ? 0 : -1} title={paths[i]} onClick={() => workspace.open(file, index)} onKeyDown={(e) => onKey(e, i)}>{tabName(paths[i]!, paths)}</button>
+              {/* For the mouse. A list of tabs may hold only tabs; the Delete key and the "More" menu close one too. */}
+              <button type="button" className="ic" tabIndex={-1} aria-hidden="true" title={`Close ${paths[i]}`} onClick={() => workspace.close(file, index)}><X size={13} /></button>
             </div>
           )
         })}

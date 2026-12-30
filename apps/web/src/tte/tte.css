@@ -242,7 +242,8 @@ kbd { font: 400 11px var(--font-mono); color: var(--mute); }
 /* ---------------------------------------------------------------- phones */
 @media (max-width: 767px) {
   .tte { grid-template: 48px auto minmax(0, 1fr) 56px / minmax(0, 1fr); }
-  .acts, .stat, .finder span, .finder kbd, .crumb, .wide { display: none; }
+  .acts, .stat, .finder kbd, .crumb, .wide { display: none; }
+  .finder span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .finder { width: 40px; height: 40px; margin: 0 0 0 auto; padding: 0; justify-content: center; border: 0; background: none; color: var(--soft); }
   .title { max-width: 48vw; height: 40px; font-size: 16px; }
   .top .ic { width: 44px; height: 44px; }
