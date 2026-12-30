@@ -102,3 +102,13 @@
 | 98 | Missing files of the offline copy are asked for again when nothing at all arrived for 15 s, up to three times | A time limit for each file | About 3 in 200 requests to the live site were never answered. On a slow line, a limit per file punishes those that only wait their turn |
 | 99 | A word counts as pointed at after the mouse rests on it for 0.1 s, and stays when the mouse leaves | Follow every movement | Otherwise the word changes on the way to its button |
 | 100 | The code has the MIT licence | No licence | Without one, nobody may legally reuse it |
+| 101 | TTE keeps Rootline's engine for each file and puts a project history above it | One text that holds all files; Git in the browser | The engine and its measurements stay valid, and a file keeps its own versions, ages and merges |
+| 102 | A file is known by a number, not by its path | A map from path to version, as first planned | A new name is then one small change, and the file is still the same file |
+| 103 | Looking at a moment never moves the project. The past is read-only, and "Restore" and "Branch from here" are buttons | Typing in the past starts a branch by itself, as in Rootline | With many files, a stray key would move the whole project without anyone noticing |
+| 104 | Typing is drawn as one point for each file and stretch of work, but dragging goes through every step | One point for each step; fewer steps | A day of work makes thousands of steps. Fewer steps would lose what the tool is for |
+| 105 | Code is merged and compared by whole lines | By words, as prose | Half a line from each side is rarely valid code |
+| 106 | A deleted file that the other side changed, and two different new names, are questions. Two new files with one name are both kept | Let one side win | Nothing may disappear without a word |
+| 107 | Snapshots only, no bookmarks beside them | Both, as in the first pictures | Both would be a name on a moment |
+| 108 | The nodes of one save are stored together, at most 500 in a record | One record for each node | Reading 112,000 small records took 3.5 s. Opening went from 5.8 s to 1.5 s |
+| 109 | If an older version of the site is open in another tab, the page says so and stops | Wait until that tab is closed | Waiting looks like a broken page, and only the first tab that asks is told by the browser |
+| 110 | On phones the live editor of the start page loads at the first touch or scroll. Its code is there as text before | Load it at once | It kept a slow phone busy for 0.6 s just when the page appeared |

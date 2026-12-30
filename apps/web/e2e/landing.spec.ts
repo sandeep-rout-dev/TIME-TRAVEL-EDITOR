@@ -11,6 +11,7 @@ test('the live editor arrives without moving the page, and really works', async 
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   await expect(page.locator('.cm-content')).toHaveCount(0)
+  await expect(demo(page)).toContainText('const jobs = new Queue()') // there from the start, as plain text
   const height = () => page.evaluate(() => document.documentElement.scrollHeight)
   const before = await height()
   await demo(page).scrollIntoViewIfNeeded()

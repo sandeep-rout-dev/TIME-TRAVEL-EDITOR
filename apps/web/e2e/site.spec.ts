@@ -11,6 +11,7 @@ test('reading pages are complete without JavaScript', async ({ browser }) => {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Launch editor' }).first()).toBeVisible()
+    if (path === '/') await expect(page.getByText('const jobs = new Queue()')).toBeAttached()
     expect((await page.getByRole('main').innerText()).length).toBeGreaterThan(100)
     expect(await page.evaluate(() => getComputedStyle(document.body).color)).not.toBe('rgb(0, 0, 0)') // the theme's colours apply
     titles.add(await page.title())

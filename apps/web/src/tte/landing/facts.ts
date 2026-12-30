@@ -13,3 +13,9 @@ export const LOST = { text: 'get size()', file: 'src/queue.js', came: '09:31', w
 
 /** The branch of the sample. */
 export const FORK = { from: '10:05', name: 'heap', steps: ['10:27', '10:36'] } as const
+
+/** The file that the live editor opens with, shown until it is there. */
+export const FIRST_FILE = {
+  path: 'src/index.js',
+  lines: ["import { Queue } from './queue.js'", '', 'const jobs = new Queue()', "jobs.push('resize')", "jobs.push('upload', 5)", '', 'let job', 'while ((job = jobs.next())) {', '  console.log(job)', '}'],
+} as const
