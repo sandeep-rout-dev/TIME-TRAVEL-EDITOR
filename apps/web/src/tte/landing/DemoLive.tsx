@@ -47,7 +47,7 @@ export default function DemoLive() {
   const { project } = session
   const steps = useMemo(() => new Steps(project), [project, revision])
   const { shown } = workspace
-  const look = useCallback((entry: number) => { setNote(''); workspace.look(entry, new Steps(project).since(entry)) }, [workspace, project])
+  const look = useCallback((entry: number) => { setNote(''); workspace.show(entry, new Steps(project).since(entry)) }, [workspace, project])
   const player = usePlayer(steps, shown, look)
   const active = workspace.fileIn(layout.focused)
   useEffect(() => {

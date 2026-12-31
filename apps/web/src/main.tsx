@@ -19,7 +19,7 @@ createRoot(document.getElementById('root')!).render(
     <TipProvider>
       <Switch>
         <Route path="/app"><Projects /></Route>
-        <Route path="/app/:id">{({ id }) => <Boundary key={id}><WorkbenchPage id={id} /></Boundary>}</Route>
+        <Route path="/app/:id/*?">{({ id, '*': rest }) => <Boundary key={id}><WorkbenchPage id={id!} rest={rest} /></Boundary>}</Route>
         <Route path="/under-the-hood"><Boundary><UnderTheHood /></Boundary></Route>
         <Route><Redirect to="/app" /></Route>
       </Switch>

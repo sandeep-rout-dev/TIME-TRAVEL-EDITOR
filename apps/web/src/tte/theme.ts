@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+
 // The theme is first set by the inline script in tte.html; this keeps it up to date.
 export type Theme = 'dark' | 'light' | 'system'
 
@@ -36,3 +38,10 @@ export function watchTheme(): void {
   system().addEventListener('change', () => show())
   addEventListener('storage', (e) => { if (e.key === KEY) show() })
 }
+
+/** For drawings that need the colours themselves. */
+export const useTheme = () => useSyncExternalStore((fn) => {
+  const seen = new MutationObserver(fn)
+  seen.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  return () => seen.disconnect()
+}, () => document.documentElement.dataset.theme)

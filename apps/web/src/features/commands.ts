@@ -29,6 +29,7 @@ export const KEYS = {
   compare: { pc: 'Alt C', mac: 'Ctrl C' },
   history: { pc: 'Alt H', mac: 'Ctrl H' },
   timeline: { pc: 'Alt M', mac: 'Ctrl M' },
+  studio: { pc: 'Alt S', mac: 'Ctrl S' },
 } satisfies Record<string, Keys>
 
 export const isMac = typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform)

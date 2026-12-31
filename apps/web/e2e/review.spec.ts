@@ -113,10 +113,17 @@ for (const seed of SEEDS) {
     test.setTimeout(90_000)
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(e.message))
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
     let state = seed * 7919
     const rand = (n: number) => { state = (Math.imul(state, 1103515245) + 12345) >>> 0; return Math.floor((state / 2 ** 32) * n) }
     await twoEditors(page, 'let one = 1')
     const done: string[] = []
+    // Layers are drawn over the same text. They must never change it, or stop it from being saved.
+    const over = ['', 'Word ages', 'Heatmap', 'Deleted lines'][seed % 4]!
+    if (over) {
+      await page.getByRole('button', { name: 'Layers over the code' }).click()
+      await page.getByRole('menuitem', { name: over }).click()
+    }
     for (let i = 0; i < 45; i++) {
       const pane = rand(2) ? left(page) : right(page)
       const what = rand(12)

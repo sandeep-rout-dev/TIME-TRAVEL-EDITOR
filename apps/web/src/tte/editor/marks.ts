@@ -1,5 +1,5 @@
 /** What a moment changed in a file, drawn over its code: added lines, and removed ones where they were. */
-import { lineDiff, type Project } from '@rootline/core'
+import { diff, lineDiff, type Project } from '@rootline/core'
 import { type Extension, RangeSetBuilder, type Text } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view'
 
@@ -63,7 +63,31 @@ class Gone extends WidgetType {
 
 const fresh = Decoration.line({ class: 'cm-fresh' })
 
-export function drawn(doc: Text, { added, removed }: Marks): Extension {
+class Hand extends WidgetType {
+  override eq(): boolean {
+    return true
+  }
+
+  toDOM(): HTMLElement {
+    const el = document.createElement('span')
+    el.className = 'cm-hand'
+    el.setAttribute('aria-hidden', 'true')
+    return el
+  }
+}
+const hand = Decoration.widget({ widget: new Hand(), side: 1 })
+
+/** Where the caret was after an entry's edit of this file, or null if it did not edit it. */
+export function handAt(p: Project, file: number, entry: number): number | null {
+  const e = p.version(entry)
+  const to = e.kind === 'edit' ? e.changes.find((c) => c.file === file)?.to : null
+  const parent = to && p.history(file).parent(to.version)
+  if (!to || parent === null || parent === undefined) return null
+  return diff(p.history(file), parent, to.version).at(-1)?.bTo ?? null
+}
+
+/** `at`: where the caret was. */
+export function drawn(doc: Text, { added, removed }: Marks, at: number | null = null): Extension {
   const all: { at: number; order: number; deco: Decoration }[] = []
   for (const { before, text } of removed) {
     const after = before >= doc.lines // removed from the very end
@@ -72,5 +96,6 @@ export function drawn(doc: Text, { added, removed }: Marks): Extension {
   for (const [from, to] of added) for (let n = from; n < Math.min(to, doc.lines); n++) all.push({ at: doc.line(n + 1).from, order: 1, deco: fresh })
   const set = new RangeSetBuilder<Decoration>()
   for (const { at, deco } of all.sort((x, y) => x.at - y.at || x.order - y.order)) set.add(at, at, deco)
-  return EditorView.decorations.of(set.finish() as DecorationSet)
+  const lines = EditorView.decorations.of(set.finish() as DecorationSet)
+  return at === null ? lines : [lines, EditorView.decorations.of(Decoration.set(hand.range(Math.min(at, doc.length))))]
 }

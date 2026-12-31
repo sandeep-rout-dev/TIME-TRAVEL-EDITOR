@@ -10,8 +10,11 @@ import { changesOf, jump, ours } from '../../editor/link.ts'
 import { Settled } from '../../editor/settled.ts'
 import { close, focus, type Layout, merge, open, parse, split, start, step } from './layout.ts'
 import { languageOf } from './languages.ts'
-import { drawn, marksOf } from './marks.ts'
+import { type Layer, Layers } from './layers.ts'
+import { drawn, handAt, marksOf } from './marks.ts'
 import { setup } from './setup.ts'
+import type { Span } from '../studio/lines.ts'
+import type { Steps } from '../timeline/steps.ts'
 
 /** What the editor needs to know about the project it shows. */
 export interface WorkSession {
@@ -40,6 +43,11 @@ export interface WorkspaceView {
   absent: readonly { file: number; path: string }[]
   /** The files at the moment shown, sorted by path. The same array until a name changes, so typing redraws no lists. */
   files: readonly { file: number; path: string }[]
+  /** What is drawn over the code. */
+  layer: Layer
+  span: Span
+  /** How many lines or blocks the layer marks. Null while it is worked out. */
+  marked: number | null
   /** Goes up whenever files, names or the current entry may have changed. */
   revision: number
 }
@@ -64,6 +72,7 @@ const wrapping = new Compartment()
 const language = new Compartment()
 const name = new Compartment()
 const marking = new Compartment()
+const layering = new Compartment()
 
 /** Languages that have been loaded, by name. */
 const loaded = new Map<string, Extension>()
@@ -79,13 +88,22 @@ export class Workspace {
   private readonly editors: (Editor | undefined)[] = []
   private readonly listeners = new Set<() => void>()
   private readonly caretListeners = new Set<() => void>()
-  private view: WorkspaceView = { layout: start, viewing: null, absent: [], files: [], revision: 0 }
+  private view: WorkspaceView = { layout: start, viewing: null, absent: [], files: [], layer: 'none', span: 'all', marked: 0, revision: 0 }
   /** The entry that `view.files` was read from. */
   private listed = -1
   private caret: Caret = { line: 1, column: 1, selected: 0, carets: 1 }
   private readonly settling = new Settled(() => this.editors[this.view.layout.focused]!.view)
   /** Called when someone types into a moment that is only being looked at. */
   onRefused: (() => void) | null = null
+  /** Called when a layer's button asks for a moment. */
+  onLook: ((entry: number) => void) | null = null
+  private readonly layers: Layers
+  /** The entry that the layers were last asked to draw. */
+  private drawnAt = -1
+  /** Which entry first had each version of a file. */
+  private firsts: { file: number; size: number; entries: Map<number, number> } | null = null
+  /** Where the carets were when the present was left, to come back to. */
+  private left: { head: number; spots: ({ file: number; selection: EditorState['selection']; scroll: StateEffect<unknown> } | null)[] } | null = null
   private composition = 0
   private wrap = false
   private ready = false
@@ -95,6 +113,8 @@ export class Workspace {
   constructor(session: WorkSession, { remember = true } = {}) {
     this.session = session
     this.key = remember ? `tte:open:${session.id}` : null
+    this.layers = new Layers(this)
+    this.layers.onDrawn = () => this.tell({ marked: this.layers.count })
   }
 
   get project(): Project {
@@ -164,6 +184,7 @@ export class Workspace {
 
   stop(): void {
     this.settling.stop()
+    this.layers.stop()
   }
 
   setWrap(wrap: boolean): void {
@@ -174,6 +195,71 @@ export class Workspace {
   /** After the session became writable or stopped being so. */
   reconfigure(): void {
     for (const e of this.editors) if (e?.file != null) this.configure(e, e.file)
+  }
+
+  // ------------------------------------------------------------ layers over the code
+
+  setLayer(layer: Layer): void {
+    this.layers.choose(layer)
+    this.reconfigure()
+    this.tell({ layer, marked: this.layers.busy ? null : 0 })
+  }
+
+  setSpan(span: Span): void {
+    this.layers.setSpan(span)
+    this.tell({ span })
+  }
+
+  /** The layers follow lines from point to point of the timeline. */
+  setSteps(steps: Steps): void {
+    this.layers.setSteps(steps)
+  }
+
+  onScreen(): { view: EditorView; file: number; version: number }[] {
+    return this.editors.flatMap((e) => (e?.file != null ? [{ view: e.view, file: e.file, version: e.version }] : []))
+  }
+
+  look(entry: number): void {
+    this.onLook?.(entry)
+  }
+
+  /** Puts deleted lines in again, as one change of its own. */
+  bringBack(view: EditorView, at: number, text: string, after: boolean): void {
+    if (!this.writable) return
+    this.project.seal()
+    const last = after && view.state.doc.length > 0
+    const from = last ? view.state.doc.length : view.state.doc.lineAt(at).from
+    view.dispatch({ changes: { from, insert: last ? `\n${text}` : `${text}\n` }, selection: { anchor: from + text.length + Number(last) }, scrollIntoView: true, userEvent: 'input' })
+    this.project.seal()
+    this.session.changed()
+    this.layers.plan(0)
+    view.focus()
+  }
+
+  /** The entry that wrote the character at the caret, and that character's word. Null where there is no text. */
+  writtenAt(): { entry: number; word: string } | null {
+    const editor = this.editors[this.view.layout.focused]
+    if (editor?.file == null) return null
+    const { doc, selection } = editor.view.state
+    const h = this.project.history(editor.file)
+    const { rope } = h.version(editor.version)
+    if (doc.length === 0 || rope.length !== doc.length) return null
+    // The word that the caret touches: the one after it, or else the one before.
+    const { head } = selection.main
+    const line = doc.lineAt(head)
+    const near = [...line.text.matchAll(/[\p{L}\p{N}_$]+/gu)].find((m) => m.index <= head - line.from && m.index + m[0].length >= head - line.from)
+    if (!near) return null
+    const at = Math.min(line.from + near.index + near[0].length - 1, Math.max(line.from + near.index, head))
+    const { size } = this.project
+    if (this.firsts?.file !== editor.file || this.firsts.size !== size) this.firsts = { file: editor.file, size, entries: this.project.entriesByVersion(editor.file) }
+    const entry = this.firsts.entries.get(rope.origins(at, at + 1)[0]!)
+    return entry === undefined ? null : { entry, word: near[0] }
+  }
+
+  /** Tells the page something that changes neither files nor text. */
+  private tell(change: Partial<WorkspaceView>): void {
+    this.view = { ...this.view, ...change }
+    for (const fn of this.listeners) fn()
   }
 
   // ------------------------------------------------------------ tabs and panes
@@ -190,6 +276,22 @@ export class Workspace {
     this.focus()
   }
 
+  /** Chooses a file without moving the caret into the editor. */
+  pick(file: number): void {
+    const { viewing, layout } = this.view
+    if (viewing) {
+      this.view = { ...this.view, viewing: { ...viewing, pinned: true, file: layout.panes[layout.focused]!.active === file ? null : file } }
+      return this.refresh()
+    }
+    if (this.project.head.tree.get(file)) return this.set(open(layout, file))
+    // A file that is gone is shown as it was at its last moment.
+    for (let id = this.project.size - 1; id >= 0; id--) {
+      if (!this.project.version(id).tree.get(file)) continue
+      this.view = { ...this.view, viewing: { entry: id, since: null, file, pinned: true } }
+      return this.refresh()
+    }
+  }
+
   // ------------------------------------------------------------ the past
 
   /** The entry on screen. */
@@ -197,15 +299,24 @@ export class Workspace {
     return this.view.viewing?.entry ?? this.project.head.id
   }
 
-  /** Shows a moment without going there. `since`: what its changes are measured against. */
-  look(entry: number, since: number | null): void {
+  /** Shows a moment without going there. `since`: what its changes are measured against. `stay`: keep the file. */
+  show(entry: number, since: number | null, stay = false): void {
     if (entry === this.project.head.id) return this.live()
     this.settling.run(() => {
       const old = this.view.viewing
       const e = this.project.version(entry)
+      if (!old) {
+        this.left = {
+          head: this.project.head.id,
+          spots: this.editors.map((x) => (x?.file != null ? { file: x.file, selection: x.view.state.selection, scroll: x.view.scrollSnapshot() } : null)),
+        }
+      }
       const pinned = old?.pinned ?? false
       let file = old?.file ?? null
-      if (!pinned) {
+      if (stay) {
+        const here = this.fileIn(this.view.layout.focused)
+        file = here === this.active() ? null : here
+      } else if (!pinned) {
         const changed = (since === null ? e.changes : this.project.compare(since, entry).map((c) => ({ file: c.file, to: c.after }))).filter((c) => c.to)
         const now = file ?? this.active()
         if (changed.length > 0 && !changed.some((c) => c.file === now)) file = changed[0]!.file
@@ -221,6 +332,13 @@ export class Workspace {
     if (!this.view.viewing) return
     this.view = { ...this.view, viewing: null }
     this.refresh()
+    const { left } = this
+    this.left = null
+    if (left?.head !== this.project.head.id) return
+    left.spots.forEach((spot, i) => {
+      const editor = this.editors[i]
+      if (spot && editor?.file === spot.file && spot.selection.main.to <= editor.view.state.doc.length) editor.view.dispatch({ selection: spot.selection, effects: spot.scroll })
+    })
   }
 
   /** Makes another moment the one where work goes on. Editing there starts a branch. */
@@ -422,6 +540,11 @@ export class Workspace {
     const same = this.listed !== -1 && (this.listed === id || p.compare(this.listed, id).every((c) => c.before?.path === c.after?.path))
     this.listed = id
     this.view = { ...this.view, files: same ? this.view.files : p.files(id).map(({ file, path }) => ({ file, path })), absent: this.absentAt(id, same), revision: this.view.revision + 1 }
+    if (this.view.layer !== 'none') {
+      this.layers.plan(this.drawnAt === id ? 400 : 60)
+      this.drawnAt = id
+      this.view.marked = this.layers.busy ? null : this.view.marked
+    }
     for (const fn of this.listeners) fn()
   }
 
@@ -476,7 +599,7 @@ export class Workspace {
     const { doc } = editor.view.state
     const first = Math.min(marks.added[0]?.[0] ?? Infinity, marks.removed[0]?.before ?? Infinity)
     editor.view.dispatch({ effects: [
-      marking.reconfigure(drawn(doc, marks)),
+      marking.reconfigure(drawn(doc, marks, handAt(this.project, file, viewing.entry))),
       ...(first === Infinity ? [] : [EditorView.scrollIntoView(doc.line(Math.min(doc.lines, first + 1)).from, { y: 'nearest', yMargin: 80 })]),
     ] })
     editor.marked = true
@@ -486,6 +609,7 @@ export class Workspace {
     if (editor.file === null) return
     if (editor.marked) editor.view.dispatch({ effects: marking.reconfigure([]) })
     editor.marked = false
+    this.layers.wipe(editor.view)
     // Files that are only passing by, while the past is on screen, leave nothing behind.
     if (!this.view.viewing || this.view.layout.panes.some((p) => p.tabs.includes(editor.file!))) editor.kept.set(editor.file, { state: editor.view.state, version: editor.version, scroll: editor.view.scrollSnapshot() })
     editor.file = null
@@ -528,7 +652,7 @@ export class Workspace {
   /** Everything that `config` depends on. */
   private setting(file: number): string {
     const path = this.pathOf(file)
-    return `${this.writable} ${this.wrap} ${loaded.has(languageOf(path).name)} ${path}`
+    return `${this.writable} ${this.wrap} ${this.layers.layer} ${loaded.has(languageOf(path).name)} ${path}`
   }
 
   private config(file: number): [Compartment, Extension][] {
@@ -537,6 +661,7 @@ export class Workspace {
       [access, [EditorState.readOnly.of(!this.writable), EditorView.editable.of(this.writable)]],
       [wrapping, this.wrap ? EditorView.lineWrapping : []],
       [language, loaded.get(languageOf(path).name) ?? []],
+      [layering, this.layers.extension],
       [name, EditorView.contentAttributes.of({ 'aria-label': `Code of ${path}` })],
     ]
   }
@@ -562,7 +687,7 @@ export class Workspace {
       doc: this.project.history(file).text(version),
       extensions: [
         setup,
-        ...this.config(file).map(([part, value]) => part.of(value)), marking.of([]),
+        ...this.config(file).map(([part, value]) => part.of(value)), marking.of([]), this.layers.base,
         EditorView.contentAttributes.of({ tabindex: '0', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
         EditorView.domEventHandlers({
           compositionstart: () => { this.composition++ },
