@@ -616,3 +616,29 @@ The limit is 16 ms for a step of a drag with 100 files. The engine leaves at lea
 | Key to the next frame, median | 18.9 to 22.6 ms | 18.6 to 22.9 ms |
 
 "Before" is 3 runs for the drag and the keys. 16.7 ms is one frame of the screen, so the median cannot get lower. A slow key now and then remains: the slowest one took 167.6 ms.
+
+## TTE stage 6: the Studio
+
+**Setup:** as in stage 5, the same project of 100 files with 15,317 steps, in Chrome. The timeline is dragged past 152 moments. One run for each row; rows with a range have two.
+
+| | One moment, median | Slowest 5% |
+|---|---:|---:|
+| Editor without a layer | 16.6 to 16.8 ms | 21.4 to 23.8 ms |
+| Word ages | 16.9 to 17.0 ms | 23.6 to 26.0 ms |
+| Heatmap | 16.7 to 16.9 ms | 22.9 to 26.6 ms |
+| Deleted lines | 17.1 ms | 28.2 ms |
+| Replay | 16.6 ms | 17.6 ms |
+| Branches | 16.4 ms | 16.7 ms |
+| Code DNA | 16.4 ms | 16.8 ms |
+| Versions | 16.5 ms | 25.1 ms |
+| Statistics | 16.4 ms | 16.7 ms |
+
+16.7 ms is one frame of the screen. Opening the project took as long as in the version before, compared in turns. Runs while the laptop was busy were left out: they were slower for both versions.
+
+Following the lines of one file, in Node, one run each:
+
+| File | Time | Slowest slice |
+|---|---:|---:|
+| 300 lines, 1,000 points | 78 ms | 6.1 ms |
+| 2,000 lines, 2,000 points | 774 ms | 7.7 ms |
+| 20,000 lines, 1,000 points | 3.0 s | 13.3 ms |

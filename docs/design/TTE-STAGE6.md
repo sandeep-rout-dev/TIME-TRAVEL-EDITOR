@@ -41,8 +41,8 @@ Points and not single steps, because half-typed words would count as deleted lin
 
 ## Tasks
 
-- [ ] 1. Engine: following lines, tests first
-- [ ] 2. Layers over the code
-- [ ] 3. The Studio: frame, replay, branches, Code DNA, versions, statistics
+- [x] 1. Engine: following lines, tests first
+- [x] 2. Layers over the code
+- [x] 3. The Studio: frame, replay, branches, Code DNA, versions, statistics
 - [ ] 4. Three browsers, phone, accessibility, speed (a drag step within one frame with 100 files and 15,000 steps)
 - [ ] 5. One independent review, pictures, and then the user decides

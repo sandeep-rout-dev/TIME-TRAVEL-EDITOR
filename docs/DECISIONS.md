@@ -112,3 +112,10 @@
 | 108 | The nodes of one save are stored together, at most 500 in a record | One record for each node | Reading 112,000 small records took 3.5 s. Opening went from 5.8 s to 1.5 s |
 | 109 | If an older version of the site is open in another tab, the page says so and stops | Wait until that tab is closed | Waiting looks like a broken page, and only the first tab that asks is told by the browser |
 | 110 | On phones the live editor of the start page loads at the first touch or scroll. Its code is there as text before | Load it at once | It kept a slow phone busy for 0.6 s just when the page appeared |
+| 111 | The Studio is another view of the open project, not a page of its own | A second page that loads the project again | Nothing is loaded twice, and the moment, the tabs and the caret stay |
+| 112 | Lines are followed from point to point of the timeline | From step to step | Half-typed words would count as deleted lines |
+| 113 | A changed line stays the same line if it shares half of its words, in order | Always pair lines by their place; never pair them | By place, a new line would inherit the history of the one it pushed away. Without pairs, every small change would be a deletion |
+| 114 | Whether a deleted block is back is judged for the whole block | For each line | A closing bracket is nearly always found somewhere else, so blocks would lose their end |
+| 115 | Ages are coloured by order and not by the clock | By time | One night would use up most of the colours |
+| 116 | Statistics count breaks of up to five minutes as work, and say so | Only time spent typing; the time the page was open | Thinking is work, lunch is not. No limit is right for everybody, so it is named beside the number |
+| 117 | Written and deleted are blue and orange in the statistics | Green and red, as in the code | Tested for colour blindness, green and red were too close. In the code, their place and a word tell them apart |

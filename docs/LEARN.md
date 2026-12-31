@@ -742,3 +742,42 @@ They follow the same standards but differ in timing. In Safari's engine, the ver
 - **Analytics:** it would be useful to know how many people visit, but the site promises that nothing is sent.
 - **Publishing by hand:** it feels safer, but gets forgotten. Checks that always run are better.
 - **Letting updates in at once:** simpler, but it can interrupt someone in the middle of a sentence.
+
+## TTE stage 6: what became of each line
+
+### The idea in simple words
+
+A history knows texts. People ask about lines: how often did this one change, when did that one go? A difference between two versions says "these three lines became those four", but not which became which. So lines are paired. Two lines are the same line if they share at least half of their words, and pairs may not cross.
+
+### Example
+
+| Before | After | What happened |
+|---|---|---|
+| `push(item) {` | `push(item, priority = 0) {` | 2 of 4 words shared, counted twice: 2 × 2 / (2 + 4) = 0.67. The same line, changed |
+| `get size() {` | | No partner: deleted |
+| | `let job` | No partner: new |
+
+Finding the best pairs is the problem of the longest common subsequence, with a score for each pair instead of a yes or no. It takes a table of old lines times new lines, so very large changes are paired by place instead.
+
+A deleted line is kept in a list on the line that followed it. When lines move, it moves along. That is how it can be shown where it used to be.
+
+### Complexity
+
+One pass costs O(lines) for each point that changed the file, plus old × new lines inside each changed place.
+
+### Interview questions
+
+**1. Why not follow lines through every step?**
+Typing `const` makes steps with half a word. Each would look like a deleted line. The points of the timeline are what a person would call one change.
+
+**2. How is it kept from freezing the page?**
+It works in slices of a few milliseconds and lets the browser draw in between. If something is typed meanwhile, the result no longer fits the text, so it is thrown away and started again.
+
+**3. How are ages known for each word?**
+Every piece of the rope remembers which version wrote each character. Nothing has to be compared.
+
+### What testing found
+
+- **Your place was lost.** After a look at the past, the caret stood where the last change was. It has been so since stage 4, and only a test for the Studio asked.
+- **A tap did nothing** in Code DNA, because the column was read from the last movement of a mouse. Phones have none.
+- **Two colours were too close** for colour-blind readers, found by a program and not by eye.

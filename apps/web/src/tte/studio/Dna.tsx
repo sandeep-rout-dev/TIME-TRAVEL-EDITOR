@@ -122,9 +122,10 @@ function Drawn({ project, steps, file, shown, told: { story, points }, onLook }:
 
   const placeOf = (e: MouseEvent) => {
     const r = canvas.current!.getBoundingClientRect()
+    const drawn = layoutOf(pictures, r.width, r.height) // a click can come before the first drawing
     const [x, y] = [e.clientX - r.left, e.clientY - r.top]
-    const column = Math.min(pictures.length - 1, Math.max(0, Math.floor((x - PAD) / at.step)))
-    return { column, line: Math.floor((y - PAD) / at.line), x, y }
+    const column = Math.min(pictures.length - 1, Math.max(0, Math.floor((x - PAD) / drawn.step)))
+    return { column, line: Math.floor((y - PAD) / drawn.line), x, y }
   }
   const p = hover && pictures[hover.column]
   const entry = p ? points[p.at]!.moment : 0

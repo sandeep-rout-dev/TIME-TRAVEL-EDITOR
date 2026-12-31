@@ -15,6 +15,8 @@
 - **Branch.** Go on from an earlier moment. What came after stays.
 - **Compare and merge.** Any two moments, file by file and line by line. If both sides changed the same lines, you decide.
 - **Search all of time,** and see when a piece of code came and when it went.
+- **See the history in the code:** how old each word is, which lines change most, and deleted lines where they used to be, ready to bring back.
+- **Explore it in the Studio:** replay, a graph of all branches, the life of every line of a file, versions side by side, and statistics.
 - **Edit in comfort.** Tabs, split view, find and replace, several cursors, and colours for ten languages.
 - **Private and offline.** Your code stays in your browser. There is no account and no server, and it works without a connection.
 

@@ -99,6 +99,11 @@ The tide came in   The tide came back`}</pre>
       <h2>Grouping steps</h2>
       <p>Typing makes a step for every word or two. Drawn one by one, they would hide what happened. Steps in one file with pauses of less than a minute become one point on the timeline, for up to five minutes. Dragging still goes through every step.</p>
 
+      <h2>Following a line</h2>
+      <p>The heatmap, the deleted lines and Code DNA all ask one question: what became of this line? TTE reads the versions of a file once, oldest first, one for each point of the timeline. Where two versions differ, an old and a new line count as the same line if they share at least half of their words. Lines without a partner are new, or deleted.</p>
+      <p>That is a rule of thumb. A line that was rewritten completely counts as deleted and new.</p>
+      <Cost>O(lines) for each point that changed the file, in slices of a few milliseconds.</Cost>
+
       <h2>Finding damage</h2>
       <p>The checksum of a node covers its text, or the checksums of the two nodes below it. The top one therefore covers a whole version, and one wrong character anywhere changes it. Git and other systems use the same idea, known as a <em>Merkle tree</em>.</p>
       <Cost>O(1) per new node when saving.</Cost>
