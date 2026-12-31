@@ -17,6 +17,8 @@ export function LayerMenu({ layer, disabled, onLayer }: { layer: Layer; disabled
   )
 }
 
+const FAILED = 'This could not be worked out for this file. The code itself is not affected.'
+
 /** Says in words what the chosen layer shows, and holds its controls. */
 export function LayerBar({ workspace, project, onLook }: { workspace: Workspace; project: Project; onLook(entry: number): void }) {
   const { layer, span, marked } = workspace.getView()
@@ -26,9 +28,9 @@ export function LayerBar({ workspace, project, onLook }: { workspace: Workspace;
       {layer === 'ages' && <><span className="older" aria-hidden="true">Older{Array.from({ length: AGES }, (_, i) => <i key={i} className={`age age-${i}`} />)}Newer</span><Written workspace={workspace} project={project} onLook={onLook} /></>}
       {layer === 'heat' && <>
         <label>Changes in <select value={span} onChange={(e) => workspace.setSpan(e.target.value as typeof span)}>{SPANS.map(([k, text]) => <option key={k} value={k}>{text}</option>)}</select></label>
-        <p role="status">{marked === null ? 'Counting' : marked === 0 ? 'No line was rewritten in this time.' : `${plural(marked, 'line')} rewritten. The number says how often.`}</p>
+        <p role="status">{marked === 'counting' ? 'Counting' : marked === 'failed' ? FAILED : marked === 0 ? 'No line was rewritten in this time.' : `${plural(marked, 'line')} rewritten. The number says how often.`}</p>
       </>}
-      {layer === 'gone' && <p role="status">{marked === null ? 'Looking for deleted lines' : marked === 0 ? 'Nothing that was deleted here is missing now.' : `${plural(marked, 'deleted block')}, shown where ${marked === 1 ? 'it was' : 'they were'}.`}</p>}
+      {layer === 'gone' && <p role="status">{marked === 'counting' ? 'Looking for deleted lines' : marked === 'failed' ? FAILED : marked === 0 ? 'Nothing that was deleted here is missing now.' : `${plural(marked, 'deleted block')}, shown where ${marked === 1 ? 'it was' : 'they were'}.`}</p>}
       <button type="button" className="ic" aria-label="Close this layer" title="Close" onClick={() => workspace.setLayer('none')}><X size={15} /></button>
     </div>
   )

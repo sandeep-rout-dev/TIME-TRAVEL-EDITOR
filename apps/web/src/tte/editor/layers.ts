@@ -2,7 +2,7 @@
  * What the history says about the code on screen, drawn over it: the age of every word, how often
  * each line changed, or the lines that are gone. One layer at a time.
  */
-import { type GoneBlock, LineStory, type Project } from '@rootline/core'
+import { type GoneBlock, LineStory, type Project, type Rope } from '@rootline/core'
 import { type Extension, type Range, StateEffect, StateField } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, gutter, GutterMarker, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view'
 import { moment } from '../format.ts'
@@ -80,7 +80,7 @@ class Deleted extends WidgetType {
   }
 
   override eq(other: Deleted): boolean {
-    return other.active === this.active && other.when === this.when && other.block.moment === this.block.moment && other.block.text.join('\n') === this.block.text.join('\n')
+    return other.active === this.active && other.after === this.after && other.when === this.when && other.block.moment === this.block.moment && other.block.text.join('\n') === this.block.text.join('\n')
   }
 
   toDOM(view: EditorView): HTMLElement {
@@ -126,12 +126,12 @@ export class Layers {
   private steps: Steps | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
   /** The last story of each file, for the version it was told up to. */
-  private readonly known = new Map<number, { key: string; story: LineStory }>()
+  private readonly known = new Map<number, { rope: Rope; shown: number; steps: Steps; story: LineStory }>()
   /** Told when the heat or the deleted lines on screen are up to date. */
   onDrawn: (() => void) | null = null
   busy = false
-  /** What the bar above the code says about the layer. */
-  count = 0
+  /** How many lines or blocks are marked. Null if it could not be worked out. */
+  count: number | null = 0
 
   constructor(host: Painted) {
     this.host = host
@@ -188,53 +188,69 @@ export class Layers {
   }
 
   private work(): void {
-    const { steps } = this
-    if (!steps) return
-    const until = performance.now() + SLICE
-    const { shown } = this.host
-    for (const { file, version } of this.host.onScreen()) {
-      const key = `${shown} ${version} ${steps.groups.length}`
-      let known = this.known.get(file)
-      if (known?.key !== key) {
-        known = { key, story: new LineStory(this.host.project.history(file), pointsOf(steps, file, shown)) }
-        this.known.set(file, known)
-      }
-      if (!known.story.advance(until)) {
-        this.timer = setTimeout(() => this.work(), 0)
-        return
-      }
+    try {
+      if (!this.follow()) return
+      this.draw()
+    } catch (e) {
+      console.error(e)
+      this.clear()
+      this.count = null
     }
-    this.draw()
     this.busy = false
     this.onDrawn?.()
   }
 
+  /** Reads on for one slice. False if there is more to do. */
+  private follow(): boolean {
+    const { steps } = this
+    if (!steps) return false
+    const until = performance.now() + SLICE
+    const { shown } = this.host
+    for (const { file, version } of this.host.onScreen()) {
+      const h = this.host.project.history(file)
+      const { rope } = h.version(version) // a version that is still being typed changes its text, not its number
+      let known = this.known.get(file)
+      if (known?.rope !== rope || known.shown !== shown || known.steps !== steps) {
+        const points = pointsOf(steps, file, shown)
+        known = { rope, shown, steps, story: known ? known.story.goOn(points) : new LineStory(h, points) }
+        this.known.set(file, known)
+      }
+      if (!known.story.advance(until)) {
+        this.timer = setTimeout(() => this.work(), 0)
+        return false
+      }
+    }
+    return true
+  }
+
   private draw(): void {
     const { project, shown } = this.host
-    this.count = 0
+    let count = 0
     for (const { view, file } of this.host.onScreen()) {
       const { doc } = view.state
       const { story } = this.known.get(file)!
-      if (story.lines.length !== doc.lines) continue // typed since; it is planned again already
+      const { lines } = story
+      if (lines.length !== doc.lines) throw new Error(`${lines.length} lines were followed, ${doc.lines} are shown`)
       const marks: Range<Decoration>[] = []
       if (this.layer === 'heat') {
-        const times = heat(project, story.lines, since(this.span))
+        const times = heat(project, lines, since(this.span))
         const most = times.reduce((a, b) => Math.max(a, b), 0)
         times.forEach((n, i) => {
           if (n === 0) return
-          this.count++
+          count++
           marks.push(Decoration.line({ class: `heat-${Math.max(1, Math.ceil((n / most) * HEATS))}`, times: n }).range(doc.line(i + 1).from))
         })
       } else {
         for (const block of story.gone()) {
           if (block.moment === shown && shown !== project.head.id) continue // the marks of the moment show it already
-          this.count++
+          count++
           const last = block.before >= doc.lines
           marks.push(Decoration.widget({ widget: new Deleted(block, this.host, last), block: true, side: last ? 1 : -1 }).range(last ? doc.length : doc.line(block.before + 1).from))
         }
       }
       view.dispatch({ effects: paint.of(Decoration.set(marks, true)) })
     }
+    this.count = count
   }
 }
 

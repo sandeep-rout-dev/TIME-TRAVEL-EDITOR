@@ -80,6 +80,11 @@ export class Steps {
     return all.filter((_, i) => i % stride === stride - 1 || i === all.length - 1)
   }
 
+  /** What `lines` would say, if it has been asked before. */
+  known(g: StepGroup): { plus: number; minus: number } | undefined {
+    return this.counted.get(g)
+  }
+
   /** Lines added and removed by a point, in all files. Worked out once, when asked. */
   lines(g: StepGroup): { plus: number; minus: number } {
     const known = this.counted.get(g)

@@ -1,7 +1,23 @@
 // TTE, stage 6: layers over the code, and the Studio.
 import AxeBuilder from '@axe-core/playwright'
+import { exportProject, gzip, Project } from '@rootline/core'
 import { expect, type Page, test } from '@playwright/test'
-import { code as editor, saved, text } from './helpers.ts'
+import { code as editor, newProject, saved, text } from './helpers.ts'
+
+/** Imports a project with 2,000 points, each a change of its own, and returns its id. */
+async function longHistory(page: Page): Promise<string> {
+  let now = Date.UTC(2026, 0, 1)
+  const p = new Project([['a.js', Array.from({ length: 400 }, (_, i) => `const v${i} = ${i}`).join('\n')]], { now: () => now })
+  for (let i = 0; i < 2000; i++) {
+    now += 6 * 60_000
+    p.edit(0, [{ from: (i * 97) % 5000, to: (i * 97) % 5000, text: `x${i} ` }])
+    p.seal()
+  }
+  await page.getByLabel('Import files').setInputFiles({ name: 'long.tte', mimeType: 'application/octet-stream', buffer: Buffer.from(await gzip(exportProject(p, 'long'))) })
+  await expect(page).toHaveURL(/\/app\/[\w-]+$/)
+  await expect(editor(page)).toContainText('x1999')
+  return page.url().split('/').at(-1)!
+}
 
 const line = (page: Page) => page.getByRole('slider', { name: 'Timeline' })
 const shown = async (page: Page) => Number(await line(page).getAttribute('aria-valuenow'))
@@ -232,6 +248,112 @@ test('an empty project has something to say in every view', async ({ page }) => 
   await expect(page.getByRole('article')).toHaveCount(1)
   await view(page, 'Statistics').click()
   await expect(page.getByText('Nothing has been changed yet.')).toBeVisible()
+})
+
+// ------------------------------------------------------------ found by the review
+
+/** Later, so that what comes next is a point of its own. The clock has to be installed before the page loads. */
+async function later(page: Page) {
+  await saved(page)
+  await page.clock.setSystemTime(await page.evaluate(() => Date.now()) + 6 * 60_000)
+}
+
+test('lines come back where they are shown, also after something was written below them', async ({ page }) => {
+  await page.clock.install()
+  await newProject(page, 'alpha one\nbeta two\nomega last')
+  await later(page)
+  await layer(page, 'Deleted lines')
+  await editor(page).click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.press('Shift+Home')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  await expect(ghost(page)).toContainText('omega last')
+  await later(page)
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('zeta new')
+  await expect(ghost(page)).toHaveCount(1)
+  // Wait until it is drawn between the two lines, as the reader sees it.
+  const seen = () => page.locator('.cm-content').evaluate((el) => [...el.children].map((c) => (c.classList.contains('cm-ghost') ? 'GHOST' : c.textContent)))
+  await expect.poll(seen).toEqual(['alpha one', 'beta two', 'GHOST', 'zeta new'])
+  await ghost(page).getByRole('button', { name: 'Bring back' }).click()
+  expect(await text(page)).toBe('alpha one\nbeta two\nomega last\nzeta new')
+})
+
+test('the layers keep up with slow typing inside one step', async ({ page }) => {
+  await openSample(page)
+  await row(page, 'queue.js').click()
+  await layer(page, 'Heatmap')
+  const said = page.getByRole('group', { name: 'Heatmap' }).getByRole('status')
+  await expect(said).toContainText('3 lines rewritten')
+  await editor(page).getByText('#items = []').click()
+  await page.keyboard.press('End')
+  for (const k of ['a', 'b', 'Enter', 'Enter']) {
+    await page.keyboard.press(k)
+    await page.waitForTimeout(700)
+  }
+  await expect(said).toContainText('4 lines rewritten')
+  await expect(page.locator('.cm-heats')).toContainText('2×')
+})
+
+test('word ages are drawn in both editors', async ({ page }) => {
+  await openSample(page)
+  await page.keyboard.press('Control+Backslash')
+  await layer(page, 'Word ages')
+  await editor(page).click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('both')
+  for (const i of [0, 1]) await expect(page.locator('.cm-content').nth(i).locator('.age-4', { hasText: 'both' })).toBeVisible()
+})
+
+test('the focus is never lost on the way in, inside and out', async ({ page }) => {
+  await openSample(page)
+  const lost = () => page.evaluate(() => document.activeElement === document.body)
+  await page.getByRole('button', { name: 'Studio', exact: true }).press('Enter')
+  await expect(view(page, 'Replay')).toBeFocused()
+  await view(page, 'Branches').press('Enter')
+  await page.getByRole('region', { name: 'Branches' }).getByRole('button', { name: /heap/ }).press('Enter')
+  await page.getByRole('button', { name: 'Work on this branch' }).press('Enter')
+  expect(await lost()).toBe(false)
+  await page.getByRole('button', { name: 'Editor', exact: true }).press('Enter')
+  await expect(editor(page)).toBeFocused()
+})
+
+test('looking at other files in the Studio opens no tabs, and a deleted file can be looked at too', async ({ page }) => {
+  await openSample(page)
+  await row(page, 'README.md').hover()
+  await row(page, 'README.md').press('Delete')
+  const sure = page.getByRole('dialog').getByRole('button', { name: /Delete/ })
+  if (await sure.count()) await sure.click()
+  await expect(row(page, 'README.md')).toHaveCount(0)
+  await page.keyboard.press('Alt+s')
+  await view(page, 'Versions').click()
+  const wall = page.getByRole('region', { name: 'Versions' })
+  await wall.getByRole('combobox').selectOption('README.md')
+  await expect(wall.getByRole('article')).toContainText('Job queue')
+  expect(await shown(page)).toBe(12) // live, as before
+  await wall.getByRole('combobox').selectOption('src/queue.js')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tab', { name: /\.(js|md)/ })).toHaveCount(1)
+})
+
+test('a very long history: only the rows in sight are drawn', async ({ page }) => {
+  await page.goto('/app')
+  await page.getByRole('button', { name: 'New project' }).first().waitFor()
+  const id = await longHistory(page)
+  await page.goto(`/app/${id}/studio/branches`)
+  const rows = page.getByRole('region', { name: 'Branches' }).getByRole('listitem')
+  await expect(rows.first()).toContainText('you are here')
+  await page.evaluate(() => {
+    const seen = window as unknown as { long: number }
+    seen.long = 0
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) seen.long = Math.max(seen.long, e.duration) }).observe({ type: 'longtask' })
+  }).catch(() => { /* only Chrome tells about long tasks */ })
+  await line(page).press('Home')
+  await expect(page.getByRole('region', { name: 'Branches' }).locator('[aria-current]')).toContainText('Started with')
+  expect(await rows.count()).toBeLessThan(80)
+  await page.waitForTimeout(500)
+  expect(await page.evaluate(() => (window as unknown as { long: number }).long ?? 0)).toBeLessThan(400)
 })
 
 for (const theme of ['dark', 'light']) {

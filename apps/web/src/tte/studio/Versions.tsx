@@ -44,6 +44,10 @@ const Version = memo(function Version({ project, steps, file, entry, before, her
   const marks = useMemo(() => (before === null ? null : marksOf(project, file, before, entry)), [project, file, before, entry])
   const fresh = new Set(marks?.added.flatMap(([from, to]) => Array.from({ length: to - from }, (_, i) => from + i)))
   const cut = new Map(marks?.removed.filter((r) => !fresh.has(r.before)).map((r) => [r.before, r.text.length]))
+  // Of a very long file, the part around the first change.
+  const change = marks ? Math.min(marks.added[0]?.[0] ?? Infinity, marks.removed[0]?.before ?? Infinity) : 0
+  const from = text.length <= LINES || change === Infinity ? 0 : Math.max(0, Math.min(text.length - LINES, change - 200))
+  const until = from + LINES
   useLayoutEffect(() => {
     const el = box.current!
     const first = el.querySelector<HTMLElement>('.a, .cut')
@@ -54,9 +58,10 @@ const Version = memo(function Version({ project, steps, file, entry, before, her
     <article className={here ? 'here' : ''}>
       <h3><button type="button" className="ev" onClick={() => onLook(entry)} {...(here && { 'aria-current': 'true' })}><b>{when}</b>{marks && <Count plus={marks.plus} minus={marks.minus} />}<small>{describe(project, steps.of(entry))}</small></button></h3>
       <div className="sheet" ref={box} tabIndex={0} role="region" aria-label={`The file as it was, ${when}`}>
-        {text.slice(0, LINES).map((t, i) => <div key={i} className={`${fresh.has(i) ? 'a' : ''} ${cut.has(i) ? 'cut' : ''}`} title={cut.has(i) ? `${cut.get(i)} removed here` : undefined}><i>{i + 1}</i>{fresh.has(i) && <span className="sr-only">Added: </span>}{t || ' '}</div>)}
-        {cut.has(text.length) && <div className="cut" title={`${cut.get(text.length)} removed here`}> </div>}
-        {text.length > LINES && <p className="p-3 text-soft">The first {LINES.toLocaleString('en')} lines are shown.</p>}
+        {from > 0 && <p className="p-3 text-soft">{from.toLocaleString('en')} lines before this are not shown.</p>}
+        {text.slice(from, until).map((t, k) => { const i = from + k; return <div key={i} className={`${fresh.has(i) ? 'a' : ''} ${cut.has(i) ? 'cut' : ''}`} title={cut.has(i) ? `${cut.get(i)} removed here` : undefined}><i>{i + 1}</i>{fresh.has(i) && <span className="sr-only">Added: </span>}{t || ' '}</div> })}
+        {cut.has(text.length) && until >= text.length && <div className="cut" title={`${cut.get(text.length)} removed here`}> </div>}
+        {text.length > until && <p className="p-3 text-soft">{(text.length - until).toLocaleString('en')} lines after this are not shown.</p>}
       </div>
     </article>
   )

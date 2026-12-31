@@ -10,6 +10,21 @@ export function lineStarts(text: string): number[] {
   return out
 }
 
+/** A text with the places of its lines, so that whoever compares many versions reads each only once. */
+export class LineText {
+  readonly text: string
+  readonly starts: readonly number[]
+  constructor(text: string) {
+    this.text = text
+    this.starts = lineStarts(text)
+  }
+
+  slice(from: number, to: number): string[] {
+    const { text, starts } = this
+    return Array.from({ length: to - from }, (_, i) => text.slice(starts[from + i], from + i + 1 < starts.length ? starts[from + i + 1]! - 1 : text.length))
+  }
+}
+
 /** The line that an offset is in, counted from 0. */
 export function lineOfOffset(starts: readonly number[], at: number): number {
   let [lo, hi] = [0, starts.length - 1]
@@ -24,12 +39,13 @@ export function lineOfOffset(starts: readonly number[], at: number): number {
 /**
  * Lines aFrom..aTo of version `a` became lines bFrom..bTo of version `b`, counted from 0 and
  * without the last. The structural diff finds the places, so only the lines there are compared.
+ * `texts`: the two versions, if they have been read already.
  */
-export function lineDiff(h: History, a: number, b: number, options?: DiffOptions): Hunk[] {
+export function lineDiff(h: History, a: number, b: number, options?: DiffOptions, texts?: { a: LineText; b: LineText }): Hunk[] {
   const changes = diff(h, a, b, options)
   if (changes.length === 0) return []
-  const [ta, tb] = [h.text(a), h.text(b)]
-  const [sa, sb] = [lineStarts(ta), lineStarts(tb)]
+  const { a: ta, b: tb } = texts ?? { a: new LineText(h.text(a)), b: new LineText(h.text(b)) }
+  const [sa, sb] = [ta.starts, tb.starts]
   const near: Hunk[] = []
   for (const c of changes) {
     const next = { aFrom: lineOfOffset(sa, c.aFrom), aTo: lineOfOffset(sa, c.aTo) + 1, bFrom: lineOfOffset(sb, c.bFrom), bTo: lineOfOffset(sb, c.bTo) + 1 }
@@ -37,11 +53,10 @@ export function lineDiff(h: History, a: number, b: number, options?: DiffOptions
     if (last && (next.aFrom < last.aTo || next.bFrom < last.bTo)) Object.assign(last, { aTo: next.aTo, bTo: next.bTo })
     else near.push(next)
   }
-  const linesOf = (text: string, starts: readonly number[], from: number, to: number) =>
-    Array.from({ length: to - from }, (_, i) => text.slice(starts[from + i], from + i + 1 < starts.length ? starts[from + i + 1]! - 1 : text.length))
-  return near.flatMap((n) => (myers(linesOf(ta, sa, n.aFrom, n.aTo), linesOf(tb, sb, n.bFrom, n.bTo), 2000) ?? [{ aFrom: 0, aTo: n.aTo - n.aFrom, bFrom: 0, bTo: n.bTo - n.bFrom }])
+  const one = (t: LineText) => (line: number) => t.slice(line, line + 1)[0]
+  return near.flatMap((n) => (myers(ta.slice(n.aFrom, n.aTo), tb.slice(n.bFrom, n.bTo), 2000) ?? [{ aFrom: 0, aTo: n.aTo - n.aFrom, bFrom: 0, bTo: n.bTo - n.bFrom }])
     .map((k) => ({ aFrom: k.aFrom + n.aFrom, aTo: k.aTo + n.aFrom, bFrom: k.bFrom + n.bFrom, bTo: k.bTo + n.bFrom })))
-    .flatMap((k, i, all) => split(k, all[i + 1], (line) => linesOf(ta, sa, line, line + 1)[0], (line) => linesOf(tb, sb, line, line + 1)[0], sa.length))
+    .flatMap((k, i, all) => split(k, all[i + 1], one(ta), one(tb), sa.length))
 }
 
 /**

@@ -6,7 +6,7 @@ import { describe } from '../timeline/describe.ts'
 import type { Steps } from '../timeline/steps.ts'
 import { useTheme } from '../theme.ts'
 import { FilePick } from './FilePick.tsx'
-import { useStory } from './useStory.ts'
+import { type Told, useStory } from './useStory.ts'
 
 const FOOT = 26
 const PAD = 16
@@ -35,12 +35,12 @@ export function Dna({ project, steps, file, tip, shown, onFile, onLook }: { proj
     <section className="dna" aria-label="Code DNA">
       <header><h2 className="sr-only">Code DNA</h2><FilePick project={project} file={file} onFile={onFile} />
         <p className="legend"><span aria-hidden="true" className="ramp" />Older lines to newer ones. Each column is a moment, each strip a line.</p></header>
-      {!told ? <p className="blank" role="status">Following every line</p> : told.points.length === 0 ? <p className="blank">This file is not on this branch.</p> : <Drawn project={project} steps={steps} file={file} shown={shown} told={told} onLook={onLook} />}
+      {!told ? <p className="blank" role="status">Following every line</p> : told === 'failed' ? <p className="blank" role="alert">The lines of this file could not be followed. The file itself is not affected.</p> : told.points.length === 0 ? <p className="blank">This file is not on this branch.</p> : <Drawn project={project} steps={steps} file={file} shown={shown} told={told} onLook={onLook} />}
     </section>
   )
 }
 
-function Drawn({ project, steps, file, shown, told: { story, points }, onLook }: { project: Project; steps: Steps; file: number; shown: number; told: NonNullable<ReturnType<typeof useStory>>; onLook(entry: number): void }) {
+function Drawn({ project, steps, file, shown, told: { story, points }, onLook }: { project: Project; steps: Steps; file: number; shown: number; told: Told; onLook(entry: number): void }) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })

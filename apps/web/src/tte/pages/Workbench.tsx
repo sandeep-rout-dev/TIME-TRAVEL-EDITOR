@@ -15,7 +15,7 @@ import { type Choices, finished, Merge } from '../compare/Merge.tsx'
 import { projects } from '../engine/client.ts'
 import { ProjectSession } from '../engine/session.ts'
 import { languageOf } from '../editor/languages.ts'
-import { Workspace } from '../editor/workspace.ts'
+import { firstFile, Workspace } from '../editor/workspace.ts'
 import { chosen } from '../files/intake.ts'
 import type { Row } from '../files/tree.ts'
 import { zip } from '../files/zip.ts'
@@ -75,6 +75,12 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
   /** The Studio is this page with other parts around the same project, so nothing is loaded twice or lost. */
   const studio = studioView(rest)
   const toEditor = () => { if (studio) go(`/app/${session.id}`) }
+  const leaveStudio = () => {
+    toEditor()
+    if (wide) setTimeout(() => workspace.focus())
+  }
+  /** The file that Code DNA and Versions show. The tabs of the editor stay as they are. */
+  const [explored, explore] = useState<number | null>(null)
   const toStudio = (v: string) => go(`/app/${session.id}/studio${v === 'replay' ? '' : `/${v}`}`, { replace: studio !== null })
   const [side, setSide] = useState<Side>('files')
   const [phoneView, setPhoneView] = useState<PhoneView>('code')
@@ -115,8 +121,12 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
   const steps = useMemo(() => new Steps(project), [project, history])
   const head = project.head.id
   const { shown } = workspace
-  const look = useStable((entry: number) => { if (open) workspace.show(entry, steps.since(entry), studio === 'dna' || studio === 'versions') })
+  const look = useStable((entry: number) => { if (open) workspace.show(entry, steps.since(entry)) })
   useEffect(() => { workspace.setSteps(steps) }, [workspace, steps])
+  useEffect(() => {
+    if (!studio) explore(null)
+    else if (open && explored === null) explore(active ?? firstFile(project))
+  }, [studio, open, explored, active, project])
   /** While comparing, the timeline moves one of the ends. */
   const move = useStable((entry: number) => (mode === 'compare' ? setEnds((e) => ({ ...e, [e.active]: entry })) : look(entry)))
   const at = mode === 'compare' ? ends[ends.active] : shown
@@ -209,7 +219,7 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
     stopPlaying()
     const forks = project.children(entry).length > 0
     workspace.goLive(entry)
-    workspace.focus()
+    if (!studio || studio === 'replay') workspace.focus()
     setToast({ text: forks ? `You work from ${moment(project.version(entry).updatedAt)} now. Your next change starts a branch.` : `You work on ${project.lineName(project.lineOf(entry))} now.` })
   }
   const restore = (entry: number, only?: number[]) => {
@@ -299,7 +309,7 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
     { id: 'compare', title: mode === 'compare' ? 'Stop comparing' : 'Compare moments', keys: KEYS.compare, enabled: () => open, run: () => (mode === 'compare' ? setMode('write') : compare()) },
     { id: 'merge', title: 'Merge a branch', enabled: () => writable, run: () => merge() },
     { id: 'line', title: 'Rename this branch', enabled: () => writable, run: () => ask({ what: 'line', line: project.lineOf(at) }) },
-    { id: 'studio', title: studio ? 'Back to the editor' : 'Open the Studio', keys: KEYS.studio, enabled: () => open, run: () => (studio ? toEditor() : enterStudio()) },
+    { id: 'studio', title: studio ? 'Back to the editor' : 'Open the Studio', keys: KEYS.studio, enabled: () => open, run: () => (studio ? leaveStudio() : enterStudio()) },
     ...LAYERS.filter(([k]) => k !== 'none').map(([k, text]): Command => ({ id: k, title: layer === k ? `Hide: ${text}` : `Show: ${text}`, enabled: () => open && active !== null, run: () => layered(layer === k ? 'none' : k) })),
     { id: 'history', title: infoOpen ? 'Hide the history panel' : 'Show the history panel', keys: KEYS.history, enabled: () => true, run: () => showInfo(!infoOpen) },
     { id: 'timeline', title: settings.timeOpen ? 'Hide the timeline' : 'Show the timeline', keys: KEYS.timeline, enabled: () => true, run: () => changeSettings({ timeOpen: !settings.timeOpen }) },
@@ -320,7 +330,7 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
   const latest = useRef(commands)
   latest.current = commands
   const escape = useRef(() => {})
-  escape.current = () => { if (studio) { if (player.playing) stopPlaying(); else toEditor() } else if (mode !== 'write') setMode('write'); else if (viewing) goLive() }
+  escape.current = () => { if (studio) { if (player.playing) stopPlaying(); else leaveStudio() } else if (mode !== 'write') setMode('write'); else if (viewing) goLive() }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (matches(e, KEYS.finder)) {
@@ -383,7 +393,7 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
 
   return (
     <div className={`tte ${studio ? 'studio' : ''}`} style={{ '--code-size': `${settings.codeSize}px` } as React.CSSProperties}>
-      {studio ? <StudioBar title={title} view={studio} onView={toStudio} onClose={toEditor} /> : <header className="top">
+      {studio ? <StudioBar title={title} view={studio} onView={toStudio} onClose={leaveStudio} /> : <header className="top">
         <Link href="/app" aria-label="All projects" title="All projects"><Mark /></Link>
         <h1 className="sr-only">{title || 'Opening a project'}</h1>
         <Title key={title} title={title} disabled={!writable} onRename={(t) => session.rename(t)} />
@@ -449,8 +459,8 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
       {studio && studio !== 'replay' && open && (
         <Suspense fallback={<p className="blank" role="status">Opening</p>}>
           <Views
-            view={studio} project={project} steps={steps} shown={shown} head={head} tip={tip} file={active} writable={writable} onLook={browse} onBranch={branch} onCompare={compare}
-            onName={(entry) => ask({ what: 'snapshot', entry })} onFile={(file) => workspace.pick(file)} onDna={(file) => { workspace.pick(file); toStudio('dna') }}
+            view={studio} project={project} steps={steps} shown={shown} head={head} tip={tip} file={explored} writable={writable} onLook={browse} onBranch={branch} onCompare={compare}
+            onName={(entry) => ask({ what: 'snapshot', entry })} onFile={explore} onDna={(file) => { explore(file); toStudio('dna') }}
           />
         </Suspense>
       )}

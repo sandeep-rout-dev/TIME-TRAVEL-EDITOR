@@ -35,7 +35,7 @@ export function Statistics({ project, steps, onFile }: { project: Project; steps
         <div><dt>Still there</dt><dd>{s.written === 0 ? '–' : `${Math.round((s.kept / s.written) * 100)}%`}<small>of the characters written are in the project now</small></dd></div>
       </dl>
       {s.days.length > 0 && (
-        <Chart title={`Characters written and deleted per ${s.unit}`} legend={s.deleted > 0 && <><span className="key up">Written</span><span className="key down">Deleted</span></>}
+        <Chart title={`Characters written and deleted per ${s.unit}`} {...(s.cut && { note: `The last ${s.days.length} months. Older work counts in the numbers above.` })} legend={s.deleted > 0 && <><span className="key up">Written</span><span className="key down">Deleted</span></>}
           bars={s.days.map((b) => ({ label: SHORT[s.unit].format(b.day), full: said(b), up: b.written, down: b.deleted, text: `${n(b.written)} written, ${n(b.deleted)} deleted` }))} head={['Date', 'Written', 'Deleted']} />
       )}
       <Chart title="Steps by hour of the day" note={`Most work began between ${busiest}:00 and ${busiest + 1}:00.`} bars={s.hours.map((v, h) => ({ label: h % 3 === 0 ? `${h}:00` : '', full: `${h}:00 to ${h + 1}:00`, up: v, down: 0, text: plural(v, 'step') }))} head={['Hour', 'Steps']} />

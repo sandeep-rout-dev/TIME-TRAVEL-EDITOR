@@ -15,6 +15,8 @@ export function studioView(rest: string | undefined): StudioView | null {
 export function StudioBar({ title, view, onView, onClose }: { title: string; view: StudioView; onView(v: StudioView): void; onClose(): void }) {
   const list = useRef<HTMLElement>(null)
   useEffect(() => { list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [view])
+  // The button that opened the Studio is gone, so the focus would be too.
+  useEffect(() => { if (document.activeElement === document.body) list.current?.querySelector<HTMLElement>('[aria-current]')?.focus() }, [])
   return (
     <header className="top">
       <button type="button" className="b small" onClick={onClose}><ArrowLeft size={14} />Editor</button>

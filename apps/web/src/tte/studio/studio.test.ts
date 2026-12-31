@@ -60,6 +60,9 @@ describe('statistics', () => {
     expect(days.length).toBeLessThanOrEqual(62)
     expect(unit).toBe('month')
     expect(days.reduce((n, d) => n + d.written, 0)).toBe(5)
+    expect(statsOf(p).cut).toBe(false)
+    edit(3000 * 24 * 60 * MIN, 0, 0, 0, 'f')
+    expect(statsOf(p)).toMatchObject({ cut: true, written: 6 })
   })
 
   test('files that changed most come first, under their last name', () => {

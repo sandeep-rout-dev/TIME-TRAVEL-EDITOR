@@ -19,6 +19,8 @@ export interface Stats {
   steps: number
   unit: 'day' | 'week' | 'month'
   days: Bar[]
+  /** The chart leaves out what is older than its first bar. */
+  cut: boolean
   /** Steps begun in each hour of the day. */
   hours: number[]
   files: FileStat[]
@@ -40,7 +42,7 @@ const next = {
 }
 
 export function statsOf(p: Project): Stats {
-  const s: Stats = { spent: 0, written: 0, deleted: 0, kept: 0, steps: p.size - 1, unit: 'day', days: [], hours: Array<number>(24).fill(0), files: [], branches: p.lines().length, merges: 0, restores: 0, snapshots: p.bookmarks().length }
+  const s: Stats = { spent: 0, written: 0, deleted: 0, kept: 0, steps: p.size - 1, unit: 'day', days: [], cut: false, hours: Array<number>(24).fill(0), files: [], branches: p.lines().length, merges: 0, restores: 0, snapshots: p.bookmarks().length }
   const files = new Map<number, { steps: number; written: number; deleted: number }>()
   const work: { at: number; written: number; deleted: number }[] = []
   let last = p.version(0).updatedAt
@@ -89,7 +91,7 @@ export function statsOf(p: Project): Stats {
       bar.written += w.written
       bar.deleted += w.deleted
     }
-    // Very old work next to new: the last years are shown.
+    s.cut = bars.size > MOST_BARS
     s.days = [...bars.values()].slice(-MOST_BARS)
   }
   return s

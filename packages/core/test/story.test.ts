@@ -2,6 +2,8 @@ import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { History, LineStory } from '../src/index.ts'
 
+const line = fc.constantFrom('', 'a', 'b', 'let x = 1', 'let x = 2', 'return x', 'return x + 1', '}')
+
 /** A history whose versions are the given texts, one after another. Version n is texts[n]. */
 function written(texts: readonly string[]): History {
   const h = new History(texts[0], { now: () => 0 })
@@ -55,6 +57,62 @@ test('a block deleted twice is there once, as it went last', () => {
   expect(lost(told(['a1\nb1\nc1', 'a1\nc1', 'a1\nb1\nc1', 'a1\nc1']))).toEqual([[1, ['b1'], 30]])
 })
 
+test('a line that is there twice and goes once is deleted', () => {
+  expect(lost(told(['@Test\none()\n@Test\ntwo()', '@Test\none()']))).toEqual([[2, ['@Test', 'two()'], 10]])
+})
+
+test('of a block that is partly back, only the rest is shown, and never twice', () => {
+  expect(lost(told(['top\nalpha\nbeta\nend', 'top\nend', 'top\nalpha\nbeta\nend', 'top\nbeta\nend']))).toEqual([[1, ['alpha'], 30]])
+  const two = 'a() {\n  one\n}\nb() {\n  two\n}'
+  expect(lost(told([`${two}\nend`, 'end', 'a() {\n  one\n}\nend']))).toEqual([[3, ['b() {', '  two', '}'], 10]])
+  expect(lost(told([`${two}\nend`, 'end', 'b() {\n  two\n}\nend']))).toEqual([[0, ['a() {', '  one', '}'], 10]])
+})
+
+test('going on from an earlier story gives the same as reading everything', () => {
+  fc.assert(fc.property(fc.array(fc.array(line, { minLength: 1, maxLength: 9 }).map((l) => l.join('\n')), { minLength: 2, maxLength: 9 }), fc.nat(8), fc.boolean(), (texts, cut, grown) => {
+    const h = written(texts)
+    const points = texts.map((_, i) => ({ version: i, moment: i * 10 }))
+    const n = 1 + (cut % (texts.length - 1))
+    // The last point may have grown since: then it has another version.
+    const early = points.slice(0, n)
+    if (grown) early[n - 1] = { version: 0, moment: early[n - 1]!.moment }
+    const first = new LineStory(h, early)
+    first.advance()
+    const was = [structuredClone(first.lines), first.gone()]
+    const on = first.goOn(points)
+    expect(on.done).toBeGreaterThanOrEqual(n - 1)
+    on.advance()
+    const whole = new LineStory(h, points)
+    whole.advance()
+    expect([on.lines, on.gone()]).toEqual([whole.lines, whole.gone()])
+    expect([first.lines, first.gone()]).toEqual(was)
+  }))
+  const h = written(['a', 'b'])
+  expect(new LineStory(h, [{ version: 0, moment: 0 }]).goOn([{ version: 1, moment: 5 }]).done).toBe(0)
+})
+
+test('going back and forth between moments never leaves a trace', () => {
+  fc.assert(fc.property(fc.array(fc.array(line, { minLength: 1, maxLength: 9 }).map((l) => l.join('\n')), { minLength: 2, maxLength: 9 }), fc.array(fc.nat(8), { maxLength: 8 }), (texts, stops) => {
+    const h = written(texts)
+    const points = texts.map((_, i) => ({ version: i, moment: i * 10 }))
+    let s = new LineStory(h, points)
+    s.advance()
+    for (const stop of stops) {
+      const some = points.slice(0, stop % (points.length + 1))
+      s = s.goOn(some)
+      s.advance()
+      const whole = new LineStory(h, some)
+      whole.advance()
+      expect([s.lines, s.gone()]).toEqual([whole.lines, whole.gone()])
+    }
+  }))
+})
+
+test('a very large deletion', () => {
+  const s = told([`top\n${Array.from({ length: 180_000 }, (_, i) => `l${i}`).join('\n')}\nend`, 'top\nend', 'top\nmore\nend'])
+  expect(s.gone()[0]!.text.length).toBe(180_000)
+})
+
 test('empty lines alone are not worth showing', () => {
   expect(lost(told(['a1\n\n\nb1', 'a1\nb1']))).toEqual([])
   expect(lost(told(['a1\nx1\n\ny1\nb1', 'a1\nb1']))).toEqual([[1, ['x1', '', 'y1'], 10]])
@@ -90,8 +148,7 @@ test('works in slices, and gives the same in the end', () => {
   expect(s.gone()).toEqual(whole.gone())
 })
 
-const line = fc.constantFrom('', 'a', 'b', 'let x = 1', 'let x = 2', 'return x', 'return x + 1', '}')
-test('for any texts: a line for every line, times in order, and nothing deleted that is there', () => {
+test('for any texts: a line for every line, and times in order', () => {
   fc.assert(fc.property(fc.array(fc.array(line, { minLength: 1, maxLength: 9 }).map((l) => l.join('\n')), { minLength: 1, maxLength: 9 }), (texts) => {
     const s = told(texts, texts.map((_, i) => i))
     const now = texts.at(-1)!.split('\n')
@@ -102,7 +159,7 @@ test('for any texts: a line for every line, times in order, and nothing deleted 
       expect(g.before).toBeGreaterThanOrEqual(last)
       expect(g.before).toBeLessThanOrEqual(now.length)
       last = g.before
-      expect(g.text.some((t) => /\w/.test(t) && !now.some((x) => x.trim() === t.trim()))).toBe(true)
+      expect(g.text.some((t) => /\w/.test(t))).toBe(true)
       expect([g.text[0]!.trim(), g.text.at(-1)!.trim()]).not.toContain('')
     }
     expect(s.pictures.length).toBe(texts.length)

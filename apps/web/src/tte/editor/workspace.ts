@@ -46,8 +46,8 @@ export interface WorkspaceView {
   /** What is drawn over the code. */
   layer: Layer
   span: Span
-  /** How many lines or blocks the layer marks. Null while it is worked out. */
-  marked: number | null
+  /** How many lines or blocks the layer marks. */
+  marked: number | 'counting' | 'failed'
   /** Goes up whenever files, names or the current entry may have changed. */
   revision: number
 }
@@ -114,7 +114,7 @@ export class Workspace {
     this.session = session
     this.key = remember ? `tte:open:${session.id}` : null
     this.layers = new Layers(this)
-    this.layers.onDrawn = () => this.tell({ marked: this.layers.count })
+    this.layers.onDrawn = () => this.tell({ marked: this.layers.count ?? 'failed' })
   }
 
   get project(): Project {
@@ -202,7 +202,7 @@ export class Workspace {
   setLayer(layer: Layer): void {
     this.layers.choose(layer)
     this.reconfigure()
-    this.tell({ layer, marked: this.layers.busy ? null : 0 })
+    this.tell({ layer, marked: this.layers.busy ? 'counting' : 0 })
   }
 
   setSpan(span: Span): void {
@@ -276,22 +276,6 @@ export class Workspace {
     this.focus()
   }
 
-  /** Chooses a file without moving the caret into the editor. */
-  pick(file: number): void {
-    const { viewing, layout } = this.view
-    if (viewing) {
-      this.view = { ...this.view, viewing: { ...viewing, pinned: true, file: layout.panes[layout.focused]!.active === file ? null : file } }
-      return this.refresh()
-    }
-    if (this.project.head.tree.get(file)) return this.set(open(layout, file))
-    // A file that is gone is shown as it was at its last moment.
-    for (let id = this.project.size - 1; id >= 0; id--) {
-      if (!this.project.version(id).tree.get(file)) continue
-      this.view = { ...this.view, viewing: { entry: id, since: null, file, pinned: true } }
-      return this.refresh()
-    }
-  }
-
   // ------------------------------------------------------------ the past
 
   /** The entry on screen. */
@@ -299,8 +283,8 @@ export class Workspace {
     return this.view.viewing?.entry ?? this.project.head.id
   }
 
-  /** Shows a moment without going there. `since`: what its changes are measured against. `stay`: keep the file. */
-  show(entry: number, since: number | null, stay = false): void {
+  /** Shows a moment without going there. `since`: what its changes are measured against. */
+  show(entry: number, since: number | null): void {
     if (entry === this.project.head.id) return this.live()
     this.settling.run(() => {
       const old = this.view.viewing
@@ -313,10 +297,7 @@ export class Workspace {
       }
       const pinned = old?.pinned ?? false
       let file = old?.file ?? null
-      if (stay) {
-        const here = this.fileIn(this.view.layout.focused)
-        file = here === this.active() ? null : here
-      } else if (!pinned) {
+      if (!pinned) {
         const changed = (since === null ? e.changes : this.project.compare(since, entry).map((c) => ({ file: c.file, to: c.after }))).filter((c) => c.to)
         const now = file ?? this.active()
         if (changed.length > 0 && !changed.some((c) => c.file === now)) file = changed[0]!.file
@@ -543,7 +524,7 @@ export class Workspace {
     if (this.view.layer !== 'none') {
       this.layers.plan(this.drawnAt === id ? 400 : 60)
       this.drawnAt = id
-      this.view.marked = this.layers.busy ? null : this.view.marked
+      this.view.marked = this.layers.busy ? 'counting' : this.view.marked
     }
     for (const fn of this.listeners) fn()
   }
@@ -636,12 +617,12 @@ export class Workspace {
     for (const other of this.editors) {
       if (!other || other === from) continue
       const kept = other.kept.get(file)
+      if (other.file === file) other.version = from.version // first, because the word ages read it while drawing
       for (const { changes } of edits) {
         if (other.file === file) other.view.dispatch({ changes, annotations: ours.of(true) })
         else if (kept) kept.state = kept.state.update({ changes, annotations: ours.of(true) }).state
       }
-      if (other.file === file) other.version = from.version
-      else if (kept) kept.version = from.version
+      if (other.file !== file && kept) kept.version = from.version
     }
   }
 
