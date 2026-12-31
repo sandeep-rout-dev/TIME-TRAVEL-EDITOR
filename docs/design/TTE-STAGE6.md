@@ -14,7 +14,7 @@ In the editor and in the Studio. One at a time, off by default.
 |---|---|
 | **Word ages** | A tint for when each word was written, cyan for old and violet for new. The line of the caret says it in words, with a button to go to that moment |
 | **Heatmap** | How often each line changed: a number beside it and a tint. Last hour, today, week, month, all time |
-| **Deleted lines** | Lines that are gone, faint, where they used to be. "Bring back" puts them in again as a normal change that undo takes back |
+| **Deleted lines** | Lines that are gone and were not written again since, faint, where they used to be. "Bring back" puts them in again as a normal change that undo takes back |
 
 ## Views of the Studio
 
@@ -44,5 +44,13 @@ Points and not single steps, because half-typed words would count as deleted lin
 - [x] 1. Engine: following lines, tests first
 - [x] 2. Layers over the code
 - [x] 3. The Studio: frame, replay, branches, Code DNA, versions, statistics
-- [ ] 4. Three browsers, phone, accessibility, speed (a drag step within one frame with 100 files and 15,000 steps)
-- [ ] 5. One independent review, pictures, and then the user decides
+- [x] 4. Three browsers, phone, accessibility, speed (a drag step within one frame with 100 files and 15,000 steps)
+- [x] 5. One independent review, pictures, and then the user decides
+
+## Result
+
+Pictures: [word ages](stage6/ages.png), [deleted lines](stage6/deleted.png), [Code DNA](stage6/dna.png), [branches](stage6/branches.png), [statistics](stage6/statistics.png), [phone](stage6/phone.png). To open it: `npm run dev`, then http://127.0.0.1:5173/app, a project, and Alt S.
+
+Speed: [BENCHMARKS.md](../BENCHMARKS.md#tte-stage-6-the-studio). The review found ten faults, all fixed. The worst: "Bring back" could put lines in another place than they were shown.
+
+Not tested: a real phone and real Safari.

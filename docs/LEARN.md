@@ -781,3 +781,6 @@ Every piece of the rope remembers which version wrote each character. Nothing ha
 - **Your place was lost.** After a look at the past, the caret stood where the last change was. It has been so since stage 4, and only a test for the Studio asked.
 - **A tap did nothing** in Code DNA, because the column was read from the last movement of a mouse. Phones have none.
 - **Two colours were too close** for colour-blind readers, found by a program and not by eye.
+- **Lines came back in another place than they were shown.** The code editor reuses a drawn block if it is told that nothing changed, and one difference was missing from that question. An independent review found it.
+- **The layer fell silent during slow typing.** A step that is still being typed changes its text but not its number, and the number was all that was looked at.
+- **A shortcut needs its own random test.** Going on from an earlier result made a change to a large file hundreds of times cheaper. It also broke when going back one moment and then on again. The first random test only went forwards.

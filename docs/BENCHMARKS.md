@@ -639,6 +639,16 @@ Following the lines of one file, in Node, one run each:
 
 | File | Time | Slowest slice |
 |---|---:|---:|
-| 300 lines, 1,000 points | 78 ms | 6.1 ms |
-| 2,000 lines, 2,000 points | 774 ms | 7.7 ms |
-| 20,000 lines, 1,000 points | 3.0 s | 13.3 ms |
+| 300 lines, 1,000 points | 71 ms | 6.2 ms |
+| 2,000 lines, 2,000 points | 366 ms | 7.3 ms |
+| 20,000 lines, 1,000 points | 1.6 s | 10.4 ms |
+
+One more version after that takes 0.3 to 2.7 ms, because the story goes on from where it was.
+
+On screen, one file of 20,000 lines with 1,500 points, one run. "Before" was measured by the review with a file of the same size:
+
+| | Before | Now |
+|---|---:|---:|
+| The heatmap appears | 11.2 s | 2.5 s |
+| It is up to date after a key | 11.4 s | 0.6 s |
+| Branches, to the first moment: longest time without an answer | 6.4 s | 0.1 s |
