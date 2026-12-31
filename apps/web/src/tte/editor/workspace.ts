@@ -298,9 +298,14 @@ export class Workspace {
 
   focus(): void {
     // At once, so that no key is lost. And again after drawing: the pane may be new or hidden still.
+    // But not from a field that was opened in between, or its letters would end up in the code.
     const take = () => { this.editors[this.view.layout.focused]?.view.focus() }
     take()
-    setTimeout(take, 0)
+    const was = document.activeElement
+    setTimeout(() => {
+      const now = document.activeElement
+      if (now === was || !now || now === document.body) take()
+    }, 0)
   }
 
   /** Runs one of the editor's own commands, such as opening its find panel. */

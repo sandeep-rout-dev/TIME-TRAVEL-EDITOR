@@ -370,3 +370,16 @@ test('nothing breaks the policy of the site, and nothing goes to another address
   await page.keyboard.press('Escape')
   expect(seen).toEqual([])
 })
+
+test('the search keeps the letters typed right after the editor was asked for', async ({ page }) => {
+  await openSample(page)
+  await expect(editor(page)).toBeFocused()
+  // Both in one go, so that nothing of the editor's own focus is left to chance.
+  await page.getByRole('treeitem', { name: 'queue.js' }).evaluate((el: HTMLElement) => {
+    el.click()
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'F', code: 'KeyF', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }))
+  })
+  await expect(page.getByRole('searchbox')).toBeVisible()
+  await page.waitForTimeout(100)
+  await expect(page.getByRole('searchbox')).toBeFocused()
+})
