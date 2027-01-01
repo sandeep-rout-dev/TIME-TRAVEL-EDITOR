@@ -28,6 +28,8 @@ Tried in Chrome, Firefox and WebKit before anything was built on it.
 
 Each run at a fixed moment is recorded with the project: when, which file, whether it ended without an error, and the error. The newest 200 are kept, also in a downloaded project. Nothing is recorded that did not run.
 
+Nothing is recorded if the files could not even be put together, for example because a package is missing.
+
 After an error, **Find where it broke** runs earlier points of the timeline until it has two neighbours: one that ended without an error, and the next one that did not. It goes back in growing steps, then halves the distance. The answer names both moments and offers to compare them, look at them, or restore the one that worked.
 
 If it broke more than once in between, this finds one of the places, and not always the first. The text says "here it worked, and in the next step it did not", which is true in any case.
@@ -51,7 +53,9 @@ The eight of the brief. Midnight Violet is today's dark theme and Arctic Light t
 
 - Errors of syntax name a line only where the browser or our own parser can tell it.
 - Code that needs very much memory can still make the tab slow or end it. Everything typed is saved before a run.
-- Two files that import each other cannot be run yet.
+- Two files that import each other cannot be run yet. An `import()` needs its name written out.
+- Code counts as ended when no timer and no import is under way and it has been quiet for 60 ms. Other work of the browser that is silent for longer is cut off.
+- If nothing worked among 40 tried moments, the search stops and says how many it tried.
 
 ## Tasks
 

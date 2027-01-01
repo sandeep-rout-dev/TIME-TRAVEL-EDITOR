@@ -124,7 +124,9 @@
 | 120 | Its address has a hash and is cached for good | Leave it to the service worker | Chrome and WebKit do not ask a service worker for frames without an origin |
 | 121 | Imports are found with the editor's own parser, and only their names are replaced | Regular expressions; a bundler | Text that looks like an import, in a comment for example, is left alone, and line numbers stay right |
 | 122 | Files that import each other in a circle are refused | Turn modules into functions | The browser's own modules keep their exact meaning. Circles are rare in small projects |
-| 123 | Runs are stored beside the line endings, not in a store of their own | A new version of the database | An open tab with the version before keeps working |
+| 123 | Runs are stored beside the line endings, not in a store of their own | A new version of the database | An open tab with the version before keeps working. If such a tab saves the project, it drops the recorded runs, but nothing else |
 | 124 | The search for the break goes back in growing steps, then halves | Try every step; halve from the start | The break is usually recent, and a run takes time |
 | 125 | Questions are understood by a small grammar | A language model | It works without a key, a network or sending code anywhere, and never makes something up. It understands much less, so it shows what it understood |
 | 126 | Each theme has its own colours for now and for the past | Violet and cyan in every theme | The two must be told apart in each theme, and the words “Live” and “Viewing” always say it too |
+| 127 | Every run gets a new frame, and what comes out of it is checked field by field, in the frame and in the page | One frame for all runs; checks inside the worker | The code can change everything in its worker, so a check there proves nothing |
+| 128 | Code counts as ended after 60 ms without a timer, an import or output | When its timers are done; a fixed longer wait | Reading a blob or a digest cannot be counted from outside. Work that stays quiet for longer and is not a timer is cut off |

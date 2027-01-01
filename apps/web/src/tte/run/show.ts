@@ -9,10 +9,10 @@ export function show(value: unknown, depth = 0, above: readonly unknown[] = []):
   if (typeof value === 'bigint') return `${value}n`
   if (typeof value === 'symbol') return String(value)
   if (Object.is(value, -0)) return '-0'
-  if (typeof value === 'function') return /^class\b/.test(Function.prototype.toString.call(value)) ? `[class ${nameOf(value) || 'without a name'}]` : `[function ${nameOf(value) || 'without a name'}]`
-  if (typeof value !== 'object' || value === null) return String(value)
+  if (typeof value !== 'function' && (typeof value !== 'object' || value === null)) return String(value)
   if (above.includes(value)) return '[itself]'
   try {
+    if (typeof value === 'function') return /^class\b/.test(Function.prototype.toString.call(value)) ? `[class ${nameOf(value) || 'without a name'}]` : `[function ${nameOf(value) || 'without a name'}]`
     return object(value, depth, [...above, value])
   } catch {
     return '[cannot be shown]'

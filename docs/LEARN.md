@@ -802,7 +802,7 @@ Code in a project can come from anywhere, so running it must not be a risk. The 
 
 ### Finding the step that broke it
 
-With 5,000 steps, trying each would take minutes. If the last one fails, go back 1, 2, 4, 8 … steps until one works. Then halve the distance between the last that worked and the first that did not. That takes about 2 · log₂ n runs, at most 26 for 5,000 steps. It is the idea of `git bisect`, without having to know a good version first.
+With 5,000 steps, trying each would take minutes. If the last one fails, go back 1, 2, 4, 8 … steps until one works. Then halve the distance between the last that worked and the first that did not. That takes about 2 · log₂ n runs, at most 26 for 5,000 steps if it broke once. It is the idea of `git bisect`, without having to know a good version first.
 
 It assumes one break. With more, it still ends at two neighbours of which the first worked and the second did not, and that is all the page claims.
 
@@ -821,4 +821,6 @@ Code that fills the memory can end the tab. So everything typed is saved before 
 
 - **Module workers don't start in such a frame in Chrome.** A classic worker that imports a module does. That was tried in three browsers before anything was built on it.
 - **An endless self-call ends with an error in two browsers and never in WebKit,** which reuses the same frame for a call at the end of a function, as the standard says. The time limit catches it.
+- **One hostile line took the whole page down.** The code can replace `slice`, and then a list arrives where text should be. Checks beside the code prove nothing. Now they are made outside, where it cannot reach. An independent review found this, and thirteen other faults.
+- **“It ended without an error” was said too early.** Only timers were counted, so an error after an `import()` was never seen, and the run was recorded as good.
 - **The colour test passed while every new theme looked like the old one.** The numbers were right, but another rule was stronger. Now a browser test asks for the colour that is really on screen.

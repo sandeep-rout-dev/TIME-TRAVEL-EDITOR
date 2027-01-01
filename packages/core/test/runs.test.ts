@@ -88,7 +88,7 @@ describe('finding where it broke', () => {
   test('between two neighbours', () => {
     expect(search([true, true, true, false, false, false, false, false]).found).toEqual({ good: 2, bad: 3 })
     expect(search([true, false]).found).toEqual({ good: 0, bad: 1 })
-    expect(search([false, false, false]).found).toBe('never')
+    expect(search([false, false, false])).toEqual({ tried: [1, 0], found: 'never' })
     expect(search([false]).found).toBe('never')
   })
 
@@ -101,13 +101,29 @@ describe('finding where it broke', () => {
     expect(search(works, [1230, 1240, 4999]).tried.length).toBeLessThanOrEqual(4)
   })
 
+  test('an old failure that is known does not hide the newest break', () => {
+    const works = [false, true, true, true, true, true, true, true, true, false]
+    expect(search(works, [0, 9]).found).toEqual({ good: 8, bad: 9 })
+    expect(search([true, true, false, true, true, true, true, true, true, false], [0, 2, 9]).found).toEqual({ good: 1, bad: 2 }) // newer than anything known to work
+    expect(search([true, true, false, true, true, true, true, true, true, false], [0, 2, 7, 9]).found).toEqual({ good: 8, bad: 9 })
+  })
+
+  test('moments that were passed over are tried before it gives up', () => {
+    expect(search([false, false, false, true, true, true, false, false, false, false]).found).toEqual({ good: 5, bad: 6 })
+    const s = new BreakSearch(5000)
+    let n = 0
+    for (let i = s.next(); i !== null; i = s.next()) { s.tell(i, false); n++ }
+    expect([s.found, n]).toEqual(['unknown', BreakSearch.MOST])
+  })
+
   test('whatever happened in between, the two are neighbours and were both tried', () => {
-    fc.assert(fc.property(fc.array(fc.boolean(), { minLength: 1, maxLength: 80 }), fc.array(fc.nat(79), { maxLength: 8 }), (before, some) => {
+    fc.assert(fc.property(fc.array(fc.boolean(), { minLength: 1, maxLength: 40 }), fc.array(fc.nat(39), { maxLength: 8 }), (before, some) => {
       const works = [...before, false]
       const known = [...new Set(some.filter((i) => i < works.length))]
       const { found, tried } = search(works, known)
-      if (found === 'never') {
-        expect([0, ...tried, ...known].filter((i) => works[i])).toEqual([])
+      if (typeof found === 'string') {
+        expect(works.slice(0, -1).filter(Boolean)).toEqual([]) // few enough to try them all
+        expect(found).toBe('never')
         return
       }
       expect(found!.bad).toBe(found!.good + 1)

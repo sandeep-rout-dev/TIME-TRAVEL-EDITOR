@@ -60,7 +60,7 @@ editor  ⇄  history engine  ── changes ──▶  browser storage
 
       <h2>Running code</h2>
       <p>JavaScript of your project runs in a frame of its own. The browser gives that frame no origin, so it has no access to anything this site has stored, and its policy allows no connection to anywhere, not even to this site. Inside it, a worker runs the code. A worker can be ended whatever it does, so an endless loop ends after 5 seconds and never freezes the page.</p>
-      <p>Files import each other as modules do. Packages, TypeScript and the page’s own elements are not there. The code runs as it was at the moment on screen.</p>
+      <p>Files import each other as modules do. Packages, TypeScript and the page’s own elements are not there. The code runs as it was at the moment on screen, and every run begins with a new frame.</p>
       <p>Each run is recorded with its step. After an error, TTE can run earlier steps until it finds two neighbours: one that ended without an error, and the next one that did not. If something broke and was repaired more than once, it finds one of the places.</p>
 
       <h2>Questions</h2>

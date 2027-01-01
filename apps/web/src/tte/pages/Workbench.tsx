@@ -529,7 +529,7 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
         <OutputPanel
           project={project} steps={steps} output={runner.output} search={runner.search} running={runner.running} shown={shown} head={head} file={main} writable={writable}
           onFile={chooseMain} onRun={() => runNow()} onStop={runner.stop} onFind={() => { const o = runner.output!; void runner.find(steps, o.entry, o.file) }}
-          onPlace={goToLine} onLook={lookNow} onRestore={(entry) => restore(entry)} onClose={() => { runner.stop(); setOutOpen(false) }}
+          onPlace={goToLine} onLook={lookNow} onRestore={(entry) => restore(entry)} onClose={() => { runner.stop(); setOutOpen(false); workspace.focus() }}
           onCompare={(a, b) => { stopPlaying(); workspace.live(); setEnds({ a, b, active: 'a' }); setMode('compare') }}
         />
       )}

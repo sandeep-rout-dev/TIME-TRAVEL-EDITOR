@@ -1,6 +1,7 @@
 import type { Project } from '@rootline/core'
 import { Play, Square, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { plural } from '../../ui/files.ts'
 import { moment } from '../format.ts'
 import { Grip, pathOf } from '../parts/Panes.tsx'
 import { changeSettings, LIMITS, useSettings } from '../settings.ts'
@@ -34,7 +35,7 @@ export function OutputPanel({ project, steps, output, search, running, shown, he
         {files.length > 0 && <label><span className="sr-only">File to run</span><select value={file ?? ''} onChange={(e) => onFile(Number(e.target.value))}>{files.map((f) => <option key={f.file} value={f.file}>{f.path}</option>)}</select></label>}
         {running ? <button type="button" className="b small" onClick={onStop}><Square size={12} />Stop</button> : <button type="button" className="b small" disabled={file === null} onClick={onRun}><Play size={12} />{shown === head ? 'Run' : 'Run this moment'}</button>}
         <p role="status">
-          {search && typeof search === 'object' && 'tried' in search ? `Running ${when(search.at)}, try ${search.tried + 1}` : output && !result ? 'Running' : result ? `${output.path}, ${when(output.entry)}: ${output.trouble ? 'not started' : result.end === 'ok' ? `ended after ${ms(result.ms)}` : result.end === 'stopped' ? 'stopped' : result.end === 'slow' ? 'ended by TTE' : 'ended with an error'}` : ''}
+          {search && 'at' in search ? `Running ${when(search.at)}, try ${search.tried + 1}` : output && !result ? 'Running' : result ? `${output.path}, ${when(output.entry)}: ${output.trouble ? 'not started' : result.end === 'ok' ? `ended after ${ms(result.ms)}` : result.end === 'stopped' ? 'stopped' : result.end === 'slow' ? 'ended by TTE' : 'ended with an error'}` : ''}
         </p>
         <button type="button" className="ic" aria-label="Close the output" title="Close" onClick={onClose}><X size={15} /></button>
       </header>
@@ -52,11 +53,11 @@ export function OutputPanel({ project, steps, output, search, running, shown, he
             {!search && steps.since(output.entry) !== null && <p><button type="button" className="b small" onClick={onFind}>Find where it broke</button></p>}
           </div>
         )}
-        {search === 'never' && <p className="broke" role="status">It never ended without an error, back to the first moment that has this file.</p>}
-        {search && typeof search === 'object' && 'trouble' in search && <p className="wrong" role="alert">{search.trouble}.</p>}
-        {search && typeof search === 'object' && 'good' in search && (
+        {search && 'none' in search && <p className="broke" role="status">{search.tried === search.of ? `It ended with an error at every one of the ${plural(search.of, 'moment')} that have this file.` : `None of the ${plural(search.tried, 'moment')} that were tried ended without an error. ${plural(search.of, 'moment')} have this file.`}</p>}
+        {search && 'trouble' in search && <p className="wrong" role="alert">{search.trouble}.</p>}
+        {search && 'good' in search && (
           <div className="broke" role="status">
-            <p><b className="good">{when(search.good)}</b> it worked. In the next step, <b className="bad">{when(search.bad)}</b>, it did not: {describe(project, steps.of(search.bad))}.</p>
+            <p><b className="good">{when(search.good)}</b> it worked. {steps.since(search.bad) === search.good ? 'In the next step' : 'At the next moment that has this file'}, <b className="bad">{when(search.bad)}</b>, it did not: {describe(project, steps.of(search.bad))}.</p>
             <p>
               <button type="button" className="b small main" onClick={() => onCompare(search.good, search.bad)}>See what changed</button>
               <button type="button" className="b small" onClick={() => onLook(search.good)}>Look at the one that worked</button>

@@ -42,49 +42,65 @@ export function readRun(raw: unknown, entries: number, files: number): Run | nul
 /**
  * Finds two neighbouring moments of which the first worked and the second did not. The last of
  * the moments is known not to work. It goes back in growing steps until something worked, and
- * then halves the distance, so few moments have to be tried. If it broke and was repaired more
- * than once, this finds one of the places.
+ * then halves the distance, so few moments have to be tried. If nothing worked on the way, it
+ * looks into the gaps it left. If it broke and was repaired more than once, this finds one of the
+ * places: the first after the newest moment that is known to have worked.
  */
 export class BreakSearch {
+  /** So many moments are tried while nothing is found that worked. */
+  static readonly MOST = 40
+
   private readonly known: Map<number, boolean>
-  private good = -1
-  private bad: number
-  private step = 1
+  private readonly last: number
+  private tries = 0
 
   /** `known`: moments that were tried before. */
   constructor(count: number, known: ReadonlyMap<number, boolean> = new Map()) {
     this.known = new Map(known)
-    this.bad = count - 1
-    for (const [i, ok] of this.known) if (ok && i < this.bad && i > this.good) this.good = i
-    for (const [i, ok] of this.known) if (!ok && i > this.good && i < this.bad) this.bad = i
+    this.last = count - 1
+    this.known.set(this.last, false)
   }
 
   /** The next moment to try. Null when the search is over. */
   next(): number | null {
-    while (this.found === null) {
-      const i = this.good >= 0 ? (this.good + this.bad) >> 1 : Math.max(0, this.bad - this.step)
-      const ok = this.known.get(i)
-      if (ok === undefined) return i
-      this.take(i, ok)
-    }
-    return null
+    const { good, bad } = this.around()
+    if (good >= 0) return bad - good === 1 ? null : (good + bad) >> 1
+    if (this.tries >= BreakSearch.MOST) return null
+    for (let back = 1, at = this.last - 1; at >= 0; back *= 2, at -= back) if (!this.known.has(at)) return at
+    if (this.last > 0 && !this.known.has(0)) return 0
+    return this.middle()
   }
 
   tell(i: number, ok: boolean): void {
+    this.tries++
     this.known.set(i, ok)
   }
 
-  /** Null while it goes on. */
-  get found(): { good: number; bad: number } | 'never' | null {
-    if (this.good >= 0) return this.bad - this.good === 1 ? { good: this.good, bad: this.bad } : null
-    return this.bad === 0 ? 'never' : null
+  /** Null while it goes on. `never`: every moment was tried. `unknown`: none of those that were tried worked. */
+  get found(): { good: number; bad: number } | 'never' | 'unknown' | null {
+    if (this.next() !== null) return null
+    const { good, bad } = this.around()
+    return good >= 0 ? { good, bad } : this.known.size > this.last ? 'never' : 'unknown'
   }
 
-  private take(i: number, ok: boolean): void {
-    if (ok) this.good = i
-    else {
-      this.bad = i
-      this.step *= 2
+  /** The newest moment known to work, and the first after it known not to. */
+  private around(): { good: number; bad: number } {
+    let good = -1
+    for (const [i, ok] of this.known) if (ok && i > good && i < this.last) good = i
+    let bad = this.last
+    for (const [i, ok] of this.known) if (!ok && i > good && i < bad) bad = i
+    return { good, bad }
+  }
+
+  /** The middle of the widest gap between moments that were tried, the newest if several are as wide. */
+  private middle(): number | null {
+    const tried = [-1, ...[...this.known.keys()].sort((a, b) => a - b)]
+    let best = 0
+    let at: number | null = null
+    for (let i = 1; i < tried.length; i++) {
+      const gap = tried[i]! - tried[i - 1]! - 1
+      if (gap > 0 && gap >= best) [best, at] = [gap, tried[i - 1]! + 1 + (gap >> 1)]
     }
+    return at
   }
 }

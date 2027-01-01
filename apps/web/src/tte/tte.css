@@ -31,8 +31,8 @@
   --snap: #60a5fa;
   --addm: #17533f;
   --delm: #64263a;
-  --pick: #3b2a6b;
-  --match: #4a3a0c;
+  --pick: #3d2d6c;
+  --match: #463512;
   --chart-1: #338ced;
   --chart-2: #e76624;
   --chart-3: #00a888;
@@ -41,7 +41,7 @@
   --s-str: #86e0b8;
   --s-num: #f7c873;
   --s-fn: #7cc7ff;
-  --s-com: #8490a6;
+  --s-com: #97a2b6;
   --age-0: #0a2a33;
   --age-1: #10283b;
   --age-2: #172643;
@@ -82,7 +82,7 @@
   --snap: #1d4ed8;
   --addm: #a5e5c8;
   --delm: #f7bccb;
-  --pick: #dccffb;
+  --pick: #e6dafc;
   --match: #ffe9a8;
   --chart-1: #257de0;
   --chart-2: #d9480f;
@@ -132,8 +132,8 @@
   --timeb: #2f2434;
   --addm: #185345;
   --delm: #643240;
-  --pick: #363c6c;
-  --match: #4d3810;
+  --pick: #292e53;
+  --match: #3f2e11;
   --s-key: #a5b4fc;
   --s-com: #8e99b6;
   --age-0: #382a3c;
@@ -166,8 +166,8 @@
   --timeb: #2f2e18;
   --addm: #185745;
   --delm: #643640;
-  --pick: #07505e;
-  --match: #4d3c10;
+  --pick: #083640;
+  --match: #383012;
   --s-key: #67e8f9;
   --s-com: #849cb3;
   --age-0: #343119;
@@ -200,8 +200,8 @@
   --timeb: #102c30;
   --addm: #1a543f;
   --delm: #67323a;
-  --pick: #3c2a65;
-  --match: #4f380a;
+  --pick: #352657;
+  --match: #3d2c0a;
   --s-key: #a78bfa;
   --s-com: #8f95b6;
   --age-0: #103237;
@@ -234,8 +234,8 @@
   --timeb: #313117;
   --addm: #19573f;
   --delm: #66363b;
-  --pick: #13562c;
-  --match: #4e3c0a;
+  --pick: #0f391f;
+  --match: #3a300b;
   --s-key: #86efac;
   --s-num: #fda4af;
   --s-com: #869da9;
@@ -269,8 +269,8 @@
   --timeb: #252f31;
   --addm: #20563d;
   --delm: #6c3539;
-  --pick: #6a460a;
-  --match: #553b08;
+  --pick: #432e0a;
+  --match: #422e09;
   --s-key: #f0abfc;
   --s-num: #fda4af;
   --s-com: #979aa3;
@@ -304,8 +304,8 @@
   --timeb: #16343b;
   --addm: #18574a;
   --delm: #643545;
-  --pick: #1b3c70;
-  --match: #4d3c15;
+  --pick: #152e56;
+  --match: #362e18;
   --s-key: #93c5fd;
   --s-com: #8898b6;
   --age-0: #153239;
@@ -645,8 +645,8 @@ kbd { font: 400 11px var(--font-mono); color: var(--mute); }
 .examples button { padding: 6px 0; color: var(--violet); text-align: left; text-decoration: underline; text-decoration-color: var(--ctl); text-underline-offset: 3px; }
 
 /* ---------------------------------------------------------------- running code */
-.run { border-color: var(--btn); background: var(--btn); color: #fff; }
-.run:hover:not(:disabled) { border-color: var(--btn2); background: var(--btn2); }
+.b.run { border-color: var(--btn); background: var(--btn); color: #fff; }
+.b.run:hover:not(:disabled) { border-color: var(--btn2); background: var(--btn2); }
 .grip.rows { top: -3px; right: 0; left: 0; height: 5px; cursor: row-resize; }
 .out { position: relative; display: flex; flex: none; flex-direction: column; max-height: 60%; border-top: 1px solid var(--line); background: var(--bg); }
 .out > header { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 16px; }
@@ -943,7 +943,7 @@ kbd { font: 400 11px var(--font-mono); color: var(--mute); }
   .out > header .b, .out select { height: 44px; }
   .out > header p { display: none; }
   .out select { min-width: 0; font-size: 16px; }
-  .run { width: 44px; height: 44px; padding: 0; }
+  .b.run { width: 44px; height: 44px; padding: 0; }
   .run span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .wrong > button, .wrong .b, .broke .b { min-height: 44px; }
   .ask form .ic { width: 40px; height: 40px; }

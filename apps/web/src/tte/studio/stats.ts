@@ -41,13 +41,13 @@ const next = {
   month: (d: Date) => new Date(d.getFullYear(), d.getMonth() + 1, 1),
 }
 
-/** Time between steps, without long breaks, in a part of the history. */
-export function spentIn(p: Project, from = 0, to = Infinity): number {
+/** Time between steps, without long breaks, in a part of the history. The time before a step belongs to it. */
+export function spentIn(p: Project, from = 0, to = Infinity, counts: (entry: number) => boolean = () => true): number {
   let spent = 0
   let last = p.version(0).updatedAt
   for (let id = 1; id < p.size; id++) {
     const e = p.version(id)
-    const inside = e.createdAt >= from && e.createdAt <= to
+    const inside = e.createdAt >= from && e.createdAt <= to && counts(id)
     const gap = e.createdAt - last
     if (inside && gap > 0 && gap <= BREAK) spent += gap
     if (inside) spent += Math.max(0, e.updatedAt - Math.max(e.createdAt, last))

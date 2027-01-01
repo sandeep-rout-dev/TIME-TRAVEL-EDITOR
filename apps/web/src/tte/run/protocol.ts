@@ -4,6 +4,9 @@
 export interface Module { path: string; code: (string | number)[] }
 export interface Job { modules: Module[]; /** Milliseconds. */ limit: number }
 
+/** The name under which the code finds the import that is counted. */
+export const IMPORT = 'tte import'
+
 export type Level = 'log' | 'info' | 'warn' | 'error' | 'debug'
 export interface Line { level: Level; text: string }
 export interface Place { path: string; line: number; column: number }
@@ -18,9 +21,12 @@ export interface Result {
   cut?: boolean
 }
 
-export type FromBox = { ready: true } | { began: true } | { lines: Line[]; /** What came after them is left out. */ cut?: boolean } | { result: Result }
+export type FromBox = { ready: true } | { began: true } | { lines: Line[] } | { result: Result }
 export type ToBox = { job: Job } | { stop: true }
 
 export const LIMIT = 5000
 export const MOST_LINES = 2000
 export const MOST_TEXT = 200_000
+export const MOST_ERROR = 10_000
+/** What the worker may need to start, before the limit begins. Milliseconds. */
+export const START = 10_000

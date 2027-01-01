@@ -25,7 +25,7 @@ describe.each(THEMES.map(([k]) => k))('%s', (name) => {
     ...['ink', 'soft', 'mute'].flatMap((c) => ['bg', 'bg2', 'up', 'act'].map((on) => [c, on] as const)),
     ...CODE.flatMap((c) => ['bg2', 'act'].map((on) => [c, on] as const)),
     ['violet', 'bg2'], ['violet', 'bg'], ['time', 'bg'], ['time', 'timeb'], ['soft', 'timeb'], ['time', 'act'], ['snap', 'bg2'], ['snap', 'act'], ['add', 'bg2'], ['add', 'bg'], ['add', 'act'], ['del', 'bg2'], ['del', 'bg'], ['soft', 'delb'], ['ink', 'addm'], ['ink', 'delm'],
-    ...CODE.map((c) => [c, 'addb'] as const), ['mute', 'addb'], ['bg2', 'time'], ['del', 'up'], ['del', 'act'], ['ink', 'delb'], ['ink', 'match'], ['ink', 'pick'], ['time', 'bg2'],
+    ...CODE.flatMap((c) => ['addb', 'pick', 'match'].map((on) => [c, on] as const)), ['mute', 'addb'], ['bg2', 'time'], ['del', 'up'], ['del', 'act'], ['ink', 'delb'], ['ink', 'match'], ['ink', 'pick'], ['time', 'bg2'],
     ...[0, 1, 2, 3, 4].flatMap((n) => ['ink', ...CODE].map((c) => [c, `age-${n}`] as const)), ...[1, 2, 3, 4].flatMap((n) => ['ink', ...CODE].map((c) => [c, `heat-${n}`] as const)),
   ] as const)('%s on %s', (c, on) => {
     expect(contrast(t[c]!, t[on]!)).toBeGreaterThanOrEqual(4.5)

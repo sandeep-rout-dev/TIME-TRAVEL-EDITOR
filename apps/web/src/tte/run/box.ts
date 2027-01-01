@@ -3,11 +3,10 @@
  * sandbox without an origin, so the code can reach neither the network nor anything that is stored.
  * The code runs in a worker, which can be ended whatever it does.
  */
-import type { FromBox, Result, ToBox } from './protocol.ts'
+import { type FromBox, START, type ToBox } from './protocol.ts'
+import { Sieve } from './sieve.ts'
 
 declare const __INSIDE__: string
-/** Milliseconds. */
-const START = 10_000
 
 addEventListener('message', (e: MessageEvent<ToBox>) => {
   const port = e.ports[0]
@@ -19,15 +18,15 @@ addEventListener('message', (e: MessageEvent<ToBox>) => {
   const inner = new MessageChannel()
   let began = performance.now()
   let over = false
-  let cut = false
-  const end = (result: Result) => {
+  const sieve = new Sieve()
+  const end = (result: unknown) => {
     if (over) return
     over = true
     clearTimeout(timer)
     worker.terminate()
     URL.revokeObjectURL(url)
     inner.port1.close()
-    post({ result: cut ? { ...result, cut } : result })
+    post({ result: sieve.result(result) })
   }
   const after = () => performance.now() - began
   const tooLong = () => end({ end: 'slow', ms: after() })
@@ -41,8 +40,8 @@ addEventListener('message', (e: MessageEvent<ToBox>) => {
       began = performance.now()
       timer = setTimeout(tooLong, limit)
     } else if ('lines' in m.data) {
-      cut ||= m.data.cut === true
-      post({ lines: m.data.lines })
+      const lines = sieve.take(m.data.lines)
+      if (lines.length > 0) post({ lines })
     }
     else if ('result' in m.data) end(m.data.result)
   }

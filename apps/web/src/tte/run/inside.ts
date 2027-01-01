@@ -3,11 +3,12 @@
  * because the code can change everything it can reach.
  */
 import { errorText, say, show, table } from './show.ts'
-import { type FromBox, type Level, type Line, type Module, MOST_LINES, MOST_TEXT, type Place, type Result } from './protocol.ts'
+import { type FromBox, IMPORT, type Level, type Line, type Module, MOST_LINES, MOST_TEXT, type Place, type Result } from './protocol.ts'
 
 /** How many lines are sent one by one, so that they are seen even if the code never comes to rest. */
 const AT_ONCE = 200
 const LATER = 50
+const QUIET = 60
 
 const world = self as unknown as Record<string, unknown> & { onmessage: ((e: MessageEvent) => void) | null; close(): void }
 const [later, never, every, stopEvery] = [setTimeout.bind(self), clearTimeout.bind(self), setInterval.bind(self), clearInterval.bind(self)]
@@ -25,7 +26,8 @@ async function start(modules: readonly Module[], send: (m: FromBox) => void): Pr
   let waiting: Line[] = []
   let many = 0 // counted by hand, because the code may have replaced what lists can do
   let [lines, size, sent] = [0, 0, 0]
-  let cut = false
+  /** When the code last did something that can be seen from here. */
+  let active = clock()
   const flush = () => {
     if (many > 0) send({ lines: waiting })
     waiting = []
@@ -33,18 +35,13 @@ async function start(modules: readonly Module[], send: (m: FromBox) => void): Pr
     sent = clock()
   }
   const print = (level: Level, text: string) => {
-    if (cut) return
-    if (lines >= MOST_LINES || size >= MOST_TEXT) {
-      flush()
-      cut = true
-      send({ lines: [], cut })
-      return
-    }
+    // One line more than is shown, so that the frame knows that something is missing.
+    if (lines > MOST_LINES || size > MOST_TEXT) return
     lines++
-    text = text.slice(0, MOST_TEXT - size)
     size += text.length
+    active = clock()
     waiting[many++] = { level, text }
-    if (lines <= AT_ONCE || clock() - sent > LATER) flush()
+    if (lines <= AT_ONCE || lines > MOST_LINES || size > MOST_TEXT || clock() - sent > LATER) flush()
   }
   let indent = ''
   const counts = new Map<string, number>()
@@ -74,10 +71,10 @@ async function start(modules: readonly Module[], send: (m: FromBox) => void): Pr
   let over = false
   let loaded = false
   let began = clock()
-  const end = (result: Omit<Result, 'ms' | 'cut'>) => {
+  const end = (result: Omit<Result, 'ms' | 'cut'>, at = clock()) => {
     if (over) return
     over = true
-    const ms = clock() - began
+    const ms = Math.max(0, at - began)
     flush()
     send({ result: { ...result, ms } })
   }
@@ -86,28 +83,42 @@ async function start(modules: readonly Module[], send: (m: FromBox) => void): Pr
     try {
       where = placeOf(e)
     } catch { /* told without its place */ }
-    end({ end: 'error', error: e instanceof Error ? errorText(e) : `Thrown: ${show(e, 1)}`, ...(where && { where }) })
+    let error = 'The code ended with an error that could not be read'
+    try {
+      error = e instanceof Error ? errorText(e) : `Thrown: ${show(e, 1)}`
+      for (const [url, path] of paths) error = error.replaceAll(url, `./${path}`)
+    } catch { /* told without its words */ }
+    end({ end: 'error', error, ...(where && { where }) })
   }
-  /** Nothing is left that could still do something. Errors nobody caught are told a little later. */
-  const rest = () => { if (loaded && pending.size === 0) later(() => { if (pending.size === 0) later(() => { if (pending.size === 0) end({ end: 'ok' }) }, 0) }, 0) }
+  /**
+   * Code ends when its modules are loaded, no timer and no import is under way, and it has been
+   * quiet for a moment. The moment is for work of the browser that cannot be counted, such as
+   * reading a blob, and for errors that nobody caught, which are told a little later.
+   */
+  const rest = () => {
+    if (over) return
+    if (loaded && pending.size === 0 && clock() - active >= QUIET) end({ end: 'ok' }, active)
+    else later(rest, QUIET / 4)
+  }
   const call = (f: unknown, args: unknown[]) => { if (typeof f === 'function') (f as (...a: unknown[]) => void)(...args) }
   world.setTimeout = (f: unknown, ms?: number, ...args: unknown[]) => {
     const id = later(() => {
       pending.delete(id)
-      try { call(f, args) } finally { rest() }
+      active = clock()
+      call(f, args)
     }, ms)
     pending.add(id)
     return id
   }
   world.setInterval = (f: unknown, ms?: number, ...args: unknown[]) => {
-    const id = every(() => call(f, args), ms)
+    const id = every(() => { active = clock(); call(f, args) }, ms)
     pending.add(id)
     return id
   }
   world.clearTimeout = world.clearInterval = (id: unknown) => {
     never(id as number)
     stopEvery(id as number)
-    if (pending.delete(id)) rest()
+    if (pending.delete(id)) active = clock()
   }
   world.close = () => end({ end: 'ok' })
   addEventListener('error', (e) => { e.preventDefault(); fail(e.error ?? e.message) })
@@ -136,11 +147,26 @@ async function start(modules: readonly Module[], send: (m: FromBox) => void): Pr
     return null
   }
 
-  began = clock()
+  // `import()` in the code calls this (see modules.ts), so that an import under way is known.
+  world[IMPORT] = async (url: unknown, ...more: unknown[]) => {
+    if (!paths.has(String(url))) throw new TypeError(`import(${show(url, 1)}) is not possible here: the name must be written out, as in import('./file.js')`)
+    const one = {}
+    pending.add(one)
+    try {
+      return await (import(/* @vite-ignore */ url as string) as Promise<unknown>)
+    } finally {
+      void more
+      pending.delete(one)
+      active = clock()
+    }
+  }
+
+  began = active = clock()
   send({ began: true })
   try {
     await import(/* @vite-ignore */ urls.at(-1)!)
     loaded = true
+    active = clock()
     rest()
   } catch (e) {
     fail(e)

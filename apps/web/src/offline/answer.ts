@@ -10,7 +10,11 @@ export type Answer = { from: 'store' | 'network'; file: string }
 export function answer({ method, url, page }: Ask, origin: string, files: ReadonlySet<string>): Answer | null {
   const at = new URL(url)
   if (method !== 'GET' || at.origin !== origin) return null
-  if (page) return { from: 'network', file: fileOf(at.pathname, (f) => files.has(f)) }
+  if (page) {
+    const file = fileOf(at.pathname, (f) => files.has(f))
+    // The frame that runs code has a hash in its address, so the stored one is always the right one.
+    return { from: file.startsWith('/assets/') ? 'store' : 'network', file }
+  }
   return files.has(at.pathname) ? { from: 'store', file: at.pathname } : null
 }
 

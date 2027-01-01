@@ -101,3 +101,10 @@ test.describe('on a phone', () => {
     await faults(page, 'ask')
   })
 })
+
+test('the run button is large enough for a thumb', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 760 })
+  await openSample(page)
+  const box = (await page.getByRole('button', { name: 'Run', exact: true }).boundingBox())!
+  expect([box.width, box.height]).toEqual([44, 44])
+})

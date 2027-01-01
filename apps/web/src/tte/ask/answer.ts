@@ -3,7 +3,7 @@ import { lineDiff, LineStory, type Project, type StepGroup } from '@rootline/cor
 import { plural } from '../../ui/files.ts'
 import { pathOf } from '../parts/Panes.tsx'
 import { pointsOf } from '../studio/lines.ts'
-import { spentIn, statsOf } from '../studio/stats.ts'
+import { spentIn } from '../studio/stats.ts'
 import { describe } from '../timeline/describe.ts'
 import type { Steps } from '../timeline/steps.ts'
 import { type Action, type Question, understand } from './understand.ts'
@@ -84,6 +84,7 @@ export class Asking {
   private readonly seen = new Set<number>()
   private plus = 0
   private minus = 0
+  private story: LineStory | null = null
 
   constructor(question: string, context: Context) {
     this.c = context
@@ -94,13 +95,14 @@ export class Asking {
     // A word is a file if the question says so, if it is written like one, or if it is all there is to go by.
     const { words, files, action } = this.q
     const matching = (w: string) => all.filter((x) => named(x.path, w)).map((x) => x.f)
-    const asFile = words.filter((w) => (files.includes(w.toLowerCase()) || /\.\w{1,5}$|\//.test(w) || (words.length === 1 && action === 'changed' && this.q.named)) && matching(w).length > 0)
+    const asFile = words.filter((w) => (files.includes(w.toLowerCase()) || /\.\w{1,5}$|\//.test(w) || (words.length === 1 && (action === 'changed' || action === 'spent' || action === 'most') && this.q.named)) && matching(w).length > 0)
     this.files = asFile.length > 0 ? new Set(asFile.flatMap(matching)) : null
     this.words = words.filter((w) => !asFile.includes(w))
   }
 
   /** True when everything has been read. */
   advance(until = Infinity): boolean {
+    if (this.q.line !== null) return this.follow(until)
     if (this.special) return true
     const { project: p, steps } = this.c
     const { time, before } = this.q
@@ -157,6 +159,14 @@ export class Asking {
     return { files: fitting, code: side(fitting[0]!).find((l) => has(l, words[0]!)) ?? '' }
   }
 
+  /** Reads on in the story of the open file, for a question about a line. */
+  private follow(until: number): boolean {
+    const { project: p, steps, file, head } = this.c
+    if (file === null || !p.version(head).tree.get(file)) return true
+    this.story ??= new LineStory(p.history(file), pointsOf(steps, file, head))
+    return this.story.advance(until)
+  }
+
   private get special(): boolean {
     const { line, action } = this.q
     return line !== null || action === 'worked' || action === 'failed' || action === 'spent' || action === 'most' || this.empty
@@ -177,20 +187,21 @@ export class Asking {
     if (line !== null) return { understood, ...this.lineLife(line) }
     if (action === 'worked' || action === 'failed') return { understood, ...this.runs(action === 'worked') }
     if (action === 'spent') {
-      const s = Math.round(spentIn(p, time?.from ?? 0, time?.to ?? Infinity) / 60_000)
+      const s = Math.round(spentIn(p, time?.from ?? 0, time?.to ?? Infinity, (id) => !this.files || p.version(id).changes.some((c) => this.files!.has(c.file))) / 60_000)
       return { understood, says: `About ${s < 60 ? plural(s, 'minute') : `${plural(Math.floor(s / 60), 'hour')} and ${plural(s % 60, 'minute')}`}. Breaks of over 5 minutes are not counted.`, hits: [] }
     }
     if (action === 'most') {
-      const { files } = statsOf(p)
-      return { understood, says: files.length === 0 ? 'Nothing has been changed yet.' : 'On every branch, since the beginning:', hits: files.slice(0, 8).map((f) => ({ entry: this.lastOf(f.file), file: f.file, text: `${f.path}: ${plural(f.steps, 'step')}` })) }
+      const count = new Map<number, { n: number; last: number }>()
+      for (let id = 1; id < p.size; id++) {
+        const e = p.version(id)
+        if (e.kind !== 'edit' || (time && (e.createdAt < time.from || e.createdAt > time.to))) continue
+        for (const { file } of e.changes) if (!this.files || this.files.has(file)) count.set(file, { n: (count.get(file)?.n ?? 0) + 1, last: id })
+      }
+      const files = [...count].sort(([a, x], [b, y]) => y.n - x.n || a - b)
+      return { understood, says: files.length === 0 ? `Nothing was changed ${time ? 'then' : 'yet'}.` : 'On every branch:', hits: files.slice(0, 8).map(([file, { n, last }]) => ({ entry: last, file, text: `${pathOf(p, file)}: ${plural(n, 'step')}` })) }
     }
     if (this.found === 0) return { understood, says: 'Nothing in the recorded history fits that.', hits: [] }
     return { understood, says: `${plural(this.found, 'moment')} in ${plural(this.seen.size, 'file')}: ${plural(this.plus, 'line')} added, ${this.minus.toLocaleString('en')} removed.`, hits: this.hits, ...(this.found > this.hits.length && { more: true }) }
-  }
-
-  private lastOf(file: number): number {
-    for (let id = this.c.project.size - 1; id > 0; id--) if (this.c.project.version(id).changes.some((x) => x.file === file)) return id
-    return 0
   }
 
   private lineLife(line: number): Pick<Answer, 'says' | 'hits'> {
@@ -198,9 +209,7 @@ export class Asking {
     if (file === null || !p.version(head).tree.get(file)) return { says: 'Open a file first, so that it is clear whose line is meant.', hits: [] }
     const text = p.text(file, head).replace(/\n$/, '').split('\n')
     if (line < 1 || line > text.length) return { says: `${pathOf(p, file)} has ${plural(text.length, 'line')}.`, hits: [] }
-    const story = new LineStory(p.history(file), pointsOf(steps, file, head))
-    story.advance()
-    const { born, changed } = story.lines[line - 1]!
+    const { born, changed } = this.story!.lines[line - 1]!
     const hits = [...changed.toReversed().map((entry) => ({ entry, file, text: `Changed: ${describe(p, steps.of(entry))}` })), { entry: born, file, text: `Written: ${describe(p, steps.of(born))}` }]
     return { says: `Line ${line} of ${pathOf(p, file)}: ${text[line - 1]!.trim() || 'an empty line'}`, hits }
   }

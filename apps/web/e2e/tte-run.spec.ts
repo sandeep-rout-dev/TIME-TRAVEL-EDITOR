@@ -182,6 +182,99 @@ test('what never worked is said to', async ({ page }) => {
   await expect(out(page).locator('.broke')).toContainText('it worked')
 })
 
+// ------------------------------------------------------------ found by the review
+
+test('hostile code cannot break the page with what it prints', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await newProject(page)
+  for (const text of [
+    "String.prototype.slice = () => ({ a: 1 }); console.log('x')",
+    "globalThis.Number = () => ({ a: 1 }); throw new Error('x')",
+    "String.prototype.replaceAll = () => ({}); Array.prototype.map = () => 5; console.log('x', { a: 1 }); throw { get message() { throw 1 } }",
+    "Object.prototype.toString = () => { throw 1 }; Error.prototype.message = {}; throw new Error()",
+  ]) {
+    await fill(page, text)
+    await run(page)
+    await expect(state(page)).toContainText(/ended after|ended with an error/)
+  }
+  await expect(editor(page)).toContainText('toString')
+  expect(errors).toEqual([])
+})
+
+test('a very long error or line is cut before it reaches the page', async ({ page }) => {
+  await withCode(page, "throw new Error('x'.repeat(2e6))")
+  await run(page)
+  await expect(out(page).locator('.wrong pre')).toContainText('(2,000,007 characters)')
+  expect((await out(page).locator('.wrong pre').textContent())!.length).toBeLessThan(10_100)
+  await fill(page, "String.prototype.slice = function () { return String(this) }; console.log('y'.repeat(2e6))")
+  await run(page)
+  await expect(out(page)).toContainText('More was printed')
+  expect((await printed(page).first().textContent())!.length).toBeLessThanOrEqual(200_000)
+})
+
+test('if the frame is gone, the run is ended, and the next one works', async ({ page }) => {
+  await withCode(page, "console.log('begun')\nwhile (true) {}")
+  await run(page)
+  await expect(printed(page)).toHaveText(['begun'])
+  await page.locator('iframe[title="Running code"]').first().evaluate((f: HTMLIFrameElement) => { f.src = 'about:blank' })
+  await out(page).getByRole('button', { name: 'Stop' }).click()
+  await expect(state(page)).toContainText('stopped')
+  await fill(page, "console.log('again')")
+  await run(page)
+  await expect(printed(page)).toHaveText(['again'])
+})
+
+test('work that is not a timer is waited for, and its errors are told', async ({ page }) => {
+  await openSample(page)
+  await fill(page, "import('./queue.js').then((m) => { console.log(Object.keys(m)[0]); null.x })")
+  await run(page)
+  await expect(out(page).locator('.wrong pre')).toContainText('TypeError')
+  await expect(printed(page).first()).toHaveText('Queue')
+  await fill(page, "new Blob(['abc']).text().then((t) => { console.log('text', t); throw new Error('after') })")
+  await run(page)
+  await expect(out(page).locator('.wrong pre')).toContainText('Error: after')
+  await fill(page, "const name = './queue.js'\nawait import(name)")
+  await run(page)
+  await expect(out(page).locator('.wrong pre')).toContainText('the name must be written out')
+  await fill(page, "import { Queue,\n  Nope } from './queue.js'")
+  await run(page)
+  await expect(out(page).getByRole('button', { name: 'src/index.js, line 2' })).toBeVisible()
+  await expect(out(page).locator('.wrong pre')).not.toContainText('blob:')
+})
+
+test('another run takes over from one that is still going', async ({ page }) => {
+  await withCode(page, "console.log('first')\nsetTimeout(() => {}, 3000)")
+  await run(page)
+  await expect(printed(page)).toHaveText(['first'])
+  await fill(page, "console.log('second')\nsetTimeout(() => console.log('end'), 1200)")
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('run this file')
+  await page.keyboard.press('Enter')
+  await expect(printed(page).first()).toHaveText('second')
+  await expect(state(page)).toHaveText('Running')
+  await expect(printed(page)).toHaveText(['second', 'end'])
+  await expect(state(page)).toContainText('ended after')
+})
+
+test('nothing is recorded that never began, and the focus is not lost', async ({ page }) => {
+  await withCode(page, "import _ from 'lodash'")
+  await run(page)
+  await expect(state(page)).toContainText('ended with an error')
+  await expect(page.locator('[data-run]')).toHaveCount(0)
+  await out(page).getByRole('button', { name: 'Close the output' }).press('Enter')
+  await expect(editor(page)).toBeFocused()
+})
+
+test('nothing is left from the run before', async ({ page }) => {
+  await withCode(page, "const c = new BroadcastChannel('x')\nconst w = new Worker(URL.createObjectURL(new Blob([\"const c = new BroadcastChannel('x'); setInterval(() => c.postMessage('ghost'), 5)\"])))\nawait new Promise((r) => setTimeout(r, 100))\ntry { await caches.open('left') } catch {}")
+  await run(page)
+  await expect(state(page)).toContainText('ended')
+  await fill(page, "const c = new BroadcastChannel('x')\nlet n = 0\nc.onmessage = () => n++\nawait new Promise((r) => setTimeout(r, 200))\nlet names = []\ntry { names = await caches.keys() } catch {}\nconsole.log(n, names)")
+  await run(page)
+  await expect(printed(page)).toHaveText(['0 []'])
+})
+
 test.describe('without a connection', () => {
   test.use({ serviceWorkers: 'allow' })
   test('code runs once the editor has been open with one', async ({ page, context }) => {

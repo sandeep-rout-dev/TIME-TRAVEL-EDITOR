@@ -31,10 +31,24 @@ describe('times', () => {
     ['january 2', at(2, 0), at(3, 0)],
     ['on 2026-01-02', at(2, 0), at(3, 0)],
     ['31 december', new Date(2025, 11, 31).getTime(), new Date(2026, 0, 1).getTime()],
+    ['what did I change since monday', at(5, 0), NOW],
+    ['since 2 january', at(2, 0), NOW],
+    ['after monday', at(6, 0), NOW],
+    ['before yesterday', 0, at(6, 0)],
+    ['until 3 january', 0, at(3, 0)],
+    ['on 3 march 2025', new Date(2025, 2, 3).getTime(), new Date(2025, 2, 4).getTime()],
+    ['march 3, 2025', new Date(2025, 2, 3).getTime(), new Date(2025, 2, 4).getTime()],
+    ['this wednesday', at(7, 0), NOW],
+    ['last wednesday', new Date(2025, 11, 31).getTime(), at(1, 0)],
+    ['2 days ago', at(5, 0), at(6, 0)],
+    ['an hour ago', NOW - 80 * 60_000, NOW - 40 * 60_000],
+    ['in december', new Date(2025, 11, 1).getTime(), at(1, 0)],
+    ['between 14:00 and 16:30', at(7, 14), at(7, 16, 30)],
+    ['yesterday between 2 and 4 pm', at(6, 14), at(6, 16)],
   ])('%s', (q, from, to) => { expect(time(q)).toEqual([from, to]) })
 
   test('numbers that are no times', () => {
-    for (const q of ['the function add2', 'priority 5', 'when was line 12 written', 'at 99:99']) expect(time(q), q).toBe(null)
+    for (const q of ['the function add2', 'priority 5', 'when was line 12 written', 'at 99:99', 'on 31 february', 'may I see it']) expect(time(q), q).toBe(null)
   })
 })
 
@@ -54,6 +68,12 @@ describe('what is meant', () => {
     expect(u('how long did I work today')).toMatchObject({ action: 'spent', words: [] })
     expect(u('what did I do in the last hour')).toMatchObject({ action: 'changed', words: [] })
     expect(u('which files change most')).toMatchObject({ action: 'most' })
+    expect(u('what are my most recent changes')).toMatchObject({ action: 'changed', words: [] })
+    expect(u('when did I add the run function')).toMatchObject({ action: 'written', words: ['run'] })
+    expect(u('when did I write the error handler')).toMatchObject({ action: 'written', words: ['error', 'handler'] })
+    expect(u('when did I delete the merge function')).toMatchObject({ action: 'deleted', words: ['merge'] })
+    expect(u('how long did I work on queue.js')).toMatchObject({ action: 'spent', words: ['queue.js'] })
+    expect(u('when did it stop working')).toMatchObject({ action: 'failed', words: [] })
     expect(u('where is upload used')).toMatchObject({ action: 'changed', words: ['upload'] })
     expect(u('asdf')).toMatchObject({ words: ['asdf'] })
   })
@@ -110,6 +130,14 @@ describe('answers from the sample', () => {
   test('numbers', () => {
     expect(ask('which files change most').hits.map((h) => h.text)).toEqual(['src/queue.js: 7 steps', 'src/index.js: 2 steps'])
     expect(ask('how long did I work').says).toContain('Breaks of over 5 minutes')
+    let now = at(7, 10)
+    const q = new Project([['a.js', ''], ['b.js', '']], { now: () => now })
+    for (const [file, n] of [[0, 3], [1, 2]] as const) for (let i = 0; i < n; i++) { now += 4 * 60_000; q.edit(file, [{ from: 0, to: 0, text: 'x ' }]); q.seal() }
+    const a = (s: string) => answer(s, { project: q, steps: new Steps(q), now: NOW, file: 0, head: q.head.id })
+    expect(a('how long did I work on b.js')).toMatchObject({ understood: 'Time spent, in b.js', says: expect.stringContaining('About 8 minutes') })
+    expect(a('how long did I work today').says).toContain('About 20 minutes')
+    expect(a('which files change most today').hits.map((h) => h.text)).toEqual(['a.js: 3 steps', 'b.js: 2 steps'])
+    expect(a('which files change most yesterday')).toMatchObject({ hits: [], says: 'Nothing was changed then.' })
   })
 
   test('nothing found, nothing understood, and an empty project', () => {

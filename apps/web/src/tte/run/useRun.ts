@@ -1,7 +1,7 @@
 import { BreakSearch, type Project, type Run } from '@rootline/core'
 import { useEffect, useRef, useState } from 'react'
 import type { Steps } from '../timeline/steps.ts'
-import { canRun, hintFor, modulesOf, syntaxAt } from './modules.ts'
+import { canRun, hintFor, importOf, modulesOf, syntaxAt } from './modules.ts'
 import { LIMIT, type Line, type Result } from './protocol.ts'
 import { runModules, type Running, warm } from './runner.ts'
 
@@ -20,16 +20,17 @@ export interface Output {
 }
 
 /** What the search for the break is doing, or has found. */
-export type Search = { tried: number; at: number } | { good: number; bad: number; file: number } | 'never' | { trouble: string }
+export type Search = { tried: number; at: number } | { good: number; bad: number; file: number } | { none: true; tried: number; of: number } | { trouble: string }
 
 /** The file to run: the one that was chosen, or where a program usually starts. */
 export function mainFile(p: Project, entry: number, chosen: number | null, active: number | null): number | null {
-  const all = p.files(entry).filter((f) => canRun(f.path))
+  const deep = (path: string) => path.split('/').length
+  const all = p.files(entry).filter((f) => canRun(f.path)).sort((a, b) => deep(a.path) - deep(b.path))
   const has = (file: number | null) => (all.some((f) => f.file === file) ? file : null)
   return has(chosen) ?? all.find((f) => /(^|\/)(index|main|app)\.m?js$/i.test(f.path))?.file ?? has(active) ?? all[0]?.file ?? null
 }
 
-interface Done { result: Result; where: Run['where'] | null }
+interface Done { result: Result; where: Run['where'] | null; /** False if the files could not even be put together. */ began: boolean }
 
 /** Runs one file as the project was at an entry. */
 function begin(p: Project, entry: number, file: number, onLines?: (lines: Line[]) => void): Running & { done: Promise<Done> } {
@@ -41,19 +42,21 @@ function begin(p: Project, entry: number, file: number, onLines?: (lines: Line[]
     const { parser } = (await import('@codemirror/lang-javascript')).javascriptLanguage
     const texts = new Map([...files].map(([name, f]) => [name, () => p.text(f, entry)]))
     const made = modulesOf(parser, texts, path)
-    if (stopped) return { result: { end: 'stopped', ms: 0 }, where: null }
-    if ('problem' in made) return { result: { end: 'error', ms: 0, error: made.problem.message }, where: { file: files.get(made.problem.path)!, line: made.problem.line } }
+    if (stopped) return { result: { end: 'stopped', ms: 0 }, where: null, began: false }
+    if ('problem' in made) return { result: { end: 'error', ms: 0, error: made.problem.message }, where: { file: files.get(made.problem.path)!, line: made.problem.line }, began: false }
     running = runModules(made.modules, onLines)
     const result = await running.result
-    if (result.where && files.has(result.where.path)) return { result, where: { file: files.get(result.where.path)!, line: result.where.line } }
+    if (result.where && files.has(result.where.path)) return { result, where: { file: files.get(result.where.path)!, line: result.where.line }, began: true }
     // Not every browser says where the writing is wrong. Then the editor's own parser does, if it can.
     if (result.error?.startsWith('SyntaxError')) {
+      const named = importOf(result.error, made.modules.filter((m) => canRun(m.path)).map((m) => [m.path, texts.get(m.path)!()] as const))
+      if (named) return { result, where: { file: files.get(named.path)!, line: named.line }, began: true }
       for (const m of made.modules) {
         const line = m.path.endsWith('.json') ? null : syntaxAt(parser, texts.get(m.path)!())
-        if (line !== null) return { result, where: { file: files.get(m.path)!, line } }
+        if (line !== null) return { result, where: { file: files.get(m.path)!, line }, began: true }
       }
     }
-    return { result, where: null }
+    return { result, where: null, began: true }
   })()
   return { done, result: done.then((d) => d.result), stop: () => { stopped = true; running?.stop() } }
 }
@@ -78,26 +81,33 @@ export function useRun({ project, writable, save, changed }: { project: Project;
 
   const run = async (entry: number, file: number) => {
     stop()
+    let job: ReturnType<typeof begin> | null = null
+    let given = false
+    const me = { stop: () => { given = true; job?.stop() } }
+    current.current = me
+    /** Another run may have begun since. Then this one has nothing more to say. */
+    const mine = () => current.current === me
     setSearch(null)
     if (writable && entry === project.head.id) project.seal()
     const path = project.version(entry).tree.get(file)!.path
-    let mine = true
     setOutput({ entry, file, path, lines: [], result: null, where: null, hint: null })
-    const change = (f: (o: Output) => Output) => setOutput((o) => (mine && o ? f(o) : o))
-    let job: ReturnType<typeof begin> | null = null
-    const me = { stop: () => { job?.stop(); if (!job) mine = false } }
-    current.current = me
+    const change = (f: (o: Output) => Output) => { if (mine()) setOutput((o) => (o ? f(o) : o)) }
     await save().catch(() => { /* the page says so itself */ })
-    if (!mine) return setOutput(null)
+    if (!mine()) return
+    if (given) {
+      change((o) => ({ ...o, result: { end: 'stopped', ms: 0 } }))
+      current.current = null
+      return
+    }
     job = begin(project, entry, file, (lines) => change((o) => ({ ...o, lines: [...o.lines, ...lines] })))
     try {
       const done = await job.done
       change((o) => ({ ...o, result: done.result, where: done.where, hint: done.result.error ? hintFor(done.result.error) : null }))
-      if (done.result.end !== 'stopped') record(asRun(entry, file, done))
+      if (done.began && done.result.end !== 'stopped') record(asRun(entry, file, done))
     } catch (e) {
       change((o) => ({ ...o, result: { end: 'error', ms: 0 }, trouble: e instanceof Error ? e.message : String(e) }))
     }
-    if (current.current === me) current.current = null
+    if (mine()) current.current = null
   }
 
   /** Runs earlier moments until two neighbours are found of which one worked and the next did not. */
@@ -106,8 +116,8 @@ export function useRun({ project, writable, save, changed }: { project: Project;
     const points: number[] = []
     for (let id: number | null = entry; id !== null; id = steps.since(id)) {
       const path = project.version(id).tree.get(file)?.path
-      if (path === undefined || !canRun(path)) break // before this there was nothing to run
-      points.push(id)
+      // It may have been deleted for a while, and brought back.
+      if (path !== undefined && canRun(path)) points.push(id)
     }
     points.reverse()
     const place = new Map(points.map((id, i) => [id, i]))
@@ -119,16 +129,19 @@ export function useRun({ project, writable, save, changed }: { project: Project;
     const me = { stop: () => { go = false; job?.stop(); setSearch(null) } }
     current.current = me
     let tried = 0
+    const seen = new Set<number>()
     try {
       for (let i = s.next(); i !== null; i = s.next()) {
         setSearch({ tried: tried++, at: points[i]! })
+        seen.add(i)
         job = begin(project, points[i]!, file)
         const done = await job.done
         if (!go) return
-        record(asRun(points[i]!, file, done))
+        if (done.began) record(asRun(points[i]!, file, done))
         s.tell(i, done.result.end === 'ok')
       }
-      if (go) setSearch(s.found === 'never' ? 'never' : { good: points[s.found!.good]!, bad: points[s.found!.bad]!, file })
+      const { found } = s
+      if (go) setSearch(typeof found === 'object' && found ? { good: points[found.good]!, bad: points[found.bad]!, file } : { none: true, tried: new Set([...known.keys(), ...seen, points.length - 1]).size, of: points.length })
     } catch (e) {
       if (go) setSearch({ trouble: e instanceof Error ? e.message : String(e) })
     }
@@ -138,7 +151,7 @@ export function useRun({ project, writable, save, changed }: { project: Project;
   return {
     output, search, run, find, stop,
     clear: () => { stop(); setOutput(null); setSearch(null) },
-    running: (output !== null && output.result === null) || (search !== null && typeof search === 'object' && 'tried' in search),
+    running: (output !== null && output.result === null) || (search !== null && typeof search === 'object' && 'at' in search),
   }
 }
 

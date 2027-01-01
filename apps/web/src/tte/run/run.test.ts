@@ -1,7 +1,11 @@
 import { javascriptLanguage } from '@codemirror/lang-javascript'
+import { Project } from '@rootline/core'
 import { describe, expect, test } from 'vitest'
-import { hintFor, modulesOf, syntaxAt } from './modules.ts'
+import { hintFor, importOf, modulesOf, syntaxAt } from './modules.ts'
+import { MOST_ERROR, MOST_LINES, MOST_TEXT } from './protocol.ts'
 import { say, show, table } from './show.ts'
+import { Sieve } from './sieve.ts'
+import { mainFile } from './useRun.ts'
 
 const { parser } = javascriptLanguage
 const files = (all: Record<string, string>) => new Map(Object.entries(all).map(([k, v]) => [k, () => v]))
@@ -17,8 +21,19 @@ describe('putting modules together', () => {
       'src/a.js': 'export const a = 1', 'src/b.js': "import { a } from '/src/a.js'", 'lib/index.js': '', 'unused.js': '',
     }, 'src/index.js')).toEqual([
       ['src/a.js', ['export const a = 1']], ['src/b.js', ["import { a } from '", 0, "'"]], ['lib/index.js', ['']],
-      ['src/index.js', ["import { a } from '", 0, "'\nimport '", 1, "'\nexport * from '", 2, "'\nconst x = await import('", 0, "') // './no.js'"]],
+      ['src/index.js', ["import { a } from '", 0, "'\nimport '", 1, "'\nexport * from '", 2, "'\nconst x = await ", 'self["tte import"]', "('", 0, "') // './no.js'"]],
     ])
+  })
+
+  test('strings that only look like imports, and names made by the code', () => {
+    expect(made({ 'a.js': "export default 'hello'\nexport { x as 'a b' }\nconst s = `import './no.js'`" }, 'a.js')).toEqual([['a.js', ["export default 'hello'\nexport { x as 'a b' }\nconst s = `import './no.js'`"]]])
+    expect(made({ 'a.js': 'await import(name); import.meta.url' }, 'a.js')).toEqual([['a.js', ['await ', 'self["tte import"]', '(name); import.meta.url']]])
+  })
+
+  test('an export that is missing, in the words of each browser', () => {
+    const all = [['b.js', "export const x = 1"], ['a.js', "\nimport { x,\n  Nope } from './b.js'"]] as const
+    for (const e of ["SyntaxError: The requested module './b.js' does not provide an export named 'Nope'", "SyntaxError: The requested module './b.js' doesn't provide an export named: 'Nope'", "SyntaxError: Importing binding name 'Nope' is not found."]) expect(importOf(e, all)).toEqual({ path: 'a.js', line: 3 })
+    expect(importOf('TypeError: x', all)).toBe(null)
   })
 
   test('JSON is a module too', () => {
@@ -50,6 +65,34 @@ describe('putting modules together', () => {
     expect(hintFor('ReferenceError: jobs is not defined')).toBe(null)
     expect(hintFor('TypeError: x')).toBe(null)
   })
+})
+
+describe('what comes out of the worker', () => {
+  test('only lines and results of the right kind go on', () => {
+    const s = new Sieve()
+    expect(s.take([{ level: 'log', text: 'a', more: 1 }, { level: 'log', text: { a: 1 } }, { level: 'evil', text: 'x' }, null, 5])).toEqual([{ level: 'log', text: 'a' }])
+    expect(s.take('x')).toEqual([])
+    expect(s.result({ end: 'ok', ms: 5, error: undefined })).toEqual({ end: 'ok', ms: 5 })
+    for (const bad of [null, 'x', { end: 'great', ms: {} }, { end: 'error', ms: NaN, error: { a: 1 } }]) expect(s.result(bad)).toEqual({ end: 'error', ms: 0, error: expect.any(String) })
+    expect(s.result({ end: 'error', ms: 1, error: 'e', where: { path: 'a.js', line: { a: 1 }, column: 1 } })).toEqual({ end: 'error', ms: 1, error: 'e' })
+    expect(s.result({ end: 'error', ms: 1, error: 'e', where: { path: 'a.js', line: 2, column: -1 } })).toMatchObject({ where: { path: 'a.js', line: 2, column: 1 } })
+  })
+  test('never more than the limits', () => {
+    const many = new Sieve()
+    expect(many.take(Array.from({ length: MOST_LINES + 50 }, () => ({ level: 'log', text: 'x' }))).length).toBe(MOST_LINES)
+    expect(many.result({ end: 'ok', ms: 1 }).cut).toBe(true)
+    const long = new Sieve()
+    expect(long.take([{ level: 'log', text: 'x'.repeat(MOST_TEXT + 5) }])[0]!.text.length).toBe(MOST_TEXT)
+    expect(long.result({ end: 'error', ms: 1, error: 'y'.repeat(5_000_000) }).error!.length).toBeLessThan(MOST_ERROR + 50)
+  })
+})
+
+test('the file to run is the one closest to the top', () => {
+  const p = new Project([['main.js', ''], ['lib/index.js', ''], ['node_modules/x/index.js', ''], ['z.js', '']])
+  expect([mainFile(p, 0, null, 3), mainFile(p, 0, 3, null)]).toEqual([0, 3])
+  p.remove([0])
+  expect(mainFile(p, p.head.id, null, null)).toBe(1)
+  expect(mainFile(new Project([['a.css', '']]), 0, null, 0)).toBe(null)
 })
 
 describe('values as text', () => {
@@ -86,6 +129,9 @@ describe('values as text', () => {
     const trap = { get x() { ran = true; return 1 }, toString() { ran = true; return '' }, toJSON() { ran = true } }
     expect(show(trap)).toContain('x: getter {}')
     expect(ran).toBe(false)
+    const gone = Proxy.revocable(() => {}, {})
+    gone.revoke()
+    expect(show(gone.proxy)).toBe('[cannot be shown]')
     expect(show(new Proxy({}, { ownKeys() { throw new Error('no') } }))).toBe('[cannot be shown]')
   })
 
