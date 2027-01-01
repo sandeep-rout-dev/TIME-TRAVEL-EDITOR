@@ -44,7 +44,8 @@ test('word ages: a word says when it was written, and leads there', async ({ pag
   await layer(page, 'Word ages')
   await expect(page.locator('.cm-line .age-4').first()).toBeVisible()
   await expect(page.locator('.cm-line .age-0').first()).toContainText('import')
-  await editor(page).getByText('resize').click()
+  await expect(page.locator('.hl-str', { hasText: 'resize' })).toBeVisible() // before that, the word has no element of its own
+  await page.locator('.hl-str', { hasText: 'resize' }).click()
   const bar = page.getByRole('group', { name: 'Word ages' })
   await expect(bar).toContainText('resize written')
   await bar.getByRole('button', { name: 'Go there' }).click()
