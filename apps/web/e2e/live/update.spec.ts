@@ -20,7 +20,8 @@ test('writing survives an update, in the tab that switches and in one that does 
   await code(page).click()
   await page.keyboard.press('Control+End')
   await page.keyboard.type(', and just as it came')
-  await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update() })
+  // After a long rest, the first request can go into a connection that is closed already. Then it is asked again.
+  await expect(async () => { await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update() }) }).toPass({ timeout: 60_000 })
   const notice = page.getByRole('status').filter({ hasText: 'new version of TTE' })
   await expect(notice).toBeVisible({ timeout: 60_000 })
   await notice.getByRole('button', { name: 'Reload' }).click()

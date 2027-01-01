@@ -1,4 +1,5 @@
 // TTE, stage 7: running code, and finding where it broke.
+import { readdirSync, readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
 import { code as editor, newProject, openSample, saved, timeline } from './helpers.ts'
 
@@ -274,6 +275,23 @@ test('nothing is left from the run before', async ({ page }) => {
   await run(page)
   await expect(printed(page)).toHaveText(['0 []'])
 })
+
+// On the live site about 3 in 200 requests are never answered.
+for (const [what, file] of [['the frame', () => /assets\/box-/], ['the part that reads JavaScript', () => new RegExp(readdirSync('dist/assets').find((f) => f.endsWith('.js') && readFileSync(`dist/assets/${f}`, 'utf8').includes('JSXSelfClosingTag'))!)]] as const) {
+  test(`if ${what} never arrives, it says so, and Stop works`, async ({ page }) => {
+    test.setTimeout(60_000)
+    await page.route(file(), () => { /* never answered */ })
+    await withCode(page, "console.log('a')")
+    await run(page)
+    await expect(state(page)).toHaveText('Getting ready')
+    await out(page).getByRole('button', { name: 'Stop' }).click()
+    await expect(state(page)).toContainText('stopped')
+    await run(page)
+    await expect(out(page).getByRole('alert')).toContainText('could not be loaded', { timeout: 15_000 })
+    await expect(out(page).getByRole('button', { name: 'Run' })).toBeVisible()
+    await expect(page.locator('[data-run]')).toHaveCount(0)
+  })
+}
 
 test.describe('without a connection', () => {
   test.use({ serviceWorkers: 'allow' })

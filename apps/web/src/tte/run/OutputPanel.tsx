@@ -35,7 +35,7 @@ export function OutputPanel({ project, steps, output, search, running, shown, he
         {files.length > 0 && <label><span className="sr-only">File to run</span><select value={file ?? ''} onChange={(e) => onFile(Number(e.target.value))}>{files.map((f) => <option key={f.file} value={f.file}>{f.path}</option>)}</select></label>}
         {running ? <button type="button" className="b small" onClick={onStop}><Square size={12} />Stop</button> : <button type="button" className="b small" disabled={file === null} onClick={onRun}><Play size={12} />{shown === head ? 'Run' : 'Run this moment'}</button>}
         <p role="status">
-          {search && 'at' in search ? `Running ${when(search.at)}, try ${search.tried + 1}` : output && !result ? 'Running' : result ? `${output.path}, ${when(output.entry)}: ${output.trouble ? 'not started' : result.end === 'ok' ? `ended after ${ms(result.ms)}` : result.end === 'stopped' ? 'stopped' : result.end === 'slow' ? 'ended by TTE' : 'ended with an error'}` : ''}
+          {search && 'at' in search ? `Running ${when(search.at)}, try ${search.tried + 1}` : output && !result ? (output.begun ? 'Running' : 'Getting ready') : result ? `${output.path}, ${when(output.entry)}: ${output.trouble ? 'not started' : result.end === 'ok' ? `ended after ${ms(result.ms)}` : result.end === 'stopped' ? 'stopped' : result.end === 'slow' ? 'ended by TTE' : 'ended with an error'}` : ''}
         </p>
         <button type="button" className="ic" aria-label="Close the output" title="Close" onClick={onClose}><X size={15} /></button>
       </header>

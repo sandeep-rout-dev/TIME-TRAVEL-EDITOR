@@ -10,6 +10,8 @@ export interface Output {
   file: number
   path: string
   lines: Line[]
+  /** False while the parts that are needed to run code are loaded. */
+  begun: boolean
   /** Null while it runs. */
   result: Result | null
   /** The file of the error, if it is one of the project. */
@@ -32,19 +34,31 @@ export function mainFile(p: Project, entry: number, chosen: number | null, activ
 
 interface Done { result: Result; where: Run['where'] | null; /** False if the files could not even be put together. */ began: boolean }
 
+/** Some downloads are never answered, and the browser then waits for ever. */
+const LOADS = 10_000
+const inTime = <T>(what: Promise<T>, or: string) => {
+  let timer: ReturnType<typeof setTimeout>
+  return Promise.race([what, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(or)), LOADS) })]).finally(() => clearTimeout(timer))
+}
+
 /** Runs one file as the project was at an entry. */
-function begin(p: Project, entry: number, file: number, onLines?: (lines: Line[]) => void): Running & { done: Promise<Done> } {
+function begin(p: Project, entry: number, file: number, onLines?: (lines: Line[]) => void, onBegin: () => void = () => {}): Running & { done: Promise<Done> } {
   const files = new Map(p.files(entry).map((f) => [f.path, f.file]))
   const path = p.version(entry).tree.get(file)!.path
   let running: Running | null = null
   let stopped = false
-  const done = (async (): Promise<Done> => {
-    const { parser } = (await import('@codemirror/lang-javascript')).javascriptLanguage
+  const none: Done = { result: { end: 'stopped', ms: 0 }, where: null, began: false }
+  let giveUp = () => {}
+  const given = new Promise<Done>((ok) => { giveUp = () => ok(none) })
+  const work = async (): Promise<Done> => {
+    const { parser } = (await inTime(import('@codemirror/lang-javascript'), 'The part that reads JavaScript could not be loaded. Reload the page to try again')).javascriptLanguage
     const texts = new Map([...files].map(([name, f]) => [name, () => p.text(f, entry)]))
     const made = modulesOf(parser, texts, path)
-    if (stopped) return { result: { end: 'stopped', ms: 0 }, where: null, began: false }
     if ('problem' in made) return { result: { end: 'error', ms: 0, error: made.problem.message }, where: { file: files.get(made.problem.path)!, line: made.problem.line }, began: false }
+    await warm()
+    if (stopped) return none
     running = runModules(made.modules, onLines)
+    onBegin()
     const result = await running.result
     if (result.where && files.has(result.where.path)) return { result, where: { file: files.get(result.where.path)!, line: result.where.line }, began: true }
     // Not every browser says where the writing is wrong. Then the editor's own parser does, if it can.
@@ -57,8 +71,16 @@ function begin(p: Project, entry: number, file: number, onLines?: (lines: Line[]
       }
     }
     return { result, where: null, began: true }
-  })()
-  return { done, result: done.then((d) => d.result), stop: () => { stopped = true; running?.stop() } }
+  }
+  const done = Promise.race([work(), given])
+  return {
+    done, result: done.then((d) => d.result),
+    stop: () => {
+      stopped = true
+      if (running) running.stop()
+      else giveUp()
+    },
+  }
 }
 
 const asRun = (entry: number, file: number, { result, where }: Done): Run => {
@@ -90,7 +112,7 @@ export function useRun({ project, writable, save, changed }: { project: Project;
     setSearch(null)
     if (writable && entry === project.head.id) project.seal()
     const path = project.version(entry).tree.get(file)!.path
-    setOutput({ entry, file, path, lines: [], result: null, where: null, hint: null })
+    setOutput({ entry, file, path, lines: [], begun: false, result: null, where: null, hint: null })
     const change = (f: (o: Output) => Output) => { if (mine()) setOutput((o) => (o ? f(o) : o)) }
     await save().catch(() => { /* the page says so itself */ })
     if (!mine()) return
@@ -99,7 +121,7 @@ export function useRun({ project, writable, save, changed }: { project: Project;
       current.current = null
       return
     }
-    job = begin(project, entry, file, (lines) => change((o) => ({ ...o, lines: [...o.lines, ...lines] })))
+    job = begin(project, entry, file, (lines) => change((o) => ({ ...o, lines: [...o.lines, ...lines] })), () => change((o) => ({ ...o, begun: true })))
     try {
       const done = await job.done
       change((o) => ({ ...o, result: done.result, where: done.where, hint: done.result.error ? hintFor(done.result.error) : null }))
