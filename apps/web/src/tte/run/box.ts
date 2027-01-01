@@ -6,6 +6,8 @@
 import type { FromBox, Result, ToBox } from './protocol.ts'
 
 declare const __INSIDE__: string
+/** Milliseconds. */
+const START = 10_000
 
 addEventListener('message', (e: MessageEvent<ToBox>) => {
   const port = e.ports[0]
@@ -15,7 +17,7 @@ addEventListener('message', (e: MessageEvent<ToBox>) => {
   const url = URL.createObjectURL(new Blob([__INSIDE__], { type: 'text/javascript' }))
   const worker = new Worker(url)
   const inner = new MessageChannel()
-  const began = performance.now()
+  let began = performance.now()
   let over = false
   let cut = false
   const end = (result: Result) => {
@@ -28,11 +30,17 @@ addEventListener('message', (e: MessageEvent<ToBox>) => {
     post({ result: cut ? { ...result, cut } : result })
   }
   const after = () => performance.now() - began
-  const timer = setTimeout(() => end({ end: 'slow', ms: after() }), limit)
+  const tooLong = () => end({ end: 'slow', ms: after() })
+  // The worker itself can take a while to start on a busy computer. That is not the fault of the code.
+  let timer = setTimeout(tooLong, limit + START)
   port.onmessage = (m: MessageEvent<ToBox>) => { if ('stop' in m.data) end({ end: 'stopped', ms: after() }) }
   inner.port1.onmessage = (m: MessageEvent<FromBox>) => {
     if (over) return
-    if ('lines' in m.data) {
+    if ('began' in m.data) {
+      clearTimeout(timer)
+      began = performance.now()
+      timer = setTimeout(tooLong, limit)
+    } else if ('lines' in m.data) {
       cut ||= m.data.cut === true
       post({ lines: m.data.lines })
     }

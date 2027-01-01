@@ -20,7 +20,7 @@ test('dark unless something else is chosen, and the choice holds from the first 
   await expect.poll(theme).toBe('light')
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect.poll(theme).toBe('dark')
-  await page.getByRole('button', { name: 'Light', exact: true }).click()
+  await page.getByRole('button', { name: 'Arctic Light', exact: true }).click()
   // Stop before the app's own script runs: the first paint must already be light.
   await page.route('**/*.js', (r) => r.abort())
   for (const path of ['/app', '/']) {

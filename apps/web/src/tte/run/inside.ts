@@ -137,6 +137,7 @@ async function start(modules: readonly Module[], send: (m: FromBox) => void): Pr
   }
 
   began = clock()
+  send({ began: true })
   try {
     await import(/* @vite-ignore */ urls.at(-1)!)
     loaded = true

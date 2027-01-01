@@ -18,7 +18,7 @@ export interface Result {
   cut?: boolean
 }
 
-export type FromBox = { ready: true } | { lines: Line[]; /** What came after them is left out. */ cut?: boolean } | { result: Result }
+export type FromBox = { ready: true } | { began: true } | { lines: Line[]; /** What came after them is left out. */ cut?: boolean } | { result: Result }
 export type ToBox = { job: Job } | { stop: true }
 
 export const LIMIT = 5000
