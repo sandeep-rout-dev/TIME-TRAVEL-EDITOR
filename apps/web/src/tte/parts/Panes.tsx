@@ -93,20 +93,20 @@ function Code({ workspace, project, index, empty }: { workspace: Workspace; proj
 }
 
 /** An edge that can be dragged, or moved with the arrow keys. */
-export function Grip({ label, value, limits: [least, most], step, onChange, read, left }: {
-  /** The edge is on the left of what it resizes. */ left?: boolean; label: string; value: number; limits: readonly [number, number]; step: number; onChange(v: number): void; /** The value for a place on the screen. */ read(x: number): number
+export function Grip({ label, value, limits: [least, most], step, onChange, read, left, row }: {
+  /** The edge is on the left of what it resizes. */ left?: boolean; /** The edge is above, and moves up and down. */ row?: boolean; label: string; value: number; limits: readonly [number, number]; step: number; onChange(v: number): void; /** The value for a place on the screen. */ read(x: number): number
 }) {
   const dragging = useRef(false)
   const set = (v: number) => onChange(Math.round(Math.min(most, Math.max(least, v))))
   return (
     <div
-      role="separator" aria-label={label} aria-orientation="vertical" aria-valuenow={value} aria-valuemin={least} aria-valuemax={most} tabIndex={0} className={`grip col ${left ? 'left' : ''}`}
+      role="separator" aria-label={label} aria-orientation={row ? 'horizontal' : 'vertical'} aria-valuenow={value} aria-valuemin={least} aria-valuemax={most} tabIndex={0} className={`grip ${row ? 'rows' : 'col'} ${left ? 'left' : ''}`}
       onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); dragging.current = true }}
-      onPointerMove={(e) => { if (dragging.current) set(read(e.clientX)) }}
+      onPointerMove={(e) => { if (dragging.current) set(read(row ? e.clientY : e.clientX)) }}
       onPointerUp={() => { dragging.current = false }}
       onPointerCancel={() => { dragging.current = false }}
       onKeyDown={(e) => {
-        const by = { ArrowLeft: -step, ArrowRight: step }[e.key]
+        const by = (row ? { ArrowUp: -step, ArrowDown: step } : { ArrowLeft: -step, ArrowRight: step } as Record<string, number>)[e.key as 'ArrowUp']
         if (by === undefined) return
         e.preventDefault()
         set(value + by)

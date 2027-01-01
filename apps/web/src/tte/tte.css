@@ -412,6 +412,30 @@ kbd { font: 400 11px var(--font-mono); color: var(--mute); }
 .cm-hand { display: inline-block; width: 0; height: 1.15em; margin-right: -2px; border-left: 2px solid var(--time); vertical-align: text-bottom; animation: hand 900ms ease-out; }
 @keyframes hand { from { box-shadow: 0 0 0 5px color-mix(in srgb, var(--time) 45%, transparent); } }
 
+/* ---------------------------------------------------------------- running code */
+.run { border-color: var(--btn); background: var(--btn); color: #fff; }
+.run:hover:not(:disabled) { border-color: var(--btn2); background: var(--btn2); }
+.grip.rows { top: -3px; right: 0; left: 0; height: 5px; cursor: row-resize; }
+.out { position: relative; display: flex; flex: none; flex-direction: column; max-height: 60%; border-top: 1px solid var(--line); background: var(--bg); }
+.out > header { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 16px; }
+.out h2 { font-weight: 500; }
+.out select { max-width: 220px; height: 28px; padding: 0 6px; border: 1px solid var(--ctl); border-radius: 5px; background: var(--bg); color: var(--ink); font: 400 12px var(--font-mono); }
+.out option { background: var(--up); color: var(--ink); }
+.out > header p { overflow: hidden; margin-right: auto; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }
+.printed { flex: 1; min-height: 0; overflow: auto; padding: 4px 0 12px; outline-offset: -2px; }
+.printed pre { padding: 1px 16px; font: 400 calc(var(--code-size, 14px) - 1px)/1.6 var(--font-mono); overflow-wrap: anywhere; white-space: pre-wrap; }
+.printed .warn { background: var(--heat-2); }
+.printed .error { background: var(--delb); }
+.printed .debug { color: var(--mute); }
+.printed .quiet { padding: 4px 16px; color: var(--soft); }
+.wrong, .found { margin: 6px 16px; padding: 8px 12px; border-left: 3px solid var(--del); background: var(--delb); }
+.wrong pre { padding: 0; }
+.wrong > button { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.wrong p, .found p { margin-top: 6px; }
+.found { border-color: var(--time); background: var(--timeb); }
+.found p:last-child:not(:first-child) { display: flex; flex-wrap: wrap; gap: 6px; }
+.found b { font-weight: 500; }
+
 /* ---------------------------------------------------------------- the Studio */
 .studio .top { padding-left: 8px; gap: 12px; }
 .studio .mid { grid-column: 1 / 4; }
@@ -683,4 +707,11 @@ kbd { font: 400 11px var(--font-mono); color: var(--mute); }
   .dnabody aside { border-top: 1px solid var(--line); border-left: 0; }
   .tiles { grid-template-columns: 1fr 1fr; }
   .stats { padding: 16px 16px 40px; }
+  .out > header { height: 52px; }
+  .out > header .b, .out select { height: 44px; }
+  .out > header p { display: none; }
+  .out select { min-width: 0; font-size: 16px; }
+  .run { width: 44px; height: 44px; padding: 0; }
+  .run span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .wrong > button, .wrong .b, .found .b { min-height: 44px; }
 }

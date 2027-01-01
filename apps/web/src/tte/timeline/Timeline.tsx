@@ -19,13 +19,15 @@ export interface Tag { entry: number; text: string }
  * The project's history, drawn. It only asks to see moments (`onLook`); going there is
  * decided elsewhere. `shown` is on screen, `head` is where work goes on.
  */
-export function Timeline({ project, steps, shown, head, file, only, onOnly, onLook, onLive, tags, actions, playing, onPlay, speed, onSpeed }: {
+export function Timeline({ project, steps, shown, head, file, only, onOnly, onLook, onLive, tags, runs, actions, playing, onPlay, speed, onSpeed }: {
   project: Project; steps: Steps; shown: number; head: number
   /** The file in the editor, for the filter. */
   file: { file: number; name: string } | null
   only: number | null; onOnly(file: number | null): void
   onLook(entry: number): void; onLive(): void
   tags?: readonly Tag[] | undefined
+  /** Whether the code of an entry ended without an error when it was last run. */
+  runs?: ReadonlyMap<number, boolean> | undefined
   actions?: ReactNode
   playing: 0 | 1 | -1; onPlay(direction: 0 | 1 | -1): void
   speed: number; onSpeed(): void
@@ -181,7 +183,7 @@ export function Timeline({ project, steps, shown, head, file, only, onOnly, onLo
           onScroll={(e) => { const at = Math.floor(e.currentTarget.scrollLeft / MARGIN) * MARGIN; setHover(null); if (at !== from) setFrom(at) }}
         >
           <div style={{ width: placed.width, height: full, position: 'relative' }}>
-            {width > 0 && <Track placed={placed} project={project} height={full} from={from - MARGIN} to={from + width + 2 * MARGIN} only={only} />}
+            {width > 0 && <Track placed={placed} project={project} height={full} from={from - MARGIN} to={from + width + 2 * MARGIN} only={only} runs={runs} />}
             <svg className="top-layer" width={placed.width} height={full} aria-hidden="true">
               <Way placed={placed} project={project} shown={shown} />
               {tags?.map((t) => <g key={t.text} transform={`translate(${placed.xOf(t.entry)} ${TOP + placed.lines.find((l) => l.id === project.lineOf(t.entry))!.row * ROW})`}><circle r={9} fill="var(--time)" /><text className="tag" textAnchor="middle" y={4}>{t.text}</text></g>)}
@@ -194,7 +196,7 @@ export function Timeline({ project, steps, shown, head, file, only, onOnly, onLo
             </svg>
           </div>
         </div>
-        {hover && <Card project={project} steps={steps} entry={hover.entry} x={Math.max(130, Math.min(width - 130, hover.x))} />}
+        {hover && <Card project={project} steps={steps} entry={hover.entry} ran={runs?.get(hover.entry)} x={Math.max(130, Math.min(width - 130, hover.x))} />}
       </div>
     </section>
   )
@@ -204,7 +206,7 @@ export function Count({ plus, minus }: { plus: number; minus: number }) {
   return <span className="num">{plus > 0 && <i><span className="sr-only">added </span>+{plus}</i>}{minus > 0 && <u><span className="sr-only">removed </span>−{minus}</u>}</span>
 }
 
-function Card({ project, steps, entry, x }: { project: Project; steps: Steps; entry: number; x: number }) {
+function Card({ project, steps, entry, x, ran }: { project: Project; steps: Steps; entry: number; x: number; ran: boolean | undefined }) {
   const g = steps.of(entry)
   const { plus, minus } = steps.lines(g)
   const name = project.version(g.last).label
@@ -214,6 +216,7 @@ function Card({ project, steps, entry, x }: { project: Project; steps: Steps; en
       <span>{describe(project, g)}</span>
       {name && <span className="snap">{name}</span>}
       {g.steps > 1 && <small>{g.steps} steps</small>}
+      {ran !== undefined && <small>{ran ? 'Ran without an error' : 'Ran with an error'}</small>}
     </div>
   )
 }
@@ -222,10 +225,11 @@ const y = (row: number) => TOP + row * ROW
 const curve = (x0: number, r0: number, x1: number, r1: number) => `M${x0} ${y(r0)}C${x0 + 18} ${y(r0)} ${x0 + 8} ${y(r1)} ${Math.max(x0 + 26, x1 - 4)} ${y(r1)}H${x1}`
 
 /** Lines, points and times. Drawn again only when the history, the zoom or the visible part changes. */
-const Track = memo(function Track({ placed, project, height, from, to, only }: { placed: Placed; project: Project; height: number; from: number; to: number; only: number | null }) {
+const Track = memo(function Track({ placed, project, height, from, to, only, runs }: { placed: Placed; project: Project; height: number; from: number; to: number; only: number | null; runs: ReadonlyMap<number, boolean> | undefined }) {
   const seen = (x: number) => x >= from && x <= to
   return (
     <svg width={placed.width} height={height} aria-hidden="true">
+      {[...runs ?? []].map(([entry, ok]) => { const x = placed.xOf(entry); return seen(x) && <Ran key={`run ${entry}`} x={x + 9} y={y(rowOf(placed, project.lineOf(entry))) - 10} ok={ok} /> })}
       {ticks(placed).filter((t) => seen(t.x)).map((t) => <g key={t.x}><path d={`M${t.x} 26V${height - FOOT + 4}`} stroke="var(--line)" /><text x={t.x} y={height - 7} textAnchor="middle">{t.text}</text></g>)}
       {placed.lines.map((l) => {
         const fork = l.fork === null ? null : placed.lines.find((k) => k.id === placed.parentLine.get(l.id))!
@@ -254,6 +258,11 @@ const Track = memo(function Track({ placed, project, height, from, to, only }: {
     </svg>
   )
 })
+
+const rowOf = (l: Placed, line: number) => l.lines.find((k) => k.id === line)?.row ?? 0
+
+/** A tick or a cross beside a moment that was run. */
+const Ran = ({ x, y, ok }: { x: number; y: number; ok: boolean }) => <path data-run={ok ? 'good' : 'bad'} d={ok ? `M${x - 4} ${y}l3 3 5-6` : `M${x - 3} ${y - 3}l6 6M${x + 3} ${y - 3}l-6 6`} fill="none" stroke={ok ? 'var(--add)' : 'var(--del)'} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
 
 /** The way from the start to the shown moment, in full colour. */
 function Way({ placed, project, shown }: { placed: Placed; project: Project; shown: number }) {

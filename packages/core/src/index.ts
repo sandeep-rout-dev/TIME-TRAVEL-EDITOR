@@ -28,6 +28,8 @@ export type { EntryRecord, FileReport, ProjectBatch, ProjectSnapshot, ProjectRep
 export { projectInfo, ProjectStore } from './persist/project-store.ts'
 export type { ProjectInfo, ProjectMeta, ProjectSaveStats } from './persist/project-store.ts'
 export { lineChanges, lineDiff, lineOfOffset, lineStarts } from './lines.ts'
+export { BreakSearch, MOST_RUNS } from './runs.ts'
+export type { Run } from './runs.ts'
 export { LineStory } from './story.ts'
 export type { GoneBlock, StoryLine, StoryPicture, StoryPoint } from './story.ts'
 export { groupSteps } from './steps.ts'

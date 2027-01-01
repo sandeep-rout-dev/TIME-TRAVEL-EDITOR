@@ -1,6 +1,6 @@
 import { openSearchPanel } from '@codemirror/search'
-import { exportProject, type FileForm, gzip } from '@rootline/core'
-import { Clapperboard, Code2, Columns2, Diamond, Diff, Ellipsis, Files, GitMerge, History as Past, PanelLeft, PanelRight, Search, Settings as Gear, Square } from 'lucide-react'
+import { exportProject, type FileForm, gzip, lineStarts } from '@rootline/core'
+import { Clapperboard, Code2, Columns2, Diamond, Diff, Ellipsis, Files, GitMerge, History as Past, PanelLeft, PanelRight, Play, Search, Settings as Gear, Square } from 'lucide-react'
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'wouter'
 import { download, outside, plural } from '../../ui/files.ts'
@@ -30,6 +30,8 @@ import { Mark } from '../parts/Logo.tsx'
 import { NameDialog } from '../parts/NameDialog.tsx'
 import { Grip, Panes, pathOf } from '../parts/Panes.tsx'
 import { SettingsDialog } from '../parts/SettingsDialog.tsx'
+import { OutputPanel } from '../run/OutputPanel.tsx'
+import { mainFile, useRun, useWarm } from '../run/useRun.ts'
 import { Moments } from '../studio/Moments.tsx'
 import { StudioBar, studioView } from '../studio/StudioBar.tsx'
 import { LAYERS } from '../editor/layers.ts'
@@ -134,6 +136,13 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
   const stopPlaying = () => player.play(0)
   /** The end of the branch on screen. */
   const tip = useMemo(() => (project.lineOf(shown) === project.lineOf(head) || project.isAncestor(shown, head) ? head : tipOf(project, project.lineOf(shown))), [project, history, shown, head])
+  const [mainChoice, chooseMain] = useState<number | null>(null)
+  const [outOpen, setOutOpen] = useState(false)
+  const runner = useRun({ project, writable, save: () => session.flush(), changed: () => session.changed() })
+  const main = useMemo(() => (open ? mainFile(project, shown, mainChoice, active) : null), [project, history, open, shown, mainChoice, active])
+  useWarm(main !== null)
+  /** For each entry that was run, how it ended the last time. */
+  const ran = useMemo(() => new Map(project.runs.map((r) => [r.entry, r.ok])), [project, history])
   const badges = useMemo(() => {
     if (!viewing || viewing.since === null) return null
     return new Map(project.compare(viewing.since, viewing.entry).map((c) => [c.file, !c.before ? 'new' : c.before.path !== c.after?.path ? 'renamed' : 'changed']))
@@ -265,6 +274,25 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
     setUnfinished(halfMerged)
     return () => setUnfinished(false)
   }, [halfMerged])
+  const runNow = (file = main) => {
+    stopPlaying()
+    setOutOpen(true)
+    toEditor()
+    if (file !== null) void runner.run(shown, file)
+  }
+  /** Shows a line as it was at an entry. */
+  const goToLine = (entry: number, file: number, line: number) => {
+    stopPlaying()
+    setMode('write')
+    setPhoneView('code')
+    look(entry)
+    const text = project.text(file, entry)
+    const from = lineStarts(text)[line - 1]
+    if (from === undefined) return
+    const end = text.indexOf('\n', from)
+    workspace.goTo(file, from, end === -1 ? text.length : end)
+    workspace.focus()
+  }
   const showHit = (h: TimeHit) => {
     workspace.show(h.entry, steps.since(h.entry))
     if (h.place && project.version(h.entry).tree.get(h.file)) {
@@ -309,6 +337,9 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
     { id: 'compare', title: mode === 'compare' ? 'Stop comparing' : 'Compare moments', keys: KEYS.compare, enabled: () => open, run: () => (mode === 'compare' ? setMode('write') : compare()) },
     { id: 'merge', title: 'Merge a branch', enabled: () => writable, run: () => merge() },
     { id: 'line', title: 'Rename this branch', enabled: () => writable, run: () => ask({ what: 'line', line: project.lineOf(at) }) },
+    { id: 'run', title: runner.running ? 'Stop running' : viewing ? 'Run this moment' : 'Run', keys: KEYS.run, enabled: () => open && (runner.running || main !== null), run: () => (runner.running ? runner.stop() : runNow()) },
+    { id: 'runfile', title: 'Run this file', enabled: () => open && active !== null && mainFile(project, shown, active, null) === active, run: () => { chooseMain(active); runNow(active) } },
+    { id: 'output', title: outOpen ? 'Hide the output' : 'Show the output', enabled: () => open, run: () => { toEditor(); setOutOpen(!outOpen) } },
     { id: 'studio', title: studio ? 'Back to the editor' : 'Open the Studio', keys: KEYS.studio, enabled: () => open, run: () => (studio ? leaveStudio() : enterStudio()) },
     ...LAYERS.filter(([k]) => k !== 'none').map(([k, text]): Command => ({ id: k, title: layer === k ? `Hide: ${text}` : `Show: ${text}`, enabled: () => open && active !== null, run: () => layered(layer === k ? 'none' : k) })),
     { id: 'history', title: infoOpen ? 'Hide the history panel' : 'Show the history panel', keys: KEYS.history, enabled: () => true, run: () => showInfo(!infoOpen) },
@@ -399,10 +430,11 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
         <Title key={title} title={title} disabled={!writable} onRename={(t) => session.rename(t)} />
         {active !== null && <span className="crumb" aria-hidden="true">/ {pathOf(project, active, shown)}</span>}
         <button type="button" className="finder" onClick={() => setFinder(true)}><Search size={14} /><span>Files and commands</span><kbd aria-hidden="true">{keysFor(KEYS.finder)}</kbd></button>
+        {main !== null && <Tip text={`${runner.running ? 'Stop' : viewing ? 'Run the code of this moment' : `Run ${pathOf(project, main, shown)}`} (${keysFor(KEYS.run)})`}><button type="button" className="b small run" onClick={run('run')}>{runner.running ? <Square size={12} /> : <Play size={13} />}<span>{runner.running ? 'Stop' : 'Run'}</span></button></Tip>}
         <Tip text={`${sideOpen ? 'Hide' : 'Show'} the side panel (${keysFor(KEYS.side)})`}><button type="button" className="ic wide" aria-label="Side panel" aria-pressed={sideOpen} onClick={run('side')}><PanelLeft size={17} /></button></Tip>
         <Tip text={`${infoOpen ? 'Hide' : 'Show'} the history panel (${keysFor(KEYS.history)})`}><button type="button" className="ic wide" aria-label="History panel" aria-pressed={infoOpen} onClick={run('history')}><PanelRight size={17} /></button></Tip>
         <Menu trigger={<button type="button" className="ic" aria-label="More" title="More" disabled={!open}><Ellipsis size={18} /></button>}>
-          {['undo', 'redo', 'create', 'add', 'find', 'close', 'compare', 'merge', 'snapshot', 'studio', 'one', 'zip', 'file', 'settings', 'projects'].map(item)}
+          {['undo', 'redo', 'create', 'add', 'find', 'close', 'compare', 'merge', 'snapshot', 'run', 'studio', 'one', 'zip', 'file', 'settings', 'projects'].map(item)}
           {view.aside > 0 && <MenuItem onSelect={() => void saveAside()}>Download what was set aside as damaged</MenuItem>}
         </Menu>
       </header>}
@@ -485,6 +517,14 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
         actions={<><LayerMenu layer={layer} disabled={active === null} onLayer={layered} />{!studio && <Tip text={`${split ? 'Close the second editor' : 'Split the editor'} (${keysFor(KEYS.split)})`}><button type="button" className="ic wide m-0.5" aria-label={split ? 'Close the second editor' : 'Split the editor'} disabled={active === null} onClick={run('split')}>{split ? <Square size={15} /> : <Columns2 size={16} />}</button></Tip>}</>}
       />
       </div>
+      {outOpen && open && !studio && (
+        <OutputPanel
+          project={project} steps={steps} output={runner.output} search={runner.search} running={runner.running} shown={shown} head={head} file={main} writable={writable}
+          onFile={chooseMain} onRun={() => runNow()} onStop={runner.stop} onFind={() => { const o = runner.output!; void runner.find(steps, o.entry, o.file) }}
+          onPlace={goToLine} onLook={lookNow} onRestore={(entry) => restore(entry)} onClose={() => { runner.stop(); setOutOpen(false) }}
+          onCompare={(a, b) => { stopPlaying(); workspace.live(); setEnds({ a, b, active: 'a' }); setMode('compare') }}
+        />
+      )}
       </main>
       {studio === 'replay' && wide && open && <aside className="info moments" aria-label="Moments"><Moments project={project} steps={steps} tip={tip} shown={shown} onLook={browse} /></aside>}
       {infoOpen && open && !studio && (
@@ -503,6 +543,7 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
           project={project} steps={steps} shown={at} head={head} onLook={move} onLive={() => (mode === 'compare' ? move(head) : goLive(false))}
           file={active === null ? null : { file: active, name: pathOf(project, active, shown).split('/').at(-1)! }} only={only} onOnly={setOnly}
           playing={player.playing} onPlay={player.play} speed={player.speed} onSpeed={player.faster}
+          runs={ran}
           tags={mode === 'compare' ? [{ entry: ends.a, text: 'A' }, { entry: ends.b, text: 'B' }] : undefined}
           actions={<Tip text={`${viewing ? 'Name this moment' : 'Take a snapshot'} (${keysFor(KEYS.snapshot)})`}><button type="button" className="ic" aria-label="Take a snapshot" disabled={!writable} onClick={run('snapshot')}><Diamond size={15} /></button></Tip>}
         />

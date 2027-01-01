@@ -10,6 +10,7 @@
  */
 import { type History } from '../history.ts'
 import { type FileForm, Project, type ProjectOptions } from '../project.ts'
+import type { Run } from '../runs.ts'
 import { CorruptDocumentError, importHistory, type NodeRecord } from './codec.ts'
 import { done, finished, openDatabase, range } from './db.ts'
 import { exportProject, importProject, isProjectFile, loadProject, type LoadedProject, type ProjectBatch, type ProjectReport, type ProjectSnapshot, ProjectWriter, type StoredFile } from './project-codec.ts'
@@ -29,6 +30,8 @@ export interface ProjectMeta {
   lineNames: [number, string][]
   /** Missing in projects saved before files had forms. */
   forms?: [number, FileForm][]
+  /** Missing in projects saved before runs were recorded. */
+  runs?: Run[]
 }
 
 export interface ProjectSaveStats {
@@ -135,7 +138,7 @@ export class ProjectStore {
     const meta = get.result
     if (!meta) return this.loadOld(id, options)
     const files = parts.map(({ row, nodes, packs, versions }): StoredFile => ({ ...row, nodes: [...nodes.result, ...unpacked(packs.result)], versions: versions.result }))
-    const loaded = loadProject({ files, entries: entries.result, head: meta.head, lineNames: meta.lineNames, forms: meta.forms }, options)
+    const loaded = loadProject({ files, entries: entries.result, head: meta.head, lineNames: meta.lineNames, forms: meta.forms, runs: meta.runs }, options)
     const { project, writer, report } = loaded
     const docs = new Map(parts.map(({ row }) => [row.id, row.doc]))
     if (report.dropped > 0 || report.files.length > 0) await this.setAside(meta, loaded, files, entries.result, docs)
@@ -186,7 +189,7 @@ export class ProjectStore {
     }
     const projects = tx.objectStore('projects')
     const get = projects.get(id) as IDBRequest<ProjectMeta | undefined>
-    get.onsuccess = () => { if (get.result) projects.put({ ...get.result, ...projectInfo(project), head: project.head.id, lineNames: [...project.lineNames], forms: [...project.fileForms] }) }
+    get.onsuccess = () => { if (get.result) projects.put({ ...get.result, ...projectInfo(project), head: project.head.id, lineNames: [...project.lineNames], forms: [...project.fileForms], runs: [...project.runs] }) }
     await ok
   }
 
@@ -232,7 +235,7 @@ export class ProjectStore {
       }
       for (const e of batch.entries) tx.objectStore('entries').put({ project: id, ...e })
       const { entries, files, paths } = info
-      tx.objectStore('projects').put({ id, title, createdAt, updatedAt: this.now(), head: batch.head, entries, files, paths, lineNames: batch.lineNames, forms: batch.forms } satisfies ProjectMeta)
+      tx.objectStore('projects').put({ id, title, createdAt, updatedAt: this.now(), head: batch.head, entries, files, paths, lineNames: batch.lineNames, forms: batch.forms, runs: batch.runs } satisfies ProjectMeta)
       if (converting) tx.objectStore('docs').delete(id)
     })
     if (created) put(created)

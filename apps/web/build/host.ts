@@ -21,6 +21,21 @@ const POLICY = [
   "frame-ancestors 'none'",
 ].join('; ')
 
+/**
+ * For the frame that runs the user's code: it may run anything and reach nothing. The sandbox
+ * counts even if somebody opens its address by itself.
+ */
+const BOX_POLICY = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline' 'unsafe-eval' blob:",
+  'worker-src blob:',
+  "connect-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'self'",
+  'sandbox allow-scripts',
+].join('; ')
+
 const KEPT = 'public, max-age=31536000, immutable'
 /** Asked for anew each time. This is also what Vercel does without being told. */
 const FRESH = 'public, max-age=0, must-revalidate'
@@ -41,11 +56,13 @@ export const HOST = {
     {
       source: '/(.*)',
       headers: [
-        { key: 'Content-Security-Policy', value: POLICY },
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       ],
     },
+    // Apart from each other: two policies for one page would both count.
+    { source: '/((?!assets/box-).*)', headers: [{ key: 'Content-Security-Policy', value: POLICY }] },
+    { source: '/assets/box-(.*)', headers: [{ key: 'Content-Security-Policy', value: BOX_POLICY }] },
     { source: '/assets/(.*)', headers: [{ key: 'Cache-Control', value: KEPT }] },
     { source: '/sw.js', headers: [{ key: 'Cache-Control', value: FRESH }] },
   ],

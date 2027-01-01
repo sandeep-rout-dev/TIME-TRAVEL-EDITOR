@@ -29,6 +29,7 @@ export const KEYS = {
   compare: { pc: 'Alt C', mac: 'Ctrl C' },
   history: { pc: 'Alt H', mac: 'Ctrl H' },
   timeline: { pc: 'Alt M', mac: 'Ctrl M' },
+  run: { pc: 'Ctrl Enter', mac: '⌘ Enter' },
   studio: { pc: 'Alt S', mac: 'Ctrl S' },
 } satisfies Record<string, Keys>
 

@@ -1,0 +1,152 @@
+import { BreakSearch, type Project, type Run } from '@rootline/core'
+import { useEffect, useRef, useState } from 'react'
+import type { Steps } from '../timeline/steps.ts'
+import { canRun, hintFor, modulesOf, syntaxAt } from './modules.ts'
+import { LIMIT, type Line, type Result } from './protocol.ts'
+import { runModules, type Running, warm } from './runner.ts'
+
+export interface Output {
+  entry: number
+  file: number
+  path: string
+  lines: Line[]
+  /** Null while it runs. */
+  result: Result | null
+  /** The file of the error, if it is one of the project. */
+  where: Run['where'] | null
+  hint: string | null
+  /** The code was never started. */
+  trouble?: string
+}
+
+/** What the search for the break is doing, or has found. */
+export type Search = { tried: number; at: number } | { good: number; bad: number; file: number } | 'never' | { trouble: string }
+
+/** The file to run: the one that was chosen, or where a program usually starts. */
+export function mainFile(p: Project, entry: number, chosen: number | null, active: number | null): number | null {
+  const all = p.files(entry).filter((f) => canRun(f.path))
+  const has = (file: number | null) => (all.some((f) => f.file === file) ? file : null)
+  return has(chosen) ?? all.find((f) => /(^|\/)(index|main|app)\.m?js$/i.test(f.path))?.file ?? has(active) ?? all[0]?.file ?? null
+}
+
+interface Done { result: Result; where: Run['where'] | null }
+
+/** Runs one file as the project was at an entry. */
+function begin(p: Project, entry: number, file: number, onLines?: (lines: Line[]) => void): Running & { done: Promise<Done> } {
+  const files = new Map(p.files(entry).map((f) => [f.path, f.file]))
+  const path = p.version(entry).tree.get(file)!.path
+  let running: Running | null = null
+  let stopped = false
+  const done = (async (): Promise<Done> => {
+    const { parser } = (await import('@codemirror/lang-javascript')).javascriptLanguage
+    const texts = new Map([...files].map(([name, f]) => [name, () => p.text(f, entry)]))
+    const made = modulesOf(parser, texts, path)
+    if (stopped) return { result: { end: 'stopped', ms: 0 }, where: null }
+    if ('problem' in made) return { result: { end: 'error', ms: 0, error: made.problem.message }, where: { file: files.get(made.problem.path)!, line: made.problem.line } }
+    running = runModules(made.modules, onLines)
+    const result = await running.result
+    if (result.where && files.has(result.where.path)) return { result, where: { file: files.get(result.where.path)!, line: result.where.line } }
+    // Not every browser says where the writing is wrong. Then the editor's own parser does, if it can.
+    if (result.error?.startsWith('SyntaxError')) {
+      for (const m of made.modules) {
+        const line = m.path.endsWith('.json') ? null : syntaxAt(parser, texts.get(m.path)!())
+        if (line !== null) return { result, where: { file: files.get(m.path)!, line } }
+      }
+    }
+    return { result, where: null }
+  })()
+  return { done, result: done.then((d) => d.result), stop: () => { stopped = true; running?.stop() } }
+}
+
+const asRun = (entry: number, file: number, { result, where }: Done): Run => {
+  const error = result.end === 'slow' ? `It did not end within ${LIMIT / 1000} seconds` : result.error
+  return { entry, file, at: Date.now(), ms: result.ms, ok: result.end === 'ok', ...(error !== undefined && { error }), ...(where && { where }) }
+}
+
+export function useRun({ project, writable, save, changed }: { project: Project; writable: boolean; /** Before code is run, in case it takes the tab down with it. */ save(): Promise<unknown>; changed(): void }) {
+  const [output, setOutput] = useState<Output | null>(null)
+  const [search, setSearch] = useState<Search | null>(null)
+  const current = useRef<{ stop(): void } | null>(null)
+  useEffect(() => () => current.current?.stop(), [project])
+
+  const record = (run: Run) => {
+    if (!writable) return
+    project.addRun(run)
+    changed()
+  }
+  const stop = () => current.current?.stop()
+
+  const run = async (entry: number, file: number) => {
+    stop()
+    setSearch(null)
+    if (writable && entry === project.head.id) project.seal()
+    const path = project.version(entry).tree.get(file)!.path
+    let mine = true
+    setOutput({ entry, file, path, lines: [], result: null, where: null, hint: null })
+    const change = (f: (o: Output) => Output) => setOutput((o) => (mine && o ? f(o) : o))
+    let job: ReturnType<typeof begin> | null = null
+    const me = { stop: () => { job?.stop(); if (!job) mine = false } }
+    current.current = me
+    await save().catch(() => { /* the page says so itself */ })
+    if (!mine) return setOutput(null)
+    job = begin(project, entry, file, (lines) => change((o) => ({ ...o, lines: [...o.lines, ...lines] })))
+    try {
+      const done = await job.done
+      change((o) => ({ ...o, result: done.result, where: done.where, hint: done.result.error ? hintFor(done.result.error) : null }))
+      if (done.result.end !== 'stopped') record(asRun(entry, file, done))
+    } catch (e) {
+      change((o) => ({ ...o, result: { end: 'error', ms: 0 }, trouble: e instanceof Error ? e.message : String(e) }))
+    }
+    if (current.current === me) current.current = null
+  }
+
+  /** Runs earlier moments until two neighbours are found of which one worked and the next did not. */
+  const find = async (steps: Steps, entry: number, file: number) => {
+    stop()
+    const points: number[] = []
+    for (let id: number | null = entry; id !== null; id = steps.since(id)) {
+      const path = project.version(id).tree.get(file)?.path
+      if (path === undefined || !canRun(path)) break // before this there was nothing to run
+      points.push(id)
+    }
+    points.reverse()
+    const place = new Map(points.map((id, i) => [id, i]))
+    const known = new Map<number, boolean>()
+    for (const r of project.runs) if (r.file === file && place.has(r.entry)) known.set(place.get(r.entry)!, r.ok)
+    const s = new BreakSearch(points.length, known)
+    let go = true
+    let job: ReturnType<typeof begin> | null = null
+    const me = { stop: () => { go = false; job?.stop(); setSearch(null) } }
+    current.current = me
+    let tried = 0
+    try {
+      for (let i = s.next(); i !== null; i = s.next()) {
+        setSearch({ tried: tried++, at: points[i]! })
+        job = begin(project, points[i]!, file)
+        const done = await job.done
+        if (!go) return
+        record(asRun(points[i]!, file, done))
+        s.tell(i, done.result.end === 'ok')
+      }
+      if (go) setSearch(s.found === 'never' ? 'never' : { good: points[s.found!.good]!, bad: points[s.found!.bad]!, file })
+    } catch (e) {
+      if (go) setSearch({ trouble: e instanceof Error ? e.message : String(e) })
+    }
+    if (current.current === me) current.current = null
+  }
+
+  return {
+    output, search, run, find, stop,
+    clear: () => { stop(); setOutput(null); setSearch(null) },
+    running: (output !== null && output.result === null) || (search !== null && typeof search === 'object' && 'tried' in search),
+  }
+}
+
+/** Loads what is needed to run code while nothing else is going on, so that it is also there without a connection. */
+export function useWarm(on: boolean): void {
+  useEffect(() => {
+    if (!on) return
+    const t = setTimeout(() => { warm().catch(() => { /* tried again when it is needed */ }) }, 2000)
+    return () => clearTimeout(t)
+  }, [on])
+}

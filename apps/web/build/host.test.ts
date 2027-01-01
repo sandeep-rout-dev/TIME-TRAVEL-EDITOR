@@ -32,6 +32,13 @@ test('pages may connect only to their own address, and may not be framed', () =>
   expect(headersFor('/app/some-id')).toMatchObject({ 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' })
 })
 
+test('the frame that runs code can reach nothing, and no other page gets its policy', () => {
+  const box = headersFor('/assets/box-1a2b')
+  expect(box['content-security-policy']).toMatch(/default-src 'none'.*connect-src 'none'.*frame-ancestors 'self'.*sandbox allow-scripts$/)
+  expect(box['cache-control']).toContain('immutable') // it is not in the offline copy of every browser
+  for (const p of ['/', '/app', '/app/assets/box-1', '/assets/a.js', '/docs', '/nowhere']) expect(headersFor(p)['content-security-policy'], p).toContain("script-src 'self' 'sha256-")
+})
+
 test('every address of the app gives the app, and no other does', () => {
   const rewritten = (path: string) => HOST.rewrites.find(({ source }) => new RegExp(`^${source.replace('/:path*', '(/.*)?')}$`).test(path))?.destination
   for (const p of ['/app', '/app/some-id', '/app/a/b', '/under-the-hood', '/under-the-hood/x', '/', '/docs', '/apple', '/docs/app', '/nowhere']) expect(rewritten(p), p).toBe(isApp(p) ? '/app' : undefined)

@@ -47,7 +47,7 @@ export function createProjectHost(store: Promise<ProjectStore>, post: (m: FromHo
   async function open(n: number, id: string): Promise<Opened> {
     const s = await store
     const { project, report, meta } = await s.load(id)
-    const { files, entries, head, lineNames, forms, lost, stored } = s.snapshot(project)
+    const { files, entries, head, lineNames, forms, runs, lost, stored } = s.snapshot(project)
     const send = (piece: string, records: readonly unknown[], ...first: unknown[]) => {
       for (let i = 0; i < records.length; i += PIECE) post({ n, piece, data: [...first, records.slice(i, i + PIECE)] })
     }
@@ -59,7 +59,7 @@ export function createProjectHost(store: Promise<ProjectStore>, post: (m: FromHo
     }
     send('entries', entries)
     pruneLater(s, id, project)
-    return { meta, files: heads, head, lineNames, forms, lost, stored, report, aside: await s.asideCount(id) }
+    return { meta, files: heads, head, lineNames, forms, runs, lost, stored, report, aside: await s.asideCount(id) }
   }
 
   /** Cleaning up after the last visit can wait until this one has settled. */

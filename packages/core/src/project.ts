@@ -8,6 +8,7 @@
  * At most one version is open anywhere: the one the head entry made by typing. Anything else
  * that happens to the project closes it first, so an entry that is not the head never changes.
  */
+import { MOST_RUNS, readRun, type Run } from './runs.ts'
 import { type GraphVersion, VersionGraph } from './graph.ts'
 import { type ApplyOptions, type CoalesceOptions, History, type HistoryOptions, type TextChange } from './history.ts'
 import { freePath, type FileMerge, planProjectMerge, type ProjectMergePlan, type FileChoice } from './project-merge.ts'
@@ -62,6 +63,7 @@ export function tidyPath(path: string): string {
 export class Project extends VersionGraph<Entry> {
   private readonly histories: History[] = []
   private readonly forms = new Map<number, FileForm>()
+  private recorded: readonly Run[] = []
   private readonly options: ProjectOptions
   private coalesce: CoalesceOptions
   private readonly now: () => number
@@ -137,6 +139,19 @@ export class Project extends VersionGraph<Entry> {
   /** The files that are not written plainly. */
   get fileForms(): ReadonlyMap<number, FileForm> {
     return this.forms
+  }
+
+  /** The newest runs of the project's code, oldest first. */
+  get runs(): readonly Run[] {
+    return this.recorded
+  }
+
+  /** Records a run. Its entry is closed, so that it stays what was run. */
+  addRun(run: Run): void {
+    const known = readRun(run, this.size, this.fileCount)
+    if (!known) throw new RangeError('this run does not belong to the project')
+    if (run.entry === this.headId) this.seal()
+    this.recorded = [...this.recorded, known].slice(-MOST_RUNS)
   }
 
   /** The files of an entry, sorted by path. */
