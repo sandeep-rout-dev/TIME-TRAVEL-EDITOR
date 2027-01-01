@@ -1,21 +1,27 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { History, LineStory } from '../src/index.ts'
+import { History, LineStory, type StoryPoint } from '../src/index.ts'
 
 const line = fc.constantFrom('', 'a', 'b', 'let x = 1', 'let x = 2', 'return x', 'return x + 1', '}')
 
-/** A history whose versions are the given texts, one after another. Version n is texts[n]. */
-function written(texts: readonly string[]): History {
+/**
+ * A history that had the given texts, one after another, and the version of each. Replacing an
+ * empty text by an empty one makes no new version, so a number can come twice.
+ */
+function written(texts: readonly string[]): { h: History; points: StoryPoint[] } {
   const h = new History(texts[0], { now: () => 0 })
-  for (const t of texts.slice(1)) {
-    h.replace(0, h.text().length, t)
-    h.seal()
-  }
-  return h
+  const points = texts.map((t, i): StoryPoint => {
+    if (i > 0) {
+      h.replace(0, h.text().length, t)
+      h.seal()
+    }
+    return { version: h.head.id, moment: i * 10 }
+  })
+  return { h, points }
 }
 function told(texts: readonly string[], pictures: number[] = []): LineStory {
-  const h = written(texts)
-  const s = new LineStory(h, texts.map((_, i) => ({ version: i, moment: i * 10 })), pictures)
+  const { h, points } = written(texts)
+  const s = new LineStory(h, points, pictures)
   expect(s.advance()).toBe(true)
   return s
 }
@@ -70,8 +76,7 @@ test('of a block that is partly back, only the rest is shown, and never twice', 
 
 test('going on from an earlier story gives the same as reading everything', () => {
   fc.assert(fc.property(fc.array(fc.array(line, { minLength: 1, maxLength: 9 }).map((l) => l.join('\n')), { minLength: 2, maxLength: 9 }), fc.nat(8), fc.boolean(), (texts, cut, grown) => {
-    const h = written(texts)
-    const points = texts.map((_, i) => ({ version: i, moment: i * 10 }))
+    const { h, points } = written(texts)
     const n = 1 + (cut % (texts.length - 1))
     // The last point may have grown since: then it has another version.
     const early = points.slice(0, n)
@@ -87,14 +92,13 @@ test('going on from an earlier story gives the same as reading everything', () =
     expect([on.lines, on.gone()]).toEqual([whole.lines, whole.gone()])
     expect([first.lines, first.gone()]).toEqual(was)
   }))
-  const h = written(['a', 'b'])
+  const { h } = written(['a', 'b'])
   expect(new LineStory(h, [{ version: 0, moment: 0 }]).goOn([{ version: 1, moment: 5 }]).done).toBe(0)
 })
 
 test('going back and forth between moments never leaves a trace', () => {
   fc.assert(fc.property(fc.array(fc.array(line, { minLength: 1, maxLength: 9 }).map((l) => l.join('\n')), { minLength: 2, maxLength: 9 }), fc.array(fc.nat(8), { maxLength: 8 }), (texts, stops) => {
-    const h = written(texts)
-    const points = texts.map((_, i) => ({ version: i, moment: i * 10 }))
+    const { h, points } = written(texts)
     let s = new LineStory(h, points)
     s.advance()
     for (const stop of stops) {
@@ -125,16 +129,15 @@ test('what was deleted at different moments at one place stays in order', () => 
 
 test('pictures hold when each line was last written, for the moments asked for', () => {
   const texts = ['a1\nb1', 'a1\nb1\nc1', 'a1\nb1 more\nc1']
-  const h = written(texts)
-  const s = new LineStory(h, texts.map((_, i) => ({ version: i, moment: i })), [0, 2])
+  const { h, points } = written(texts)
+  const s = new LineStory(h, points.map((p, i) => ({ ...p, moment: i })), [0, 2])
   s.advance()
   expect(s.pictures.map((p) => [p.at, [...p.written], [...p.ids]])).toEqual([[0, [0, 0], [0, 1]], [2, [0, 2, 1], [0, 1, 2]]])
 })
 
 test('works in slices, and gives the same in the end', () => {
   const texts = Array.from({ length: 40 }, (_, i) => Array.from({ length: i + 1 }, (_, k) => `line ${k} ${k % 7 === i % 7 ? i : ''}`).join('\n'))
-  const h = written(texts)
-  const points = texts.map((_, i) => ({ version: i, moment: i }))
+  const { h, points } = written(texts)
   const s = new LineStory(h, points)
   let slices = 0
   while (!s.advance(0)) {
@@ -146,6 +149,10 @@ test('works in slices, and gives the same in the end', () => {
   whole.advance()
   expect(s.lines).toEqual(whole.lines)
   expect(s.gone()).toEqual(whole.gone())
+})
+
+test('a text that stays empty', () => {
+  expect(told(['', '', 'a', '']).lines.length).toBe(1)
 })
 
 test('for any texts: a line for every line, and times in order', () => {
