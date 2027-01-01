@@ -65,5 +65,15 @@ The eight of the brief. Midnight Violet is today's dark theme and Arctic Light t
 - [x] 4. Finding where it broke
 - [x] 5. Ask
 - [x] 6. Themes
-- [ ] 7. Three browsers, phone, accessibility, offline, policy, speed
-- [ ] 8. One independent review, pictures, and then the user decides
+- [x] 7. Three browsers, phone, accessibility, offline, policy, speed
+- [x] 8. One independent review, pictures, and then the user decides
+
+## Result
+
+Pictures: [running](stage7/run.png), [where it broke](stage7/found.png), [asking](stage7/ask.png), [themes in the settings](stage7/settings.png), [Ocean Depth](stage7/ocean.png), [phone](stage7/phone.png). To open it: `npm run dev`, then http://127.0.0.1:5173/app and Ctrl Enter.
+
+The review tried to get out of the box and did not manage to, in any of the three browsers. It found fourteen other faults, all fixed. The worst: one hostile line could replace the whole page by an error message, through what it printed.
+
+Opening and dragging are as fast as before (100 files, 15,317 steps).
+
+Not tested: a real phone, real Safari, and code that uses up the memory of the computer.
