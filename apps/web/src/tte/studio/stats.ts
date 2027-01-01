@@ -41,17 +41,27 @@ const next = {
   month: (d: Date) => new Date(d.getFullYear(), d.getMonth() + 1, 1),
 }
 
-export function statsOf(p: Project): Stats {
-  const s: Stats = { spent: 0, written: 0, deleted: 0, kept: 0, steps: p.size - 1, unit: 'day', days: [], cut: false, hours: Array<number>(24).fill(0), files: [], branches: p.lines().length, merges: 0, restores: 0, snapshots: p.bookmarks().length }
-  const files = new Map<number, { steps: number; written: number; deleted: number }>()
-  const work: { at: number; written: number; deleted: number }[] = []
+/** Time between steps, without long breaks, in a part of the history. */
+export function spentIn(p: Project, from = 0, to = Infinity): number {
+  let spent = 0
   let last = p.version(0).updatedAt
   for (let id = 1; id < p.size; id++) {
     const e = p.version(id)
+    const inside = e.createdAt >= from && e.createdAt <= to
     const gap = e.createdAt - last
-    if (gap > 0 && gap <= BREAK) s.spent += gap
-    s.spent += Math.max(0, e.updatedAt - Math.max(e.createdAt, last))
+    if (inside && gap > 0 && gap <= BREAK) spent += gap
+    if (inside) spent += Math.max(0, e.updatedAt - Math.max(e.createdAt, last))
     last = Math.max(last, e.updatedAt)
+  }
+  return spent
+}
+
+export function statsOf(p: Project): Stats {
+  const s: Stats = { spent: spentIn(p), written: 0, deleted: 0, kept: 0, steps: p.size - 1, unit: 'day', days: [], cut: false, hours: Array<number>(24).fill(0), files: [], branches: p.lines().length, merges: 0, restores: 0, snapshots: p.bookmarks().length }
+  const files = new Map<number, { steps: number; written: number; deleted: number }>()
+  const work: { at: number; written: number; deleted: number }[] = []
+  for (let id = 1; id < p.size; id++) {
+    const e = p.version(id)
     s.hours[new Date(e.createdAt).getHours()]!++
     if (e.kind === 'merge') s.merges++
     if (e.kind === 'restore') s.restores++

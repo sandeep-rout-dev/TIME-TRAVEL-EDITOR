@@ -1,5 +1,6 @@
 import type { Project } from '@rootline/core'
 import { Diamond, Ellipsis, GitBranch } from 'lucide-react'
+import { Ask } from '../ask/Ask.tsx'
 import type { StepGroup } from '@rootline/core'
 import { type KeyboardEvent, memo, useMemo, useState } from 'react'
 import { plural } from '../../ui/files.ts'
@@ -10,7 +11,7 @@ import type { Steps } from '../timeline/steps.ts'
 import { Count } from '../timeline/Timeline.tsx'
 import { pathOf } from './Panes.tsx'
 
-const TABS = [['changes', 'Changes'], ['snapshots', 'Snapshots'], ['branches', 'Branches']] as const
+const TABS = [['changes', 'Changes'], ['snapshots', 'Snapshots'], ['branches', 'Branches'], ['ask', 'Ask']] as const
 export type HistoryTab = (typeof TABS)[number][0]
 const BATCH = 60
 
@@ -24,10 +25,12 @@ export const tipOf = (p: Project, line: number) => {
   return id
 }
 
-export function HistoryPanel({ project, steps, shown, head, writable, tab, onTab, onLook, onSnapshot, onUnname, onRenameLine, onWork, onMerge, onCompare }: {
+export function HistoryPanel({ project, steps, shown, head, writable, tab, onTab, file, onLook, onSnapshot, onUnname, onRenameLine, onWork, onMerge, onCompare }: {
   project: Project; steps: Steps; shown: number; head: number; writable: boolean
   tab: HistoryTab; onTab(t: HistoryTab): void
-  onLook(entry: number): void
+  /** The file in the editor. */
+  file: number | null
+  onLook(entry: number, file?: number): void
   onSnapshot(entry: number): void; onUnname(entry: number): void
   onRenameLine(line: number): void
   onWork(entry: number): void; onMerge(entry: number): void; onCompare(entry: number): void
@@ -51,6 +54,7 @@ export function HistoryPanel({ project, steps, shown, head, writable, tab, onTab
         {TABS.map(([k, text], i) => <button key={k} type="button" role="tab" aria-selected={tab === k} aria-controls="history" tabIndex={tab === k ? 0 : -1} onClick={() => onTab(k)} onKeyDown={(e) => keys(e, i)}>{text}</button>)}
       </div>
       <div className="scroll" role="tabpanel" id="history" aria-label={TABS.find(([k]) => k === tab)![1]} tabIndex={0}>
+        {tab === 'ask' && <Ask context={{ project, steps, file, head }} shown={shown} onLook={onLook} />}
         {tab === 'changes' && <>
           <ol>
             {chain.slice(0, most).map((g) => <Change key={g.first} project={project} steps={steps} g={g} on={g === at} onLook={onLook} />)}

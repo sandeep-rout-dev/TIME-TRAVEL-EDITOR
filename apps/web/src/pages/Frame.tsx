@@ -2,7 +2,7 @@
 import { Moon, Sun } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Mark } from '../tte/parts/Logo.tsx'
-import { setTheme } from '../tte/theme.ts'
+import { switchTheme } from '../tte/theme.ts'
 
 export const SOURCE = 'https://github.com/sandeep-rout-dev/TIME-TRAVEL-EDITOR'
 
@@ -20,7 +20,7 @@ export function Frame({ children }: { children: ReactNode }) {
       <header className="nav">
         <a href="/" className="logo"><Mark size={24} />TTE</a>
         <nav aria-label="Site">{LINKS.map(([href, text]) => <a key={href} href={href}>{text}</a>)}</nav>
-        <button type="button" className="ic" aria-label="Switch between dark and light" title="Switch between dark and light" onClick={() => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light')}><Sun size={18} className="sun" /><Moon size={18} className="moon" /></button>
+        <button type="button" className="ic" aria-label="Switch between dark and light" title="Switch between dark and light" onClick={switchTheme}><Sun size={18} className="sun" /><Moon size={18} className="moon" /></button>
         <Action href="/app" small>Launch editor</Action>
       </header>
       {children}

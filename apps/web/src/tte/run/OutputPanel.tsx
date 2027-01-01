@@ -52,10 +52,10 @@ export function OutputPanel({ project, steps, output, search, running, shown, he
             {!search && steps.since(output.entry) !== null && <p><button type="button" className="b small" onClick={onFind}>Find where it broke</button></p>}
           </div>
         )}
-        {search === 'never' && <p className="found" role="status">It never ended without an error, back to the first moment that has this file.</p>}
+        {search === 'never' && <p className="broke" role="status">It never ended without an error, back to the first moment that has this file.</p>}
         {search && typeof search === 'object' && 'trouble' in search && <p className="wrong" role="alert">{search.trouble}.</p>}
         {search && typeof search === 'object' && 'good' in search && (
-          <div className="found" role="status">
+          <div className="broke" role="status">
             <p><b className="good">{when(search.good)}</b> it worked. In the next step, <b className="bad">{when(search.bad)}</b>, it did not: {describe(project, steps.of(search.bad))}.</p>
             <p>
               <button type="button" className="b small main" onClick={() => onCompare(search.good, search.bad)}>See what changed</button>

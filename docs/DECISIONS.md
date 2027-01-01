@@ -119,3 +119,12 @@
 | 115 | Ages are coloured by order and not by the clock | By time | One night would use up most of the colours |
 | 116 | Statistics count breaks of up to five minutes as work, and say so | Only time spent typing; the time the page was open | Thinking is work, lunch is not. No limit is right for everybody, so it is named beside the number |
 | 117 | Written and deleted are blue and orange in the statistics | Green and red, as in the code | Tested for colour blindness, green and red were too close. In the code, their place and a word tell them apart |
+| 118 | Code runs in a frame without an origin, in a worker | A worker of the page with the dangerous parts removed; `eval` in the page | A worker of the page could reach the saved projects through anything that was forgotten. Without an origin there is nothing to forget |
+| 119 | The frame is a page of its own with its own policy | Loosen the policy of the site | The site's promise that nothing leaves the browser stays in force while code runs |
+| 120 | Its address has a hash and is cached for good | Leave it to the service worker | Chrome and WebKit do not ask a service worker for frames without an origin |
+| 121 | Imports are found with the editor's own parser, and only their names are replaced | Regular expressions; a bundler | Text that looks like an import, in a comment for example, is left alone, and line numbers stay right |
+| 122 | Files that import each other in a circle are refused | Turn modules into functions | The browser's own modules keep their exact meaning. Circles are rare in small projects |
+| 123 | Runs are stored beside the line endings, not in a store of their own | A new version of the database | An open tab with the version before keeps working |
+| 124 | The search for the break goes back in growing steps, then halves | Try every step; halve from the start | The break is usually recent, and a run takes time |
+| 125 | Questions are understood by a small grammar | A language model | It works without a key, a network or sending code anywhere, and never makes something up. It understands much less, so it shows what it understood |
+| 126 | Each theme has its own colours for now and for the past | Violet and cyan in every theme | The two must be told apart in each theme, and the words “Live” and “Viewing” always say it too |

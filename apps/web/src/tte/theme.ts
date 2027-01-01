@@ -1,14 +1,22 @@
 import { useSyncExternalStore } from 'react'
 
-// The theme is first set by the inline script in tte.html; this keeps it up to date.
-export type Theme = 'dark' | 'light' | 'system'
+// The theme is first set by the inline script in app.html and index.html; this keeps it up to date.
+export const THEMES = [
+  ['dark', 'Midnight Violet'], ['space', 'Deep Space'], ['cyber', 'Cyber Cyan'], ['carbon', 'Carbon Black'],
+  ['forest', 'Forest Night'], ['solar', 'Solar Amber'], ['ocean', 'Ocean Depth'], ['light', 'Arctic Light'],
+] as const
+export type Shown = (typeof THEMES)[number][0]
+export type Theme = Shown | 'system'
 
 const KEY = 'tte:theme'
+/** The dark theme to come back to, after the light one. */
+const DARK = 'tte:dark'
+const isShown = (t: string | null): t is Shown => THEMES.some(([k]) => k === t)
 const system = () => matchMedia('(prefers-color-scheme: dark)')
 
 /** Dark unless something else was chosen. */
-export const themeFrom = (stored: string | null, systemIsDark: boolean): 'dark' | 'light' =>
-  stored === 'light' || (stored === 'system' && !systemIsDark) ? 'light' : 'dark'
+export const themeFrom = (stored: string | null, systemIsDark: boolean): Shown =>
+  isShown(stored) ? stored : stored === 'system' && !systemIsDark ? 'light' : 'dark'
 
 function stored(): string | null {
   try {
@@ -20,7 +28,7 @@ function stored(): string | null {
 
 export function getTheme(): Theme {
   const t = stored()
-  return t === 'light' || t === 'system' ? t : 'dark'
+  return t === 'system' || isShown(t) ? t : 'dark'
 }
 
 const show = (t = stored()) => { document.documentElement.dataset.theme = themeFrom(t, system().matches) }
@@ -28,8 +36,19 @@ const show = (t = stored()) => { document.documentElement.dataset.theme = themeF
 export function setTheme(theme: Theme): void {
   try {
     localStorage.setItem(KEY, theme)
+    if (theme !== 'light' && theme !== 'system') localStorage.setItem(DARK, theme)
   } catch { /* the choice then lasts only for this visit */ }
   show(theme)
+}
+
+/** Between light and the dark theme that was used last. */
+export function switchTheme(): void {
+  if (document.documentElement.dataset.theme !== 'light') return setTheme('light')
+  let dark: string | null = null
+  try {
+    dark = localStorage.getItem(DARK)
+  } catch { /* then the first one */ }
+  setTheme(isShown(dark) ? dark : 'dark')
 }
 
 /** Follows changes to the system theme and to the choice made in other tabs. */

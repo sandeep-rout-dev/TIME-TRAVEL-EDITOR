@@ -55,11 +55,11 @@ The eight of the brief. Midnight Violet is today's dark theme and Arctic Light t
 
 ## Tasks
 
-- [ ] 1. Engine: recorded runs, stored and checked
-- [ ] 2. The box, and putting a project's modules together
-- [ ] 3. Output panel, run button, errors that lead to their line
-- [ ] 4. Finding where it broke
-- [ ] 5. Ask
-- [ ] 6. Themes
+- [x] 1. Engine: recorded runs, stored and checked
+- [x] 2. The box, and putting a project's modules together
+- [x] 3. Output panel, run button, errors that lead to their line
+- [x] 4. Finding where it broke
+- [x] 5. Ask
+- [x] 6. Themes
 - [ ] 7. Three browsers, phone, accessibility, offline, policy, speed
 - [ ] 8. One independent review, pictures, and then the user decides

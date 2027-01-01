@@ -52,6 +52,16 @@ test('dark unless something else was chosen', () => {
   expect([null, 'light', 'dark', 'system', 'x'].map((t) => [themeFrom(t, true), themeFrom(t, false)])).toEqual([['dark', 'dark'], ['light', 'light'], ['dark', 'dark'], ['dark', 'light'], ['dark', 'dark']])
 })
 
+test('the page is drawn in the right theme from the start', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { THEMES } = await import('./theme.ts')
+  for (const page of ['app.html', 'index.html']) {
+    const names = /\/\^\(([a-z|]+)\)\$\//.exec(readFileSync(new URL(`../../${page}`, import.meta.url), 'utf8'))![1]!.split('|')
+    expect([...names, 'dark'].sort(), page).toEqual(THEMES.map(([k]) => k).sort())
+  }
+  expect([themeFrom('ocean', false), themeFrom('nonsense', true)]).toEqual(['ocean', 'dark'])
+})
+
 test('a project opens with the file most likely to matter', () => {
   const pick = (...paths: string[]) => { const p = new Project(paths.map((x) => [x, ''])); const f = firstFile(p); return f === null ? null : p.files().find((x) => x.file === f)!.path }
   expect(pick('README.md', 'src/index.js', 'src/a.js')).toBe('src/index.js')

@@ -16,11 +16,13 @@
 - **Compare and merge.** Any two moments, file by file and line by line. If both sides changed the same lines, you decide.
 - **Search all of time,** and see when a piece of code came and when it went.
 - **See the history in the code:** how old each word is, which lines change most, and deleted lines where they used to be, ready to bring back.
+- **Run JavaScript** of any moment, in a locked frame without a network. After an error, TTE finds the step that broke it.
+- **Ask the history** in your own words: “What did I delete yesterday evening?” The answers are recorded steps, looked up in the browser.
 - **Explore it in the Studio:** replay, a graph of all branches, the life of every line of a file, versions side by side, and statistics.
-- **Edit in comfort.** Tabs, split view, find and replace, several cursors, and colours for ten languages.
+- **Edit in comfort.** Tabs, split view, find and replace, several cursors, colours for ten languages, and eight themes.
 - **Private and offline.** Your code stays in your browser. There is no account and no server, and it works without a connection.
 
-It does not run code yet, and it is made for one person on one device.
+Only JavaScript can be run, and it is made for one person on one device.
 
 ## How it works
 

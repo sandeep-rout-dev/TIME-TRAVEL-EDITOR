@@ -784,3 +784,41 @@ Every piece of the rope remembers which version wrote each character. Nothing ha
 - **Lines came back in another place than they were shown.** The code editor reuses a drawn block if it is told that nothing changed, and one difference was missing from that question. An independent review found it.
 - **The layer fell silent during slow typing.** A step that is still being typed changes its text but not its number, and the number was all that was looked at.
 - **A shortcut needs its own random test.** Going on from an earlier result made a change to a large file hundreds of times cheaper. It also broke when going back one moment and then on again. The first random test only went forwards.
+
+## TTE stage 7: running code that nobody checked
+
+### The idea in simple words
+
+Code in a project can come from anywhere, so running it must not be a risk. The browser already has the walls that are needed. They only have to be put up in the right order: a **frame without an origin** has no access to what the site has stored. A **policy** of its own takes the network away. A **worker** inside it can be ended at any time.
+
+### Example
+
+| The code does | What stops it |
+|---|---|
+| `indexedDB.open('rootline')` | The frame has no origin, so the browser refuses |
+| `fetch('https://…')` | Its policy has `connect-src 'none'` |
+| `while (true) {}` | It runs in its own thread, and is ended after 5 seconds |
+| `postMessage({ result: … })` | The result comes through a private channel that the code never sees |
+
+### Finding the step that broke it
+
+With 5,000 steps, trying each would take minutes. If the last one fails, go back 1, 2, 4, 8 … steps until one works. Then halve the distance between the last that worked and the first that did not. That takes about 2 · log₂ n runs, at most 26 for 5,000 steps. It is the idea of `git bisect`, without having to know a good version first.
+
+It assumes one break. With more, it still ends at two neighbours of which the first worked and the second did not, and that is all the page claims.
+
+### Interview questions
+
+**1. Why not just use a Web Worker?**
+A worker of the page has the page's origin. It could read and delete every project. Removing the dangerous functions works until one is forgotten.
+
+**2. How does the frame get the code?**
+By a message. Each module becomes a blob address, and imports are pointed at the addresses of the modules made before. So a file must be made after everything it imports.
+
+**3. What can still go wrong?**
+Code that fills the memory can end the tab. So everything typed is saved before a run.
+
+### What testing found
+
+- **Module workers don't start in such a frame in Chrome.** A classic worker that imports a module does. Trying it in three browsers took ten minutes, before anything was built on it.
+- **An endless self-call ends with an error in two browsers and never in WebKit,** which reuses the same frame for a call at the end of a function, as the standard says. The time limit catches it.
+- **The colour test passed while every new theme looked like the old one.** The numbers were right, but another rule was stronger. Now a browser test asks for the colour that is really on screen.

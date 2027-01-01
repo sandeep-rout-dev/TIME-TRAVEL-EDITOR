@@ -1,9 +1,11 @@
 // Every pair of colours the editor uses for text must be readable in both themes.
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
+import { THEMES } from './theme.ts'
 
 const css = readFileSync(new URL('./tte.css', import.meta.url), 'utf8')
-const theme = (name: string) => Object.fromEntries([...css.split(`[data-theme='${name}'] {`)[1]!.split('}')[0]!.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1]!, m[2]!]))
+const block = (start: string) => Object.fromEntries([...css.split(`${start} {`)[1]!.split('}')[0]!.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1]!, m[2]!]))
+const theme = (name: string) => (name === 'light' ? block("[data-theme='light']") : { ...block("[data-theme]:where(:not([data-theme='light']))"), ...(name !== 'dark' && block(`[data-theme='${name}']`)) })
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const c = parseInt(hex.slice(i, i + 2), 16) / 255
@@ -17,7 +19,7 @@ const contrast = (a: string, b: string) => {
 }
 const CODE = ['s-key', 's-str', 's-num', 's-fn', 's-com']
 
-describe.each(['dark', 'light'])('%s', (name) => {
+describe.each(THEMES.map(([k]) => k))('%s', (name) => {
   const t = theme(name)
   test.each([
     ...['ink', 'soft', 'mute'].flatMap((c) => ['bg', 'bg2', 'up', 'act'].map((on) => [c, on] as const)),
@@ -30,6 +32,12 @@ describe.each(['dark', 'light'])('%s', (name) => {
   })
   test('white on buttons', () => {
     for (const on of ['btn', 'btn2', 'stop']) expect(contrast('#ffffff', t[on]!)).toBeGreaterThanOrEqual(4.5)
+  })
+  // Which of the two it is is always written as well, so their hue does not have to tell it.
+  test('now and the past stand out from the background, and are not the same', () => {
+    const [now, past] = [t['track']!, t['time']!]
+    expect(now).not.toBe(past)
+    for (const c of [now, past]) for (const on of ['bg', 'bg2']) expect(contrast(c, t[on]!)).toBeGreaterThanOrEqual(3)
   })
   test('marks of the charts', () => {
     for (const n of [1, 2, 3, 4]) expect(contrast(t[`chart-${n}`]!, t['bg2']!)).toBeGreaterThanOrEqual(3)

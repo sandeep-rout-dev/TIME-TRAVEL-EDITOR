@@ -1,6 +1,6 @@
 import { openSearchPanel } from '@codemirror/search'
 import { exportProject, type FileForm, gzip, lineStarts } from '@rootline/core'
-import { Clapperboard, Code2, Columns2, Diamond, Diff, Ellipsis, Files, GitMerge, History as Past, PanelLeft, PanelRight, Play, Search, Settings as Gear, Square } from 'lucide-react'
+import { Clapperboard, Code2, Columns2, Diamond, Diff, Ellipsis, Files, GitMerge, History as Past, MessageCircleQuestionMark, PanelLeft, PanelRight, Play, Search, Settings as Gear, Square } from 'lucide-react'
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'wouter'
 import { download, outside, plural } from '../../ui/files.ts'
@@ -343,6 +343,7 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
     { id: 'studio', title: studio ? 'Back to the editor' : 'Open the Studio', keys: KEYS.studio, enabled: () => open, run: () => (studio ? leaveStudio() : enterStudio()) },
     ...LAYERS.filter(([k]) => k !== 'none').map(([k, text]): Command => ({ id: k, title: layer === k ? `Hide: ${text}` : `Show: ${text}`, enabled: () => open && active !== null, run: () => layered(layer === k ? 'none' : k) })),
     { id: 'history', title: infoOpen ? 'Hide the history panel' : 'Show the history panel', keys: KEYS.history, enabled: () => true, run: () => showInfo(!infoOpen) },
+    { id: 'ask', title: 'Ask about the history', enabled: () => open, run: () => { openInfo('ask'); setTimeout(() => document.querySelector<HTMLElement>('.ask input')?.focus()) } },
     { id: 'timeline', title: settings.timeOpen ? 'Hide the timeline' : 'Show the timeline', keys: KEYS.timeline, enabled: () => true, run: () => changeSettings({ timeOpen: !settings.timeOpen }) },
     { id: 'split', title: split ? 'Close the second editor' : 'Split the editor', keys: KEYS.split, enabled: () => wide && active !== null, run: () => (split ? workspace.merge() : (workspace.split(), workspace.focus())) },
     { id: 'next', title: 'Next tab', keys: KEYS.next, enabled: () => active !== null, run: () => workspace.step(1) },
@@ -396,7 +397,13 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
   const renameNow = useStable(rename)
   const removeNow = useStable(remove)
   const addNow = useStable(run('add'))
-  const lookNow = useStable((entry: number) => { stopPlaying(); setMode('write'); look(entry); setPhoneView('code') })
+  const lookNow = useStable((entry: number, file?: number) => {
+    stopPlaying()
+    setMode('write')
+    look(entry)
+    if (file !== undefined && project.version(entry).tree.get(file)) workspace.open(file)
+    setPhoneView('code')
+  })
 
   useEffect(() => {
     workspace.onLook = lookNow
@@ -469,6 +476,7 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
         <Tip text={`Search in all files (${keysFor(KEYS.search)})`}><button type="button" className="ic" aria-label="Search" aria-pressed={sideOpen && side === 'search'} onClick={() => choose('search')}><Search size={19} /></button></Tip>
         <Tip text={`History (${keysFor(KEYS.history)})`}><button type="button" className="ic" aria-label="History" aria-pressed={infoOpen && tab === 'changes'} onClick={() => (infoOpen && tab === 'changes' ? showInfo(false) : openInfo('changes'))}><Past size={19} /></button></Tip>
         <Tip text="Snapshots"><button type="button" className="ic" aria-label="Snapshots" aria-pressed={infoOpen && tab === 'snapshots'} onClick={() => (infoOpen && tab === 'snapshots' ? showInfo(false) : openInfo('snapshots'))}><Diamond size={19} /></button></Tip>
+        <Tip text="Ask about the history"><button type="button" className="ic" aria-label="Ask about the history" aria-pressed={infoOpen && tab === 'ask'} disabled={!open} onClick={() => (infoOpen && tab === 'ask' ? showInfo(false) : run('ask')())}><MessageCircleQuestionMark size={19} /></button></Tip>
         <Tip text={`Compare moments (${keysFor(KEYS.compare)})`}><button type="button" className="ic" aria-label="Compare" aria-pressed={mode === 'compare'} disabled={!open} onClick={run('compare')}><Diff size={19} /></button></Tip>
         <Tip text="Merge a branch"><button type="button" className="ic" aria-label="Merge a branch" aria-pressed={mode === 'merge'} disabled={!writable} onClick={() => (mode === 'merge' ? setMode('write') : merge())}><GitMerge size={19} /></button></Tip>
         <Tip text={`Studio (${keysFor(KEYS.studio)})`}><button type="button" className="ic" aria-label="Studio" disabled={!open} onClick={() => enterStudio()}><Clapperboard size={19} /></button></Tip>
@@ -532,7 +540,7 @@ function Workbench({ workspace, session, rest }: { workspace: Workspace; session
           <Grip left label="Width of the history panel" value={settings.info} limits={LIMITS.info} step={-16} onChange={(v) => changeSettings({ info: v })} read={(x) => innerWidth - x} />
           <HistoryPanel
             project={project} steps={steps} shown={shown} head={head} writable={writable} tab={tab} onTab={setTab}
-            onLook={lookNow}
+            file={active} onLook={lookNow}
             onSnapshot={(entry) => ask({ what: 'snapshot', entry })} onUnname={(entry) => { project.unbookmark(entry); session.changed() }}
             onRenameLine={(line) => ask({ what: 'line', line })} onWork={branch} onMerge={merge} onCompare={compare}
           />

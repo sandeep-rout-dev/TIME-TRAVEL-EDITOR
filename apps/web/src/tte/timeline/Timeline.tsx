@@ -189,7 +189,7 @@ export function Timeline({ project, steps, shown, head, file, only, onOnly, onLo
               {tags?.map((t) => <g key={t.text} transform={`translate(${placed.xOf(t.entry)} ${TOP + placed.lines.find((l) => l.id === project.lineOf(t.entry))!.row * ROW})`}><circle r={9} fill="var(--time)" /><text className="tag" textAnchor="middle" y={4}>{t.text}</text></g>)}
               <g transform={`translate(${x} 0)`} data-testid="playhead">
                 <path d={`M0 20V${full}`} stroke={colour} strokeWidth={2} />
-                <rect x={-wide / 2} y={2} width={wide} height={19} rx={4} fill={colour} />
+                <rect x={-wide / 2} y={2} width={wide} height={19} rx={4} fill={past ? 'var(--time)' : 'var(--btn)'} />
                 <text className="head" textAnchor="middle" y={16}>{label}</text>
                 <circle cy={TOP + row * ROW} r={6} fill={colour} stroke="var(--bg)" strokeWidth={2} />
               </g>

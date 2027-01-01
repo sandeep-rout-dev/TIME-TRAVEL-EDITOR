@@ -91,7 +91,7 @@ test('endless code is ended, can be stopped, and never freezes the page', async 
   await expect(out(page)).toContainText('It did not end within 5 seconds', { timeout: 20_000 })
   await expect(out(page)).toContainText('More was printed')
   expect(await printed(page).count()).toBeLessThan(2100)
-  await fill(page, `const f = () => f()\nf()`)
+  await fill(page, `const f = () => 1 + f()\nf()`)
   await run(page)
   await expect(out(page).locator('.wrong pre')).toContainText(/RangeError|InternalError/)
 })
@@ -160,7 +160,7 @@ test('finds the step that broke it, compares, and brings back the one that worke
   await page.keyboard.press('Escape') // the list of suggestions
   await run(page)
   await out(page).getByRole('button', { name: 'Find where it broke' }).click()
-  await expect(out(page).locator('.found')).toContainText('it worked. In the next step')
+  await expect(out(page).locator('.broke')).toContainText('it worked. In the next step')
   await out(page).getByRole('button', { name: 'See what changed' }).click()
   const compare = page.getByRole('region', { name: 'Compare' })
   await expect(compare.locator('td.a')).toContainText('total.forEach()')
@@ -179,7 +179,7 @@ test('what never worked is said to', async ({ page }) => {
   await run(page)
   await out(page).getByRole('button', { name: 'Find where it broke' }).click()
   // The empty file of a new project ended without an error.
-  await expect(out(page).locator('.found')).toContainText('it worked')
+  await expect(out(page).locator('.broke')).toContainText('it worked')
 })
 
 test.describe('without a connection', () => {
