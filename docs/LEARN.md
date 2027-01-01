@@ -819,6 +819,6 @@ Code that fills the memory can end the tab. So everything typed is saved before 
 
 ### What testing found
 
-- **Module workers don't start in such a frame in Chrome.** A classic worker that imports a module does. Trying it in three browsers took ten minutes, before anything was built on it.
+- **Module workers don't start in such a frame in Chrome.** A classic worker that imports a module does. That was tried in three browsers before anything was built on it.
 - **An endless self-call ends with an error in two browsers and never in WebKit,** which reuses the same frame for a call at the end of a function, as the standard says. The time limit catches it.
 - **The colour test passed while every new theme looked like the old one.** The numbers were right, but another rule was stronger. Now a browser test asks for the colour that is really on screen.
