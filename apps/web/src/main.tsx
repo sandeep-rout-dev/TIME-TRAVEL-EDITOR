@@ -14,6 +14,14 @@ import './tte/tte.css'
 watchTheme()
 startOffline()
 
+// The styles are loaded without holding back the page (see build/site.ts), so they are put to use here.
+// Until they have arrived, and if they never do, the message of app.html stays.
+const styles = document.querySelector<HTMLLinkElement>('link[rel=stylesheet][media=print]')
+if (styles) {
+  if (!styles.sheet) await new Promise((ok) => { styles.onload = ok })
+  styles.media = 'all'
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <TipProvider>

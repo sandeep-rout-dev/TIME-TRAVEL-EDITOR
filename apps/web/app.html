@@ -13,10 +13,30 @@
       // Before the first paint, so the page never flashes the other theme. See src/tte/theme.ts.
       try { var t = localStorage.getItem('tte:theme') } catch {}
       document.documentElement.dataset.theme = /^(space|cyber|carbon|forest|solar|ocean|light)$/.test(t) ? t : t === 'system' && !matchMedia('(prefers-color-scheme: dark)').matches ? 'light' : 'dark'
+      // See #root. Not by CSS alone: Safari's engine starts no animation before it has something to draw.
+      setTimeout(function () { document.documentElement.classList.add('slow') }, 8000)
     </script>
+    <style>
+      /* Needs no other file, because it is there for when one of them never arrives. */
+      .waiting { position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; padding: 24px; background: #08090d; color: #f5f7fa; font: 16px/1.5 system-ui, sans-serif; text-align: center; visibility: hidden; }
+      .slow .waiting { visibility: visible; }
+      .waiting p { margin: 0; }
+      .waiting a { color: #a78bfa; }
+      [data-theme='light'] .waiting { background: #f5f6fa; color: #10131c; }
+      [data-theme='light'] .waiting a { color: #6d28d9; }
+    </style>
+    <noscript><style>.waiting { visibility: visible !important; }</style></noscript>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Replaced as soon as the program draws. -->
+    <div id="root">
+      <main class="waiting">
+        <p role="status">TTE is still loading. The connection may be slow, or a file got lost on the way. Loading the page again usually helps.</p>
+        <p>Your projects are stored in this browser. They are safe, and nothing is lost when you load the page again.</p>
+        <p><a href="">Try again</a></p>
+        <noscript><p>TTE needs JavaScript, which is switched off in this browser.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

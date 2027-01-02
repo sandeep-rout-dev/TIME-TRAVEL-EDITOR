@@ -7,7 +7,7 @@ import base from './playwright.config.ts'
 
 const { channel: _chrome, ...use } = base.use!
 // Without speed, storage, screenshots, and what needs Chrome's own tools.
-const testMatch = /(base|comparison|demo|docs|hood|landing|offline|policy|review|site|tte|tte-ask|tte-run|tte-studio|tte-time|upgrade)\.spec\.ts/
+const testMatch = /(base|comparison|demo|docs|hood|landing|offline|policy|review|site|start|tte|tte-ask|tte-run|tte-studio|tte-time|upgrade)\.spec\.ts/
 
 export default defineConfig({
   ...base,

@@ -30,6 +30,16 @@ export function site(): Plugin {
       appType: 'mpa',
       build: { rolldownOptions: { input: { index: resolve(root, 'index.html'), app: resolve(root, 'app.html') } } },
     }),
+    transformIndexHtml: {
+      order: 'post',
+      // A stylesheet holds back the first drawing, in Safari's engine even from the end of the page. In the
+      // app, the message for a slow start must not wait for it. So it is loaded as if it were for printing,
+      // and main.tsx puts it to use. The preload keeps it as urgent as before.
+      handler(html, { filename }) {
+        if (!filename.endsWith('app.html')) return html
+        return html.replace(/<link rel="stylesheet"([^>]*)>/g, (_, rest: string) => `<link rel="preload" as="style"${rest}>\n    <link rel="stylesheet" media="print"${rest}>`)
+      },
+    },
     configResolved(c) { out = resolve(c.root, c.build.outDir) },
     configureServer(server) {
       server.middlewares.use((req, _res, next) => {

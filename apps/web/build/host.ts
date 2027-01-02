@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 /** What a page may load, and where it may connect: only to its own address. */
 const POLICY = [
   "default-src 'self'",
-  "script-src 'self' 'sha256-qILQvCx/ZSqdtusA9mnvREojSE7h8daRlJ3oBYr7BsE='",
+  "script-src 'self' 'sha256-qILQvCx/ZSqdtusA9mnvREojSE7h8daRlJ3oBYr7BsE=' 'sha256-MEuRw44vV2946mi6FNecoFh9LRSyAbMtAymVGTLG1Rk='",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "connect-src 'self'",
