@@ -23,7 +23,7 @@ test('the app’s addresses never carry the landing page', async ({ request }) =
   for (const path of ['/app', '/app/some-id', '/under-the-hood']) {
     const r = await request.get(path)
     expect(r.status()).toBe(200)
-    expect(await r.text()).toContain('<div id="root"></div>')
+    expect(await r.text()).toMatch(/<div id="root">\s*<main class="waiting">/)
   }
 })
 

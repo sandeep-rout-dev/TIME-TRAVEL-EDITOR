@@ -235,6 +235,10 @@ test('work that is not a timer is waited for, and its errors are told', async ({
   await fill(page, "new Blob(['abc']).text().then((t) => { console.log('text', t); throw new Error('after') })")
   await run(page)
   await expect(out(page).locator('.wrong pre')).toContainText('Error: after')
+  // Longer than the moment of quiet at the end.
+  await fill(page, "const key = await crypto.subtle?.digest('SHA-256', new Uint8Array(8e7))\nawait new Blob([new Uint8Array(3e7)]).arrayBuffer()\nconsole.log('read')")
+  await run(page)
+  await expect(printed(page)).toHaveText(['read'])
   await fill(page, "const name = './queue.js'\nawait import(name)")
   await run(page)
   await expect(out(page).locator('.wrong pre')).toContainText('the name must be written out')

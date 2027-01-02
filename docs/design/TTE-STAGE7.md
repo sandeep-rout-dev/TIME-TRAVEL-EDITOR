@@ -54,7 +54,7 @@ The eight of the brief. Midnight Violet is today's dark theme and Arctic Light t
 - Errors of syntax name a line only where the browser or our own parser can tell it.
 - Code that needs very much memory can still make the tab slow or end it. Everything typed is saved before a run.
 - Two files that import each other cannot be run yet. An `import()` needs its name written out.
-- Code counts as ended when no timer and no import is under way and it has been quiet for 60 ms. Other work of the browser that is silent for longer is cut off.
+- Code counts as ended when no timer, import, or reading of a blob or digest is under way and it has been quiet for 60 ms. Other work of the browser that is silent for longer is cut off.
 - If nothing worked among 40 tried moments, the search stops and says how many it tried.
 
 ## Tasks

@@ -79,6 +79,7 @@ test('restoring makes a new step, and undo takes it back', async ({ page }) => {
   await saved(page)
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect(row(page, 'README.md')).toBeVisible()
+  await saved(page)
   await page.reload()
   await expect(row(page, 'README.md')).toBeVisible()
   await expect(page.locator('[data-entry="12"]')).toBeVisible()

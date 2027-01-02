@@ -92,8 +92,8 @@ async function start(modules: readonly Module[], send: (m: FromBox) => void): Pr
   }
   /**
    * Code ends when its modules are loaded, no timer and no import is under way, and it has been
-   * quiet for a moment. The moment is for work of the browser that cannot be counted, such as
-   * reading a blob, and for errors that nobody caught, which are told a little later.
+   * quiet for a moment. The moment is for work of the browser that is not counted, such as a
+   * message to another worker, and for errors that nobody caught, which are told a little later.
    */
   const rest = () => {
     if (over) return
@@ -120,6 +120,28 @@ async function start(modules: readonly Module[], send: (m: FromBox) => void): Pr
     stopEvery(id as number)
     if (pending.delete(id)) active = clock()
   }
+  // Work of the browser that answers with a promise, and has no timer to be seen by.
+  const counted = (owner: unknown, names: readonly string[]) => {
+    for (const name of names) {
+      const made = (owner as Record<string, unknown> | undefined)?.[name]
+      if (typeof made !== 'function') continue
+      Object.defineProperty(owner, name, {
+        configurable: true, writable: true,
+        value: function (this: unknown, ...args: unknown[]) {
+          const one = {}
+          pending.add(one)
+          const over = () => { pending.delete(one); active = clock() }
+          const answer = (made as (...a: unknown[]) => Promise<unknown>).apply(this, args)
+          answer.then(over, over)
+          return answer
+        },
+      })
+    }
+  }
+  counted(self.Blob?.prototype, ['text', 'arrayBuffer', 'bytes'])
+  counted(self.SubtleCrypto?.prototype, ['digest', 'encrypt', 'decrypt', 'sign', 'verify', 'generateKey', 'importKey', 'exportKey', 'deriveBits', 'deriveKey'])
+  counted(self.Response?.prototype, ['text', 'json', 'arrayBuffer', 'bytes', 'blob'])
+
   world.close = () => end({ end: 'ok' })
   addEventListener('error', (e) => { e.preventDefault(); fail(e.error ?? e.message) })
   addEventListener('unhandledrejection', (e) => { e.preventDefault(); fail(e.reason) })
